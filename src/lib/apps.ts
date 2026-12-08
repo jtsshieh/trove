@@ -18,13 +18,18 @@ export interface AppDef {
 	icon: LucideIcon;
 	href: Route;
 	accent: AppAccent;
+	/** Where the app sits in the switcher: things you own, the trip planner, or system. */
+	group: AppGroup;
 	adminOnly?: boolean;
 	launcher?: boolean;
 }
 
+export type AppGroup = "inventory" | "planner" | "system";
+
 export const APPS: AppDef[] = [
 	{
 		id: "closet",
+		group: "inventory",
 		name: "Closet",
 		description: "Your clothing, outfits, and packing gear.",
 		icon: Shirt,
@@ -33,6 +38,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "bathroom",
+		group: "inventory",
 		name: "Bathroom",
 		description: "Toiletries, appliances, and towels — with stock tracking.",
 		icon: Bath,
@@ -41,6 +47,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "electronics",
+		group: "inventory",
 		name: "Electronics",
 		description: "Devices, cables, power banks, and accessories.",
 		icon: Cpu,
@@ -49,6 +56,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "documents",
+		group: "inventory",
 		name: "Documents",
 		description: "Your important documents to pack.",
 		icon: FileText,
@@ -57,6 +65,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "trips",
+		group: "planner",
 		name: "Trips",
 		description: "Plan, provision, and pack for your trips.",
 		icon: Map,
@@ -65,6 +74,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "admin",
+		group: "system",
 		name: "Admin",
 		description: "Manage users and the system.",
 		icon: Shield,
@@ -74,6 +84,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "account",
+		group: "system",
 		name: "Account",
 		description: "Your profile and settings.",
 		icon: Settings,

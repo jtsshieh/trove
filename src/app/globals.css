@@ -208,6 +208,27 @@
 	@apply backdrop-blur-[24px] backdrop-saturate-[1.8];
 }
 
+/*
+ * The app header: a wash of the app's accent over translucent white, so the page
+ * blurs through as it scrolls under. Trips (the planner) takes a stronger tint
+ * than the inventory apps, so it reads as a different kind of app.
+ */
+.app-header {
+	--wash-top: 9%;
+	--wash-bottom: 3%;
+	background: linear-gradient(
+		180deg,
+		color-mix(in oklch, var(--brand) var(--wash-top), rgb(255 255 255 / 0.82)),
+		color-mix(in oklch, var(--brand) var(--wash-bottom), rgb(255 255 255 / 0.74))
+	);
+	box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.12);
+}
+.app-header[data-tone="planner"] {
+	--wash-top: 18%;
+	--wash-bottom: 7%;
+	box-shadow: 0 0.5px 0 color-mix(in oklch, var(--brand) 35%, rgb(0 0 0 / 0.12));
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

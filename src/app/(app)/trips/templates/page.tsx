@@ -14,7 +14,7 @@ import { TRIP_PLANNER_SECTIONS } from "../trip-planner-sections";
 export default async function TemplatesPage() {
 	const user = await getCurrentUserSafe();
 	return (
-		<AppShell appId="trips" username={user.username} isAdmin={isAdmin(user)} sections={TRIP_PLANNER_SECTIONS}>
+		<AppShell appId="trips" tone="planner" username={user.username} isAdmin={isAdmin(user)} sections={TRIP_PLANNER_SECTIONS}>
 			<div className="flex w-full flex-1 justify-center">
 				<div className="flex w-full max-w-screen-lg flex-1 flex-col">
 					<div className="mb-4 flex items-center justify-between gap-4 border-b pb-4">

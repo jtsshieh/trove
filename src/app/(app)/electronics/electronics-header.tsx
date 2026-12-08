@@ -9,17 +9,14 @@ import { BulkAddElectronicsDialog } from "./bulk-add-electronics-dialog";
 import { CreateElectronicDialog } from "./electronic-dialogs";
 import { ElectronicsListContent } from "./page-wrapper";
 
-/**
- * The title block + the Bulk add and Add buttons (the Add button needs the brand
- * picker, so it streams behind a Suspense skeleton), then the list content.
- */
+/** Bulk add and Add item in the header (Add needs the brand list, so it streams), then the list. */
 export function ElectronicsHeader() {
 	return (
 		<>
 			<PageTitle>Electronics</PageTitle>
 			<HeaderActions>
 				<BulkAddElectronicsDialog />
-				<Suspense fallback={<Skeleton className="size-9 sm:h-10 sm:w-40" />}>
+				<Suspense fallback={<Skeleton className="h-8 w-24 rounded-(--control-radius)" />}>
 					<CreateElectronicDialog />
 				</Suspense>
 			</HeaderActions>

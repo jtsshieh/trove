@@ -2,7 +2,10 @@
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { cva, type VariantProps } from "class-variance-authority";
+import { motion, useReducedMotion } from "motion/react";
+import { createContext, use, useId, useState } from "react";
 
+import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
@@ -31,38 +34,79 @@ const tabsListVariants = cva(
 	},
 );
 
+/** Shared by a list's tabs so one pill (and one hover pill) can travel between them. */
+const TabsListContext = createContext<{ id: string; variant: "default" | "line"; hovered: string | null; setHovered: (v: string | null) => void }>({
+	id: "",
+	variant: "default",
+	hovered: null,
+	setHovered: () => {},
+});
+
 /**
- * The selected tab is marked by one indicator that slides between tabs (a raised
- * pill in the default track, an accent underline in the `line` variant), rather
- * than each tab switching its own background.
+ * The selected tab is marked by one raised pill (an accent underline in the
+ * `line` variant) that glides between tabs on the same spring as Segmented,
+ * with a faint hover pill following the pointer.
  */
 function TabsList({ className, variant = "default", children, ...props }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+	const id = useId();
+	const [hovered, setHovered] = useState<string | null>(null);
 	return (
-		<TabsPrimitive.List data-slot="tabs-list" data-variant={variant} className={cn("relative", tabsListVariants({ variant }), className)} {...props}>
-			<TabsPrimitive.Indicator
-				data-slot="tabs-indicator"
-				className={cn(
-					"absolute left-(--active-tab-left) w-(--active-tab-width) transition-[left,width,top,height] duration-300 ease-[cubic-bezier(0.3,1.25,0.5,1)] motion-reduce:transition-none",
-					variant === "line" ? "bottom-[-5px] h-0.5 rounded-full bg-primary" : "pill top-(--active-tab-top) h-(--active-tab-height) rounded-[7px]",
-				)}
-			/>
-			{children}
-		</TabsPrimitive.List>
+		<TabsListContext value={{ id, variant: variant ?? "default", hovered, setHovered }}>
+			<TabsPrimitive.List
+				data-slot="tabs-list"
+				data-variant={variant}
+				onPointerLeave={() => setHovered(null)}
+				className={cn("relative", tabsListVariants({ variant }), className)}
+				{...props}
+			>
+				{children}
+			</TabsPrimitive.List>
+		</TabsListContext>
 	);
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+function TabsTrigger({ className, value, children, ...props }: TabsPrimitive.Tab.Props) {
+	const { id, variant, hovered, setHovered } = use(TabsListContext);
+	const reduce = useReducedMotion();
+	const spring = reduce ? INSTANT : GLIDE;
+	const key = String(value);
 	return (
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
+			value={value}
+			onPointerEnter={() => setHovered(key)}
 			className={cn(
-				"relative inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-[7px] border border-transparent px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap text-foreground/60 transition-[color,background-color,box-shadow] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground  group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-				"group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent",
-				"z-[1] data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground",
+				"group/tab relative inline-flex h-full flex-1 items-center justify-center rounded-[7px] border border-transparent px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap text-foreground/60 outline-none transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:shadow-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:[&_svg]:text-primary",
 				className,
 			)}
+			render={(renderProps, state) => (
+				<button {...renderProps}>
+					{variant === "default" && hovered === key && !state.active && (
+						<motion.span
+							layoutId={`${id}-hover`}
+							aria-hidden
+							className="absolute inset-0 rounded-[7px] bg-white/55"
+							initial={{ opacity: 0 }}
+							animate={{ opacity: 1 }}
+							transition={{ layout: spring, opacity: { duration: 0.12 } }}
+						/>
+					)}
+					{state.active &&
+						(variant === "line" ? (
+							<motion.span layoutId={`${id}-pill`} aria-hidden className="bg-primary absolute inset-x-1 bottom-[-5px] h-0.5 rounded-full" transition={spring} />
+						) : (
+							<motion.span layoutId={`${id}-pill`} aria-hidden className="pill absolute inset-0 rounded-[7px]" transition={spring} />
+						))}
+					{/* Shrinks on press; kept off the button, whose box the pill measures. */}
+					<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active/tab:scale-[0.96]">
+						{renderProps.children}
+					</span>
+				</button>
+			)}
 			{...props}
-		/>
+		>
+			{children}
+		</TabsPrimitive.Tab>
 	);
 }
 

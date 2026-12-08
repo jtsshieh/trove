@@ -9,7 +9,6 @@ import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ItemDisplay } from "@/components/ui/item-display";
 import { cn } from "@/lib/utils";
 
@@ -98,27 +97,25 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 												<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 											</Button>
 										</PopoverTrigger>
-										<PopoverContent id={comboListId} className="w-[--radix-popover-trigger-width] p-0" align="start">
+										<PopoverContent id={comboListId} className="w-(--anchor-width) min-w-64 gap-0 p-0" align="start">
 											<Command>
 												<CommandInput placeholder="Search your suitcases..." />
-												<ScrollArea>
-													<CommandList>
-														<CommandEmpty>No suitcases found.</CommandEmpty>
-														{luggage.map((lug) => (
-															<CommandItem
-																value={lug.name}
-																key={lug.id}
-																onSelect={() => {
-																	form.setValue("luggageId", lug.id);
-																	setCount(1);
-																	setComboOpen(false);
-																}}
-															>
-																<ItemDisplay name={lug.name} imageKey={lug.imageKey} />
-															</CommandItem>
-														))}
-													</CommandList>
-												</ScrollArea>
+												<CommandList>
+													<CommandEmpty>No suitcases found.</CommandEmpty>
+													{luggage.map((lug) => (
+														<CommandItem
+															value={lug.name}
+															key={lug.id}
+															onSelect={() => {
+																form.setValue("luggageId", lug.id);
+																setCount(1);
+																setComboOpen(false);
+															}}
+														>
+															<ItemDisplay name={lug.name} imageKey={lug.imageKey} />
+														</CommandItem>
+													))}
+												</CommandList>
 											</Command>
 										</PopoverContent>
 									</Popover>

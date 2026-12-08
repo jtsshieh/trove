@@ -6,6 +6,7 @@ import React, { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Segmented } from "@/components/segmented";
 
 import { ClothingCategory } from "@/generated/prisma/enums";
 
@@ -73,18 +74,13 @@ export function ClothingTypePicker({
 						}}
 					/>
 				</div>
-				<select
-					aria-label="Category"
-					className="h-9 rounded-md border px-2 text-sm"
+				<Segmented
+					label="Category"
 					value={category}
-					onChange={(e) => setCategory(e.target.value as ClothingCategory)}
-				>
-					{Object.values(ClothingCategory).map((c) => (
-						<option key={c} value={c}>
-							{c}
-						</option>
-					))}
-				</select>
+					onValueChange={setCategory}
+					className="h-9"
+					options={Object.values(ClothingCategory).map((c) => ({ value: c, label: c }))}
+				/>
 				<Button type="button" onClick={add} disabled={!name.trim() || busy}>
 					<Plus className="size-4" /> Add
 				</Button>

@@ -425,9 +425,9 @@ export function ClothingBoard({
 				<div
 					aria-hidden={!closetOpen}
 					className={cn(
-						"shrink-0 overflow-hidden transition-[width,opacity] duration-[var(--dur-drawer)] ease-[var(--ease-drawer)] md:sticky md:top-[4.75rem] md:self-start",
+						"shrink-0 overflow-hidden transition-[width,opacity] duration-[var(--dur-drawer)] ease-[var(--ease-drawer)] md:sticky md:top-4 md:self-start",
 						closetOpen
-							? "w-full opacity-100 md:h-[calc(100svh-6.25rem)] md:w-72 lg:w-80"
+							? "w-full opacity-100 md:h-[calc(100svh-6rem-2rem)] md:w-72 lg:w-80"
 							: "hidden md:block md:w-0 md:pointer-events-none md:opacity-0 md:invisible",
 					)}
 				>

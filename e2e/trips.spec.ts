@@ -133,8 +133,8 @@ test("dashboard — open a trip lands on the trip viewer", async ({ page }) => {
 	await card.locator('a:has-text("Open")').click();
 	await page.waitForURL(/\/trips\/[^/]+$/);
 
-	// The name appears as both the sidebar h1 and the overview h1 — assert the nav's.
-	await expect(page.locator("nav").getByRole("heading", { name })).toBeVisible();
+	// The trip's name is the trip switcher in the header.
+	await expect(page.getByRole("button", { name: `${name}: switch trip` })).toBeVisible();
 });
 
 test("manage — rename then delete a trip", async ({ page }) => {
@@ -161,7 +161,7 @@ test("manage — rename then delete a trip", async ({ page }) => {
 
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page.locator("nav").getByRole("heading", { name: renamed })).toBeVisible();
+	await expect(page.getByRole("button", { name: `${renamed}: switch trip` })).toBeVisible();
 
 	// Delete via the destructive Delete Trip dialog.
 	await page.getByRole("button", { name: "Delete Trip" }).click();

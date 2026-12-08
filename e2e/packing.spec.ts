@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { dndDrag } from "./helpers/dnd";
 
 // The containers board is tall; give it room so off-screen drop zones are
-// reachable. 1366 wide keeps the desktop sidebar (with the mode Select) visible.
+// reachable. 1366 wide keeps the desktop header (with the mode steps) on one line.
 test.use({ viewport: { width: 1366, height: 2200 } });
 
 // Each test starts from the clean seeded baseline so they are order-independent.
@@ -23,29 +23,28 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-/** Switch the trip to a mode via the sidebar Select, then wait for the nav to react. */
-async function switchTripMode(page: Page, mode: string): Promise<void> {
-	// The mode Select lives in the sidebar <nav>; scope to it (the Home page has
-	// its own quick-link controls that would otherwise match).
-	await page.locator("nav").getByRole("combobox").first().click();
-	await page.getByRole("option", { name: mode }).click();
-	// changeTripMode is a server action that revalidates the trip layout; the nav
-	// re-renders once it resolves.
+/** Switch the trip to a mode via the header steps, then wait for the tabs to react. */
+async function switchTripMode(page: Page, mode: "Provision" | "Pack" | "Audit"): Promise<void> {
+	// The Provision → Pack → Audit steps in the trip header; the header's tabs
+	// re-render once the change is saved.
+	const step = page.getByRole("radiogroup", { name: "Trip mode" }).getByRole("radio", { name: mode });
+	await step.click();
+	await expect(step).toHaveAttribute("aria-checked", "true");
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-test("packing — switch the trip to Pack mode from the sidebar", async ({ page }) => {
+test("packing — switch the trip to Pack mode from the header", async ({ page }) => {
 	await gotoBoard(page, "");
-	// The sidebar nav items are Base UI Buttons rendering a Link — role "button".
+	// The trip's tabs are links in the header's <nav>.
 	const nav = page.locator("nav");
-	// Provisioning is the seeded default; the sidebar shows the Clothing tab.
-	await expect(nav.getByRole("button", { name: "Clothing" })).toBeVisible();
+	// Provision is the seeded default; the header shows the Clothing tab.
+	await expect(nav.getByRole("link", { name: "Clothing" })).toBeVisible();
 
-	await switchTripMode(page, "Packing");
+	await switchTripMode(page, "Pack");
 
 	// Pack mode drops the Clothing/Essentials tabs and keeps Containers/Luggage.
-	await expect(nav.getByRole("button", { name: "Clothing" })).toHaveCount(0);
-	await expect(nav.getByRole("button", { name: "Containers" })).toBeVisible();
+	await expect(nav.getByRole("link", { name: "Clothing" })).toHaveCount(0);
+	await expect(nav.getByRole("link", { name: "Containers" })).toBeVisible();
 });
 
 test("packing — mark an item packed in a container and persist it", async ({ page }) => {
@@ -61,7 +60,7 @@ test("packing — mark an item packed in a container and persist it", async ({ p
 	await expect(cube).toContainText("Hoodie");
 
 	// Switch to Pack mode; the /containers route now renders the packing view.
-	await switchTripMode(page, "Packing");
+	await switchTripMode(page, "Pack");
 	await gotoBoard(page, "/containers");
 
 	// The Pack view lists the Hoodie with an unchecked checkbox.

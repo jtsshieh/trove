@@ -1,5 +1,4 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { Luggage } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -20,7 +19,6 @@ export function ProvisioningPage({ tripId }: { tripId: string }) {
 	return (
 		<>
 			<TripPageHeader
-				icon={<Luggage />}
 				title="Suitcases"
 				description="Drag each container into the suitcase it'll be packed in."
 				actions={

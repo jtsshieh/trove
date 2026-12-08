@@ -1,6 +1,6 @@
 import { ContainerType, TripMode } from "@/generated/prisma/enums";
 import { differenceInCalendarDays, eachDayOfInterval, format, isSameDay } from "date-fns";
-import { ArrowRight, Box, CalendarRange, Home, Luggage, PillBottle, Shirt } from "lucide-react";
+import { ArrowRight, Box, CalendarRange, Luggage, PillBottle, Shirt } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,7 +40,6 @@ async function Overview({ tripId }: { tripId: string }) {
 	return (
 		<>
 			<TripPageHeader
-				icon={<Home />}
 				title={trip.name}
 				description={`${dateRange} · ${nights} ${nights === 1 ? "night" : "nights"}`}
 				actions={
@@ -313,7 +312,7 @@ function quickLinks(trip: TripOverview) {
 function OverviewSkeleton() {
 	return (
 		<>
-			<TripPageHeader icon={<Home />} title={<Skeleton className="h-6 w-44" />} description={<Skeleton className="mt-1 h-4 w-56" />} />
+			<TripPageHeader title="Trip" description={<Skeleton className="h-4 w-56" />} />
 			<div className="flex flex-col gap-8">
 				<Skeleton className="h-44 w-full rounded-xl" />
 				<div className="flex gap-3">

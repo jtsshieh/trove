@@ -1,5 +1,4 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { Backpack } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -23,7 +22,6 @@ export default async function EssentialsPage(props: { params: Promise<{ tripId: 
 	return (
 		<>
 			<TripPageHeader
-				icon={<Backpack />}
 				title="Essentials"
 				description="Grouped by type. Drop items into a sub-group, or import a premade group."
 				actions={

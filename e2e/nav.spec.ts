@@ -17,38 +17,31 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-test("sidebar — collapse hides the trip heading", async ({ page }) => {
+test("header — the trip's name is shown and switches trips", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await expect(page.getByRole("heading", { name: "Test Trip" })).toBeVisible();
+	const tripSwitch = page.getByRole("button", { name: "Test Trip: switch trip" });
+	await expect(tripSwitch).toBeVisible();
 
-	await page.getByRole("button", { name: "Collapse sidebar" }).click();
-
-	await expect(page.getByRole("heading", { name: "Test Trip" })).toBeHidden();
-	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+	await tripSwitch.click();
+	await expect(page.getByRole("link", { name: "All trips" })).toBeVisible();
+	await page.getByRole("link", { name: "All trips" }).click();
+	await expect(page).toHaveURL(/\/trips$/);
 });
 
-test("sidebar — collapsed state persists across reload", async ({ page }) => {
+test("header — the trip's tabs navigate", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("button", { name: "Collapse sidebar" }).click();
-	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-
-	await page.reload();
-	await page.waitForLoadState("networkidle").catch(() => {});
-
-	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-
-	await page.getByRole("button", { name: "Expand sidebar" }).click();
-	await expect(page.getByRole("heading", { name: "Test Trip" })).toBeVisible();
-});
-
-test("sidebar — collapsed nav still navigates", async ({ page }) => {
-	await gotoBoard(page, "/clothing");
-	await page.getByRole("button", { name: "Collapse sidebar" }).click();
-	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-
-	// The sidebar nav items are Base UI Buttons rendering a Link — role "button".
-	await page.locator("nav").getByRole("button", { name: "Containers" }).click();
+	await page.locator("nav").getByRole("link", { name: "Containers" }).click();
 	await page.waitForLoadState("networkidle").catch(() => {});
 
 	await expect(page).toHaveURL(/\/containers/);
+	await expect(page.locator("nav").getByRole("link", { name: "Containers" })).toHaveAttribute("aria-current", "page");
+});
+
+test("header — the app name opens the app switcher", async ({ page }) => {
+	await page.goto("/closet/clothing");
+	await page.getByRole("button", { name: "Closet: switch app" }).click();
+
+	await expect(page.getByText("Inventory", { exact: true })).toBeVisible();
+	await page.getByRole("link", { name: /^Electronics/ }).click();
+	await expect(page).toHaveURL(/\/electronics/);
 });

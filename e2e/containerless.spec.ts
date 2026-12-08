@@ -19,9 +19,12 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-async function switchTripMode(page: Page, mode: string): Promise<void> {
-	await page.locator("nav").getByRole("combobox").first().click();
-	await page.getByRole("option", { name: mode }).click();
+async function switchTripMode(page: Page, mode: "Provision" | "Pack" | "Audit"): Promise<void> {
+	// The Provision → Pack → Audit steps in the trip header; the header's tabs
+	// re-render once the change is saved.
+	const step = page.getByRole("radiogroup", { name: "Trip mode" }).getByRole("radio", { name: mode });
+	await step.click();
+	await expect(step).toHaveAttribute("aria-checked", "true");
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
@@ -46,7 +49,7 @@ test("a containerless item is packed directly into a suitcase and listed under i
 	await expect(page.locator('[data-testid="suitcase-card"][data-name="Carry-on"]')).toContainText("Hoodie");
 
 	// 3. In Pack mode the luggage checklist lists the Hoodie UNDER the Carry-on bag.
-	await switchTripMode(page, "Packing");
+	await switchTripMode(page, "Pack");
 	await gotoBoard(page, "/luggage");
 	await expect(page.locator('[data-testid="luggage-direct-pack-item"][data-name="Black Uniqlo Hoodie"]')).toBeVisible();
 

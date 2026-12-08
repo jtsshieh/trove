@@ -1,6 +1,4 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { format } from "date-fns";
-import { Shirt } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -16,7 +14,7 @@ import { getClothingBoardData } from "./_data/fetchers";
 import { clothingBoardKeys } from "./_data/queries";
 
 /**
- * The static header paints from cheap reads (the cache()d trip for the date range +
+ * The static header paints from cheap reads (the cache()d trip, to 404 early, +
  * the user's view settings); the interactive actions and the board body each stream
  * in their own boundary. The view/piece-size/closet controls are shared between the
  * header and board via ClothingBoardControlsProvider, which wraps both.
@@ -28,12 +26,7 @@ export default async function ClothingPage(props: { params: Promise<{ tripId: st
 
 	return (
 		<ClothingBoardControlsProvider initialView={settings.defaultProvisionView} initialPieceSize={settings.pieceSize}>
-			<TripPageHeader
-				icon={<Shirt />}
-				title="Clothing"
-				description={`${format(trip.start, "MMM d")} – ${format(trip.end, "MMM d")}`}
-				actions={<ClothingBoardActions />}
-			/>
+			<TripPageHeader title="Clothing" actions={<ClothingBoardActions />} />
 			<Suspense fallback={<DayCardListSkeleton />}>
 				<ClothingData tripId={tripId} />
 			</Suspense>

@@ -14,9 +14,12 @@ test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-async function switchTripMode(page: Page, mode: string): Promise<void> {
-	await page.locator("nav").getByRole("combobox").first().click();
-	await page.getByRole("option", { name: mode }).click();
+async function switchTripMode(page: Page, mode: "Provision" | "Pack" | "Audit"): Promise<void> {
+	// The Provision → Pack → Audit steps in the trip header; the header's tabs
+	// re-render once the change is saved.
+	const step = page.getByRole("radiogroup", { name: "Trip mode" }).getByRole("radio", { name: mode });
+	await step.click();
+	await expect(step).toHaveAttribute("aria-checked", "true");
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
@@ -39,7 +42,7 @@ test("packing a bathroom essential prompts to check out a unit, then shows a bad
 	await page.waitForTimeout(1200);
 
 	// Switch to Packing mode; the luggage view now lists the Shampoo to check off.
-	await switchTripMode(page, "Packing");
+	await switchTripMode(page, "Pack");
 	await page.goto(`${href}/luggage`);
 	await page.waitForLoadState("networkidle").catch(() => {});
 

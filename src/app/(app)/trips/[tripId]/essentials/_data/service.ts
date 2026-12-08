@@ -70,39 +70,89 @@ export async function changeEssentialProvisionDayOrder(userId: string, provision
 
 /** Move a provision into/out of a sub-group (within its app) + set its rank. */
 export async function moveEssentialProvision(userId: string, provisionId: string, { tripEssentialGroupId, dayOrder }: MoveEssentialProvisionInput) {
-	await requireEssentialProvision(userId, provisionId);
+	const provision = await requireEssentialProvision(userId, provisionId);
 
 	await prisma.essentialProvision.update({
 		where: { id: provisionId },
 		data: { tripEssentialGroupId: tripEssentialGroupId ?? null, dayOrder },
 	});
+	if (provision.tripEssentialGroupId !== (tripEssentialGroupId ?? null)) await dropIfEmpty(provision.tripEssentialGroupId);
 
 	return { type: "success" as const, message: "Moved" };
 }
 
 /** Remove a single provision (one unit) from the trip. */
 export async function deleteEssentialProvision(userId: string, provisionId: string) {
-	await requireEssentialProvision(userId, provisionId);
+	const provision = await requireEssentialProvision(userId, provisionId);
 
 	await prisma.essentialProvision.delete({ where: { id: provisionId } });
+	await dropIfEmpty(provision.tripEssentialGroupId);
 
 	return { type: "success" as const, message: "Removed" };
 }
 
-/** Create an empty sub-group on the trip. */
-export async function createTripEssentialGroup(userId: string, tripId: string, { name }: CreateTripEssentialGroupInput) {
+/**
+ * Create a sub-group with its first members: on-trip provisions moved in and/or
+ * catalog items added straight into it. Never empty — see the schema for why.
+ */
+export async function createTripEssentialGroup(userId: string, tripId: string, { name, provisionIds, items }: CreateTripEssentialGroupInput) {
 	await requireTrip(userId, tripId);
+
+	const owned = await prisma.essentialProvision.count({
+		where: { id: { in: provisionIds }, tripId },
+	});
+	if (owned !== provisionIds.length) throw new ApiError(404, "Essential provision not found");
 
 	const last = await prisma.tripEssentialGroup.findFirst({
 		where: { tripId },
 		orderBy: { order: "desc" },
 		select: { order: true },
 	});
-	await prisma.tripEssentialGroup.create({
-		data: { name, order: rankAfter(last?.order), tripId },
+	let rank: string | null =
+		(
+			await prisma.essentialProvision.findFirst({
+				where: { tripId },
+				orderBy: { dayOrder: "desc" },
+				select: { dayOrder: true },
+			})
+		)?.dayOrder ?? null;
+
+	await prisma.$transaction(async (tx) => {
+		const group = await tx.tripEssentialGroup.create({
+			data: { name, order: rankAfter(last?.order), tripId },
+		});
+		if (provisionIds.length > 0) {
+			await tx.essentialProvision.updateMany({
+				where: { id: { in: provisionIds }, tripId },
+				data: { tripEssentialGroupId: group.id },
+			});
+		}
+		if (items.length > 0) {
+			await tx.essentialProvision.createMany({
+				data: items.map(({ kind, itemId }) => {
+					rank = rankAfter(rank);
+					return {
+						tripId,
+						...essentialItemFk(kind, itemId),
+						section: ProvisionSection.Universal,
+						day: null,
+						dayOrder: rank,
+						tripEssentialGroupId: group.id,
+					};
+				}),
+			});
+		}
 	});
 
 	return { type: "success" as const, message: "Group created" };
+}
+
+/** A sub-group left with no items has no app to show under, so it dissolves. */
+async function dropIfEmpty(tripEssentialGroupId: string | null) {
+	if (!tripEssentialGroupId) return;
+	await prisma.tripEssentialGroup.deleteMany({
+		where: { id: tripEssentialGroupId, provisions: { none: {} } },
+	});
 }
 
 export async function renameTripEssentialGroup(userId: string, tripEssentialGroupId: string, { name }: RenameTripEssentialGroupInput) {

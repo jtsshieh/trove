@@ -31,9 +31,19 @@ export const changeEssentialProvisionDayOrderSchema = z.object({
 	dayOrder: z.string(),
 });
 
-export const createTripEssentialGroupSchema = z.object({
-	name: z.string().min(1),
-});
+/**
+ * A sub-group is created WITH its first members, never empty: a sub-group has no app
+ * of its own (its app is the app of the items inside it), so an empty one can't be
+ * placed in the right lane. Members are on-trip provisions moved in (`provisionIds`)
+ * and/or catalog items added straight into it (`items`).
+ */
+export const createTripEssentialGroupSchema = z
+	.object({
+		name: z.string().min(1),
+		provisionIds: z.array(z.string()).default([]),
+		items: z.array(essentialItemPickSchema).default([]),
+	})
+	.refine((v) => v.provisionIds.length + v.items.length > 0, { message: "A group needs at least one item" });
 
 export const renameTripEssentialGroupSchema = z.object({
 	name: z.string().min(1),
@@ -53,5 +63,6 @@ export type CreateEssentialProvisionsBody = z.input<typeof createEssentialProvis
 export type MoveEssentialProvisionInput = z.infer<typeof moveEssentialProvisionSchema>;
 export type ChangeEssentialProvisionDayOrderInput = z.infer<typeof changeEssentialProvisionDayOrderSchema>;
 export type CreateTripEssentialGroupInput = z.infer<typeof createTripEssentialGroupSchema>;
+export type CreateTripEssentialGroupBody = z.input<typeof createTripEssentialGroupSchema>;
 export type RenameTripEssentialGroupInput = z.infer<typeof renameTripEssentialGroupSchema>;
 export type ImportEssentialGroupInput = z.infer<typeof importEssentialGroupSchema>;

@@ -48,6 +48,27 @@ test("essentials board — add a document item from the picker persists", async 
 	await expect(page.getByTestId("essential-tile").filter({ hasText: "Passport" }).first()).toBeVisible();
 });
 
+test("essentials board — the + on Documents makes a Documents sub-group, not a Bathroom one", async ({ page }) => {
+	await gotoEssentials(page);
+
+	const documents = page.locator('[data-testid="essential-app-lane"][data-app="Document"]');
+	await documents.getByRole("button", { name: "New Documents group" }).click();
+	await page.getByRole("textbox", { name: "Group name" }).fill("Travel docs");
+	await page
+		.getByRole("option", { name: /Passport/ })
+		.first()
+		.click();
+	await page.getByRole("button", { name: "Create group" }).click();
+
+	const group = documents.getByTestId("essential-subgroup").filter({ hasText: "Travel docs" });
+	await expect(group).toBeVisible();
+	await expect(group.getByTestId("essential-tile").filter({ hasText: "Passport" })).toBeVisible();
+
+	await page.reload();
+	await expect(documents.getByTestId("essential-subgroup").filter({ hasText: "Travel docs" })).toBeVisible();
+	await expect(page.locator('[data-testid="essential-app-lane"][data-app="Bathroom"]').getByTestId("essential-subgroup")).toHaveCount(0);
+});
+
 test("liquids-compliance panel flags an over-100 mL liquid packed into a carry-on", async ({ page }) => {
 	// The seed leaves the 250 mL Shampoo unpacked on the board. Pack it into the
 	// carry-on via the proven containerless → luggage flow, then check the panel.

@@ -3,7 +3,7 @@ import { api } from "@/lib/api/client";
 import type { EssentialsBoardData } from "./fetchers";
 import type {
 	CreateEssentialProvisionsBody,
-	CreateTripEssentialGroupInput,
+	CreateTripEssentialGroupBody,
 	ImportEssentialGroupInput,
 	MoveEssentialProvisionInput,
 	RenameTripEssentialGroupInput,
@@ -32,7 +32,7 @@ export const changeEssentialProvisionDayOrder = (id: string, dayOrder: string) =
 
 export const deleteEssentialProvision = (id: string) => api.del<MutationResult>(`/api/essential-provisions/${id}`);
 
-export const createTripEssentialGroup = (tripId: string, input: CreateTripEssentialGroupInput) =>
+export const createTripEssentialGroup = (tripId: string, input: CreateTripEssentialGroupBody) =>
 	api.post<MutationResult>(`/api/trips/${tripId}/essential-groups`, input);
 
 export const importEssentialGroup = (tripId: string, input: ImportEssentialGroupInput) =>

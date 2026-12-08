@@ -47,6 +47,8 @@ export interface BoardGroup {
 interface Stack {
 	rep: Provision;
 	count: number;
+	/** Every provision in the stack (the rep included). */
+	ids: string[];
 }
 
 const APP_ORDER: EssentialKind[] = [EssentialKind.Bathroom, EssentialKind.Document, EssentialKind.Electronic];
@@ -75,7 +77,7 @@ function toStacks(provisions: Provision[]): Stack[] {
 	}
 	const stacks = [...byItem.values()].map((list) => {
 		const sorted = sortByRank(list, (p) => p.dayOrder);
-		return { rep: sorted[0], count: sorted.length };
+		return { rep: sorted[0], count: sorted.length, ids: sorted.map((p) => p.id) };
 	});
 	return sortByRank(stacks, (s) => s.rep.dayOrder);
 }
@@ -89,7 +91,27 @@ const subgroupZone = (groupId: string): Zone => ({
 	ownerId: groupId,
 });
 
-export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: string; provisions: Provision[]; subGroups: TripEssentialGroup[] }) {
+/** The item catalog, per app, that the add pickers offer. */
+export interface EssentialCatalog {
+	bathroom: EssentialItemPickOption[];
+	electronic: EssentialItemPickOption[];
+	document: EssentialItemPickOption[];
+}
+
+const catalogFor = (catalog: EssentialCatalog, kind: EssentialKind): EssentialItemPickOption[] =>
+	kind === EssentialKind.Bathroom ? catalog.bathroom : kind === EssentialKind.Document ? catalog.document : catalog.electronic;
+
+export function EssentialsBoard({
+	tripId,
+	provisions,
+	subGroups,
+	catalog,
+}: {
+	tripId: string;
+	provisions: Provision[];
+	subGroups: TripEssentialGroup[];
+	catalog: EssentialCatalog;
+}) {
 	const queryClient = useQueryClient();
 	const invalidateBoard = React.useCallback(
 		() =>
@@ -211,9 +233,9 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 		return map;
 	}, [provisions, subGroups, kindByProvision]);
 
-	const countById = React.useMemo(() => {
-		const map = new Map<string, number>();
-		for (const stacks of stacksByZone.values()) for (const s of stacks) map.set(s.rep.id, s.count);
+	const stackByRep = React.useMemo(() => {
+		const map = new Map<string, Stack>();
+		for (const stacks of stacksByZone.values()) for (const s of stacks) map.set(s.rep.id, s);
 		return map;
 	}, [stacksByZone]);
 
@@ -255,11 +277,11 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 
 	const stacksFor = React.useCallback(
 		(zone: Zone): Stack[] =>
-			(boardGroups[encodeZone(zone)] ?? []).map((rep) => ({
-				rep,
-				count: countById.get(rep.id) ?? 1,
-			})),
-		[boardGroups, countById],
+			(boardGroups[encodeZone(zone)] ?? []).map((rep) => {
+				const stack = stackByRep.get(rep.id);
+				return { rep, count: stack?.count ?? 1, ids: stack?.ids ?? [rep.id] };
+			}),
+		[boardGroups, stackByRep],
 	);
 
 	return (
@@ -271,6 +293,7 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 						key={kind}
 						tripId={tripId}
 						kind={kind}
+						catalog={catalogFor(catalog, kind)}
 						accept={acceptByApp.get(kind)!}
 						acceptSubgroup={acceptForSubgroup}
 						free={stacksFor(appZone(kind))}
@@ -286,6 +309,7 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 function AppLane({
 	tripId,
 	kind,
+	catalog,
 	accept,
 	acceptSubgroup,
 	free,
@@ -294,6 +318,7 @@ function AppLane({
 }: {
 	tripId: string;
 	kind: EssentialKind;
+	catalog: EssentialItemPickOption[];
 	accept: AcceptPredicate;
 	acceptSubgroup: (groupId: string) => AcceptPredicate;
 	free: Stack[];
@@ -309,7 +334,7 @@ function AppLane({
 				<span className="text-muted-foreground flex size-6 items-center justify-center">{APP_ICONS[kind]}</span>
 				<h2 className="flex-1 text-sm font-semibold">{APP_LABELS[kind]}</h2>
 				<span className="text-muted-foreground text-xs tabular-nums">{total}</span>
-				<AddSubGroupButton tripId={tripId} />
+				<NewGroupButton tripId={tripId} kind={kind} free={free} catalog={catalog} />
 			</header>
 
 			{subGroups.map((group) => (
@@ -538,42 +563,90 @@ function DeleteSubGroupButton({ group }: { group: TripEssentialGroup }) {
 	);
 }
 
-function AddSubGroupButton({ tripId }: { tripId: string }) {
+/**
+ * "+" on an app's lane: a new sub-group IN THAT APP. A sub-group's app is the app
+ * of what's inside it, so it's created with its first members — items already on
+ * the trip and/or new ones from the catalog — and lands in this lane.
+ */
+function NewGroupButton({ tripId, kind, free, catalog }: { tripId: string; kind: EssentialKind; free: Stack[]; catalog: EssentialItemPickOption[] }) {
+	const [open, setOpen] = React.useState(false);
+	const [name, setName] = React.useState("");
+	const [selected, setSelected] = React.useState<string[]>([]);
 	const createGroup = useCreateTripEssentialGroup(tripId);
-	const pending = createGroup.isPending;
+	const label = APP_LABELS[kind];
+
+	type Option = { key: string; name: string; imageKey: string | null };
+	const onTrip: Option[] = free.map((s) => {
+		const item = resolveEssentialItem(s.rep);
+		return { key: `stack:${s.rep.id}`, name: s.count > 1 ? `${item.name} ×${s.count}` : item.name, imageKey: item.imageKey };
+	});
+	const groups: MultiSelectGroup<Option>[] = [
+		{ heading: "On this trip", items: onTrip },
+		{ heading: `Add from ${label}`, items: catalog.map((o) => ({ key: o.key, name: o.name, imageKey: o.imageKey })) },
+	];
+
+	function onOpenChange(next: boolean) {
+		setOpen(next);
+		if (!next) {
+			setSelected([]);
+			setName("");
+		}
+	}
+
+	async function onCreate() {
+		const provisionIds = free.filter((s) => selected.includes(`stack:${s.rep.id}`)).flatMap((s) => s.ids);
+		const items = catalog.filter((o) => selected.includes(o.key)).map((o) => ({ kind: o.kind, itemId: o.itemId }));
+		try {
+			await createGroup.mutateAsync({ name: name.trim() || "New group", provisionIds, items });
+		} catch {
+			return;
+		}
+		onOpenChange(false);
+	}
+
 	return (
-		<Button
-			type="button"
-			variant="ghost"
-			size="icon-xs"
-			aria-label="Add a sub-group"
-			title="Add a sub-group"
-			loading={pending}
-			onClick={async () => {
-				try {
-					await createGroup.mutateAsync({ name: "New group" });
-				} catch {
-					toast.error("Could not create group");
+		<Popover open={open} onOpenChange={onOpenChange}>
+			<PopoverTrigger
+				render={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-xs"
+						aria-label={`New ${label} group`}
+						title={`New ${label.toLowerCase()} group`}
+						className="text-muted-foreground hover-hover:hover:text-foreground shrink-0"
+					>
+						<Plus className="size-4" />
+					</Button>
 				}
-			}}
-			className="text-muted-foreground hover-hover:hover:text-foreground shrink-0"
-		>
-			{!pending && <Plus className="size-4" />}
-		</Button>
+			/>
+			<PopoverContent align="end" className="w-80 gap-0 p-0">
+				<div className="p-2 pb-0">
+					<Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name" aria-label="Group name" />
+				</div>
+				<MultiSelectCommand
+					groups={groups}
+					getKey={(o) => o.key}
+					getLabel={(o) => o.name}
+					getImageKey={(o) => o.imageKey}
+					value={selected}
+					onValueChange={setSelected}
+					placeholder={`Search ${label.toLowerCase()}…`}
+					emptyText="No items found."
+					className="max-h-72"
+				/>
+				<div className="border-border flex items-center justify-between gap-2 border-t p-2">
+					<span className="text-muted-foreground text-meta pl-1">{selected.length} selected</span>
+					<Button type="button" variant="brand" size="sm" loading={createGroup.isPending} disabled={selected.length === 0} onClick={onCreate}>
+						Create group
+					</Button>
+				</div>
+			</PopoverContent>
+		</Popover>
 	);
 }
 
-export function AddEssentials({
-	tripId,
-	catalog,
-}: {
-	tripId: string;
-	catalog: {
-		bathroom: EssentialItemPickOption[];
-		electronic: EssentialItemPickOption[];
-		document: EssentialItemPickOption[];
-	};
-}) {
+export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: EssentialCatalog }) {
 	const [open, setOpen] = React.useState(false);
 	const [selected, setSelected] = React.useState<string[]>([]);
 	const createProvisions = useCreateEssentialProvisions(tripId);

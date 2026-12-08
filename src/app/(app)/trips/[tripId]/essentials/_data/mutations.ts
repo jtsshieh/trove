@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/errors";
 
 import * as api from "./api";
 import { essentialsBoardKeys } from "./queries";
-import type { CreateEssentialProvisionsBody, CreateTripEssentialGroupInput, ImportEssentialGroupInput, RenameTripEssentialGroupInput } from "./schemas";
+import type { CreateEssentialProvisionsBody, CreateTripEssentialGroupBody, ImportEssentialGroupInput, RenameTripEssentialGroupInput } from "./schemas";
 
 function onMutationError(error: unknown) {
 	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
@@ -41,7 +41,7 @@ export function useDeleteEssentialProvision(tripId: string) {
 export function useCreateTripEssentialGroup(tripId: string) {
 	const invalidate = useInvalidateBoard(tripId);
 	return useMutation({
-		mutationFn: (input: CreateTripEssentialGroupInput) => api.createTripEssentialGroup(tripId, input),
+		mutationFn: (input: CreateTripEssentialGroupBody) => api.createTripEssentialGroup(tripId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

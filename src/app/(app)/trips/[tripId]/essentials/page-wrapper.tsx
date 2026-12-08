@@ -40,7 +40,7 @@ export function EssentialsBoardActions({ tripId }: { tripId: string }) {
  */
 export function EssentialsBoardContent({ tripId }: { tripId: string }) {
 	const { data } = useSuspenseQuery(essentialsBoardQueryOptions(tripId));
-	const { board } = data;
+	const { board, catalog } = data;
 
-	return <EssentialsBoard tripId={board.id} provisions={board.essentialProvisions} subGroups={board.tripEssentialGroups} />;
+	return <EssentialsBoard tripId={board.id} provisions={board.essentialProvisions} subGroups={board.tripEssentialGroups} catalog={catalog} />;
 }

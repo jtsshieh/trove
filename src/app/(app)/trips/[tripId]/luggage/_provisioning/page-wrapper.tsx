@@ -3,7 +3,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { DisplayToggle } from "@/components/display-mode";
-import { Progress } from "@/components/ui/progress";
 
 import { LuggageBoard } from "./luggage-board";
 import { CreateSuitcaseDialog } from "./_components/create-suitcase-dialog";
@@ -32,40 +31,8 @@ export function LuggageProvisioningActions({ tripId }: { tripId: string }) {
 	);
 }
 
-/**
- * Reads the dehydrated board cache (suitcases, packed/loose containers, and the
- * available-suitcase catalog) and feeds the board island plus the assigned-progress
- * bar. Board mutations invalidate this query so the progress and the board all
- * re-derive from one refetch — no prop-drilled server snapshot.
- */
+/** Reads the dehydrated board cache and feeds the board island; mutations invalidate it so the board re-derives from one refetch. */
 export function LuggageProvisioningContent({ tripId }: { tripId: string }) {
 	const { data } = useSuspenseQuery(luggageBoardQueryOptions(tripId));
-	const { board } = data;
-
-	// Progress counts everything that needs a suitcase: containers AND direct
-	// ("containerless") clothing/essentials. Assigned = those already in a suitcase;
-	// total adds the loose ones still waiting in the pool.
-	const assigned = board.luggageProvisions.reduce(
-		(a, lp) => a + lp.containerProvisions.length + lp.clothingProvisions.length + lp.essentialProvisions.length,
-		0,
-	);
-	const looseDirect = board.clothingProvisions.length + board.essentialProvisions.length;
-	const total = assigned + board.containerProvisions.length + looseDirect;
-
-	return (
-		<>
-			{total > 0 && (
-				<div className="mb-6 flex flex-col gap-1.5">
-					<Progress value={total === 0 ? 0 : (assigned / total) * 100}>
-						<span className="text-sm font-medium">Assigned to suitcases</span>
-						<span className="text-muted-foreground ml-auto text-sm tabular-nums">
-							{assigned} / {total}
-						</span>
-					</Progress>
-				</div>
-			)}
-
-			<LuggageBoard tripId={tripId} board={board} />
-		</>
-	);
+	return <LuggageBoard tripId={tripId} board={data.board} />;
 }

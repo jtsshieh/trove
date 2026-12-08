@@ -39,8 +39,7 @@ export function ContainerChip({
 		<div
 			ref={dragRef}
 			className={cn(
-				"group/chip flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-				"hover-hover:hover:ring-foreground/20",
+				"group/chip raised flex items-center gap-1 rounded-xl p-1.5 transition-[box-shadow,transform] duration-(--dur-fast) ease-(--ease-out)",
 				isDragging && "opacity-50",
 			)}
 		>

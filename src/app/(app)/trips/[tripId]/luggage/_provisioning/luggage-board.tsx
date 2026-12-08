@@ -328,43 +328,60 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 	// Map cards (in their persisted order) back to the full suitcase for rendering.
 	const lpById = React.useMemo(() => new Map(board.luggageProvisions.map((lp) => [lp.id, lp])), [board.luggageProvisions]);
 
+	// Everything that needs a suitcase: containers AND direct (containerless) items.
+	const assigned = board.luggageProvisions.reduce(
+		(a, lp) => a + lp.containerProvisions.length + lp.clothingProvisions.length + lp.essentialProvisions.length,
+		0,
+	);
+	const total = assigned + board.containerProvisions.length + board.clothingProvisions.length + board.essentialProvisions.length;
+
 	if (board.luggageProvisions.length === 0) {
-		return (
-			<EmptyState
-				icon={<Briefcase />}
-				title="No suitcases on this trip yet"
-				description="Add a suitcase, then drag your containers into it to plan exactly how everything is packed."
-			/>
-		);
+		return <EmptyState icon={<Briefcase />} title="No suitcases yet" description="Add a suitcase to pack your containers into." />;
 	}
 
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<div className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+			<div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_1fr] lg:items-start lg:gap-6">
 				<UnassignedPool entries={pool} countById={countById} />
-				<DropZone zone={cardsZone(tripId)} accepts={["suitcase"]} className="grid auto-rows-min gap-4 xl:grid-cols-2">
-					{cards.map((card, i) => {
-						const lp = lpById.get(card.id);
-						if (!lp) return null;
-						return (
-							<Sortable key={card.id} id={card.id} index={i} type="suitcase" zone={cardsZone(tripId)} accept={["suitcase"]}>
-								{({ ref, handleRef, isDragging }) => (
-									<SuitcaseCard
-										dragRef={ref}
-										handleRef={handleRef}
-										isDragging={isDragging}
-										tripId={tripId}
-										suitcase={lp}
-										entries={(groups[encodeZone(suitcaseZone(lp.id))] ?? []) as (ContainerEntry | DirectEntry)[]}
-										countById={countById}
-										onRemove={removeFromSuitcase}
-									/>
-								)}
-							</Sortable>
-						);
-					})}
-				</DropZone>
+				<div className="flex flex-col gap-3">
+					<div className="flex items-center justify-between gap-3 px-0.5">
+						<h2 className="text-heading">
+							Suitcases
+							<span className="text-meta text-muted-foreground ml-2 font-normal tabular-nums">
+								{assigned}/{total} packed
+							</span>
+						</h2>
+						<div className="recessed h-1.5 w-32 overflow-hidden rounded-full sm:w-40">
+							<div
+								className="bg-brand h-full rounded-full transition-[width] duration-(--dur-drawer) ease-(--ease-out)"
+								style={{ width: `${total ? (assigned / total) * 100 : 0}%` }}
+							/>
+						</div>
+					</div>
+					<DropZone zone={cardsZone(tripId)} accepts={["suitcase"]} className="grid auto-rows-min grid-cols-1 gap-3 xl:grid-cols-2">
+						{cards.map((card, i) => {
+							const lp = lpById.get(card.id);
+							if (!lp) return null;
+							return (
+								<Sortable key={card.id} id={card.id} index={i} type="suitcase" zone={cardsZone(tripId)} accept={["suitcase"]}>
+									{({ ref, handleRef, isDragging }) => (
+										<SuitcaseCard
+											dragRef={ref}
+											handleRef={handleRef}
+											isDragging={isDragging}
+											tripId={tripId}
+											suitcase={lp}
+											entries={(groups[encodeZone(suitcaseZone(lp.id))] ?? []) as (ContainerEntry | DirectEntry)[]}
+											countById={countById}
+											onRemove={removeFromSuitcase}
+										/>
+									)}
+								</Sortable>
+							);
+						})}
+					</DropZone>
+				</div>
 			</div>
 		</DragBoard>
 	);
@@ -408,7 +425,7 @@ function EntryTile({
 			{count > 1 && (
 				<span
 					data-testid="luggage-direct-count"
-					className="bg-brand text-brand-foreground pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums shadow-sm"
+					className="bg-brand text-brand-foreground text-eyebrow pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
 					title={`${count} units`}
 				>
 					×{count}
@@ -421,7 +438,7 @@ function EntryTile({
 /** A small muted label that separates the pool's containers from its loose items. */
 function PoolDivider({ label }: { label: string }) {
 	return (
-		<div className="text-muted-foreground flex items-center gap-2 px-1 pt-1 text-[0.65rem] font-semibold tracking-wide uppercase">
+		<div className="text-eyebrow text-muted-foreground flex items-center gap-2 px-1 pt-1">
 			<span>{label}</span>
 			<span className="bg-border h-px flex-1" />
 		</div>
@@ -441,26 +458,21 @@ function UnassignedPool({ entries, countById }: { entries: (ContainerEntry | Dir
 	const direct = entries.filter((e) => e.type !== "container");
 
 	return (
-		<div data-testid="luggage-pool" className="flex flex-col gap-3 lg:sticky lg:top-4 lg:self-start">
-			<div className="flex items-center justify-between gap-2 px-0.5">
-				<h2 className="text-sm font-semibold">Unassigned</h2>
-				<span className="text-muted-foreground text-xs tabular-nums">{entries.length}</span>
+		<div data-testid="luggage-pool" className="card-surface flex flex-col gap-2 rounded-2xl p-3 lg:sticky lg:top-0">
+			<div className="flex items-center justify-between gap-2 px-1">
+				<h2 className="text-heading">Unassigned</h2>
+				<span className="text-meta text-muted-foreground tabular-nums">{entries.length}</span>
 			</div>
 			<DropZone
 				zone={POOL_ZONE}
 				accepts={["container", "clothing", "essential"]}
 				className={cn(
-					"flex min-h-32 flex-col gap-2 rounded-xl bg-panel p-2 text-panel-foreground ring-1 ring-foreground/10 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"flex min-h-24 flex-col gap-1.5 rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-accent",
 				)}
 			>
 				{entries.length === 0 ? (
-					<EmptyState
-						icon={<Package />}
-						title="Everything's packed"
-						description="Every container and item is in a suitcase. Drag one here to set it aside."
-						className="flex-1 border-0 bg-transparent px-3 py-6"
-					/>
+					<EmptyState icon={<Package />} title="Everything's in a suitcase" className="flex-1 border-none bg-transparent py-8" />
 				) : (
 					<>
 						{containers.length > 0 && (
@@ -520,9 +532,9 @@ function SuitcaseCard({
 			ref={dragRef}
 			data-testid="suitcase-card"
 			data-name={suitcase.luggage.name}
-			className={cn("flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10", isDragging && "opacity-50")}
+			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "opacity-40")}
 		>
-			<header className="border-border flex items-center gap-2 border-b px-3 py-2.5">
+			<header className="flex items-center gap-2">
 				<span
 					ref={handleRef}
 					data-testid="suitcase-grip"
@@ -541,29 +553,27 @@ function SuitcaseCard({
 							? "Empty"
 							: `${containerCount} ${containerCount === 1 ? "container" : "containers"} · ${itemTotal} ${itemTotal === 1 ? "item" : "items"}`
 					}
-					className="min-w-0 flex-1"
+					className="min-w-0 flex-1 [&_span:first-child]:text-heading"
 				/>
 				<DeleteSuitcaseDialog tripId={tripId} luggageProvisionId={suitcase.id} name={suitcase.luggage.name} />
 			</header>
-			<div className="border-border flex items-center justify-between gap-2 border-b px-3 py-2">
-				<span className="text-muted-foreground text-xs font-medium">Checked in as</span>
+			<div className="recessed flex items-center justify-between gap-2 rounded-xl py-1 pr-1 pl-3">
+				<span className="text-meta text-muted-foreground">Checked in as</span>
 				<LuggageKindPicker tripId={tripId} luggageProvisionId={suitcase.id} kind={suitcase.kind} />
 			</div>
 			<DropZone
 				zone={zone}
 				accepts={["container", "clothing", "essential"]}
 				className={cn(
-					"flex min-h-28 flex-1 flex-col gap-2 p-2 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"flex min-h-32 flex-1 flex-col gap-1.5 rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-accent",
 				)}
 			>
 				{entries.length === 0 ? (
-					<EmptyState
-						icon={<Package />}
-						title="Drag containers or items here"
-						description="Drop a container or a direct item from the left to pack it into this suitcase."
-						className="flex-1 justify-center border-0 bg-transparent px-3 py-6"
-					/>
+					<p className="text-meta text-muted-foreground border-brand/20 flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed py-5 [&_svg]:size-4 [&_svg]:opacity-60">
+						<Package />
+						Drop containers or items here
+					</p>
 				) : (
 					entries.map((entry, i) => (
 						<EntryTile key={entry.id} entry={entry} index={i} zone={zone} count={countById.get(entry.id) ?? 1} onRemove={() => onRemove(entry)} />

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- A · Open Box: looking down into an open box. Each inner wall is one
+	     sub-app, in the old conic order (Trips, Closet, Documents, Electronics),
+	     so the ring survives and can still spin. The floor is the light inside. -->
+	<defs>
+		<clipPath id="a-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="a-top" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#4cbcbc"/><stop offset="1" stop-color="#008c8c"/>
+		</linearGradient>
+		<linearGradient id="a-right" x1="1" y1="0" x2="0" y2="0">
+			<stop offset="0" stop-color="#6a82dc"/><stop offset="1" stop-color="#3a50b4"/>
+		</linearGradient>
+		<linearGradient id="a-bottom" x1="0" y1="1" x2="0" y2="0">
+			<stop offset="0" stop-color="#d2605a"/><stop offset="1" stop-color="#a8363a"/>
+		</linearGradient>
+		<linearGradient id="a-left" x1="0" y1="0" x2="1" y2="0">
+			<stop offset="0" stop-color="#4fa456"/><stop offset="1" stop-color="#1e7a2a"/>
+		</linearGradient>
+		<linearGradient id="a-floor" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#f4f5fb"/><stop offset="1" stop-color="#ffffff"/>
+		</linearGradient>
+		<linearGradient id="a-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<linearGradient id="a-lip" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#1b1f2b" stop-opacity=".16"/><stop offset="1" stop-color="#1b1f2b" stop-opacity="0"/>
+		</linearGradient>
+	</defs>
+	<g clip-path="url(#a-clip)">
+		<path fill="url(#a-top)" d="M0 0H48L34 18H14Z"/>
+		<path fill="url(#a-right)" d="M48 0V48L34 37V18Z"/>
+		<path fill="url(#a-bottom)" d="M48 48H0L14 37H34Z"/>
+		<path fill="url(#a-left)" d="M0 48V0L14 18V37Z"/>
+		<rect x="14" y="18" width="20" height="19" rx="1.5" fill="url(#a-floor)"/>
+		<rect x="14" y="18" width="20" height="4" fill="url(#a-lip)"/>
+		<rect width="48" height="48" fill="url(#a-gloss)"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

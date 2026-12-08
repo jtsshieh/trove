@@ -1,9 +1,9 @@
 import { format } from "date-fns";
-import { Search } from "lucide-react";
 import { notFound } from "next/navigation";
 import React from "react";
 
 import { generateClothingName } from "@/lib/generate-clothing-name";
+import { TripPageHeader } from "../_components/trip-page-header";
 import { resolveEssentialItem } from "../_data/essential-item";
 import { getFullTrip } from "../_data/fetchers";
 import { SearchView } from "./search-view";
@@ -80,13 +80,7 @@ export default async function SearchPage(props: { params: Promise<{ tripId: stri
 
 	return (
 		<>
-			<div className="mb-4 flex items-center gap-4">
-				<Search className="h-10 w-10" />
-				<div>
-					<h2 className="text-2xl font-bold">Search</h2>
-					<p className="text-base text-neutral-600">Start typing to quickly find an item and whether or not it was packed.</p>
-				</div>
-			</div>
+			<TripPageHeader title="Search" />
 			<SearchView searchResults={searchResults} />
 		</>
 	);

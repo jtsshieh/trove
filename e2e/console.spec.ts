@@ -64,12 +64,12 @@ test("no console errors across the house-inventory apps", async ({ page }) => {
 		await page.waitForTimeout(300);
 	}
 
-	// The nature-driven add-product dialog (the Select churn that logged the
-	// uncontrolled→controlled warning) must mount + switch nature cleanly.
+	// The kind-driven add-product dialog (the field churn that logged the
+	// uncontrolled→controlled warning) must mount + switch kind cleanly.
 	await page.getByRole("button", { name: "Add product" }).first().click();
 	await expect(page.getByRole("dialog")).toBeVisible();
-	await page.getByText("Consumable, appliance, or launderable").click();
-	await page.getByRole("option", { name: "Appliance", exact: true }).click();
+	await page.getByRole("radio", { name: "Consumable" }).click();
+	await page.getByRole("radio", { name: "Appliance" }).click();
 	await page.keyboard.press("Escape");
 	await page.waitForTimeout(300);
 

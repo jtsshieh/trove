@@ -2,18 +2,15 @@
 
 import { WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
 import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
-import { AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { z } from "zod";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { focusOnMount } from "@/lib/utils";
+import { AuthError, AuthFrame, AuthUser } from "../_components/auth-frame";
 import { getAuthOptions, getPasskeyOptions, signInWithPassword, verifyAuthentication } from "../_data/api";
 
 const formSchema = z.object({
@@ -88,50 +85,37 @@ export default function SigninPage() {
 	}, []);
 
 	return (
-		<div className="flex h-svh w-screen items-center justify-center">
+		<>
 			{type === "password" ? (
 				<PasswordForm username={form.getValues().username} />
 			) : type === "passkey" ? (
 				<PasskeyForm username={form.getValues().username} error={error} doPasskeyAuth={doPasskeyAuth} changeToPassword={() => setType("password")} />
 			) : (
-				<Card className="mx-4 w-full max-w-md">
-					<CardHeader>
-						<CardTitle>Sign in</CardTitle>
-						<CardDescription>Enter your username to continue.</CardDescription>
-					</CardHeader>
+				<AuthFrame title="Sign in" description="Welcome back." step="username">
 					<Form {...form}>
-						<form onSubmit={onSubmit}>
-							<CardContent className="flex flex-col gap-4">
-								{error !== "" && (
-									<Alert variant="destructive">
-										<AlertCircle className="h-4 w-4" />
-										<AlertDescription>{error}</AlertDescription>
-									</Alert>
+						<form onSubmit={onSubmit} className="flex flex-col gap-4">
+							{error !== "" && <AuthError>{error}</AuthError>}
+							<FormField
+								control={form.control}
+								name="username"
+								render={({ field }) => (
+									<FormItem className="w-full">
+										<FormLabel>Username</FormLabel>
+										<FormControl>
+											<Input disabled={isPending} autoComplete="username webauthn" className="h-10" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
 								)}
-								<FormField
-									control={form.control}
-									name="username"
-									render={({ field }) => (
-										<FormItem className="w-full">
-											<FormLabel>Username</FormLabel>
-											<FormControl>
-												<Input disabled={isPending} autoComplete="username webauthn" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</CardContent>
-							<CardFooter>
-								<Button className="w-full" type="submit" loading={isPending}>
-									Continue
-								</Button>
-							</CardFooter>
+							/>
+							<Button className="w-full" size="lg" type="submit" loading={isPending}>
+								Continue
+							</Button>
 						</form>
 					</Form>
-				</Card>
+				</AuthFrame>
 			)}
-		</div>
+		</>
 	);
 }
 
@@ -154,32 +138,20 @@ function PasskeyForm({
 			await doPasskeyAuth(options);
 		});
 	return (
-		<Card className="mx-4 w-full max-w-md">
-			<CardHeader>
-				<CardTitle>Sign in</CardTitle>
-				<CardDescription>Authenticating with passkey...</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
+		<AuthFrame title="Sign in" description={error ? undefined : "Waiting for your passkey…"} step="passkey">
+			<AuthUser username={username} />
+			{error !== "" && <AuthError>{error}</AuthError>}
+			<div className="flex items-center justify-between gap-3">
+				<Button variant="ghost" onClick={changeToPassword}>
+					Use password instead
+				</Button>
 				{error !== "" && (
-					<Alert variant="destructive">
-						<AlertCircle className="h-4 w-4" />
-						<AlertDescription>{error}</AlertDescription>
-					</Alert>
-				)}
-				<Label>Username</Label>
-				<p>{username}</p>
-				<div className="flex flex-row justify-between">
-					<Button variant="link" onClick={changeToPassword}>
-						Try another way
+					<Button loading={isPending} onClick={tryAgain}>
+						Try again
 					</Button>
-					{error !== "" && (
-						<Button loading={isPending} onClick={tryAgain}>
-							Try again
-						</Button>
-					)}
-				</div>
-			</CardContent>
-		</Card>
+				)}
+			</div>
+		</AuthFrame>
 	);
 }
 
@@ -210,44 +182,29 @@ function PasswordForm({ username }: { username: string }) {
 	);
 
 	return (
-		<Card className="mx-4 w-full max-w-md">
-			<CardHeader>
-				<CardTitle>Sign in</CardTitle>
-				<CardDescription>Enter your password.</CardDescription>
-			</CardHeader>
+		<AuthFrame title="Enter your password" step="password">
+			<AuthUser username={username} />
 			<Form {...form}>
-				<form onSubmit={onSubmit}>
-					<CardContent className="flex flex-col gap-4">
-						{error && (
-							<Alert variant="destructive">
-								<AlertCircle className="h-4 w-4" />
-								<AlertDescription>This password is incorrect. Please try again.</AlertDescription>
-							</Alert>
+				<form onSubmit={onSubmit} className="flex flex-col gap-4">
+					{error && <AuthError>That password isn’t right. Try again.</AuthError>}
+					<FormField
+						control={form.control}
+						name="password"
+						render={({ field }) => (
+							<FormItem className="w-full">
+								<FormLabel>Password</FormLabel>
+								<FormControl>
+									<Input disabled={isPending} type="password" autoComplete="current-password" className="h-10" {...field} ref={focusOnMount} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
 						)}
-						<FormLabel>Username</FormLabel>
-						<p>{username}</p>
-
-						<FormField
-							control={form.control}
-							name="password"
-							render={({ field }) => (
-								<FormItem className="w-full">
-									<FormLabel>Password</FormLabel>
-									<FormControl>
-										<Input disabled={isPending} type="password" autoComplete="current-password" {...field} ref={focusOnMount} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</CardContent>
-					<CardFooter>
-						<Button className="w-full" type="submit" loading={isPending}>
-							Continue
-						</Button>
-					</CardFooter>
+					/>
+					<Button className="w-full" size="lg" type="submit" loading={isPending}>
+						Continue
+					</Button>
 				</form>
 			</Form>
-		</Card>
+		</AuthFrame>
 	);
 }

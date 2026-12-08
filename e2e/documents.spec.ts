@@ -13,19 +13,31 @@ test("documents shows the seeded names", async ({ page }) => {
 	await page.goto("/documents");
 	await expect(page.getByRole("heading", { name: "Documents", exact: true })).toBeVisible();
 	const rows = page.getByTestId("document-row");
-	await expect(rows.filter({ hasText: "Passport" })).toBeVisible();
-	await expect(rows.filter({ hasText: "Insurance card" })).toBeVisible();
+	await expect(rows.filter({ hasText: "Passport" }).first()).toBeVisible();
+	await expect(rows.filter({ hasText: "Insurance card" }).first()).toBeVisible();
 });
 
 test("documents — add a name-only document persists", async ({ page }) => {
 	await page.goto("/documents");
-	await page.getByRole("button", { name: "Add Document" }).first().click();
+	await page.getByRole("button", { name: "Add document" }).first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
-	await dialog.getByPlaceholder("Enter a name for this document").fill("Boarding pass");
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByPlaceholder("e.g. Passport").fill("Boarding pass");
+	await dialog.getByRole("button", { name: "Add document" }).click();
 	await expect(dialog).not.toBeVisible();
 
 	await page.reload();
 	await expect(page.getByTestId("document-row").filter({ hasText: "Boarding pass" }).first()).toBeVisible();
+});
+
+test("documents — the inline row adds a document on Return", async ({ page }) => {
+	await page.goto("/documents");
+	const input = page.getByLabel("New document name");
+	await input.fill("Visa");
+	await input.press("Enter");
+	await expect(input).toHaveValue("");
+	await expect(page.getByTestId("document-row").filter({ hasText: "Visa" })).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByTestId("document-row").filter({ hasText: "Visa" })).toBeVisible();
 });

@@ -2,13 +2,13 @@
 
 import type { Document } from "@/generated/prisma/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, GripVertical } from "lucide-react";
-import { useCallback } from "react";
+import { FileText, Plus } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
-import { EmptyList } from "@/components/empty-list";
-import { Card } from "@/components/ui/card";
+import { HeaderMeta } from "@/components/app-shell/header-slots";
+import { Button } from "@/components/ui/button";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
@@ -16,6 +16,7 @@ import { encodeZone, type Zone } from "@/lib/dnd/zone";
 import { cn } from "@/lib/utils";
 
 import { reorderDocument } from "./_data/api";
+import { useCreateDocument } from "./_data/mutations";
 import { documentsKeys } from "./_data/queries";
 import { DeleteDocumentDialog, EditDocumentDialog } from "./document-dialogs";
 
@@ -65,24 +66,70 @@ export function DocumentsList({ documents }: DocumentsListProps) {
 		onSortableDrop,
 	});
 
-	if (documents.length === 0)
-		return <EmptyList main="You have no documents" sub="You can create one by clicking the Add Document button in the top right corner." />;
-
 	const items = groups[encodeZone(DOCUMENTS_ZONE)] ?? [];
 
 	return (
-		<DragBoard {...props}>
-			<DragAnnouncer />
-			<DropZone
-				zone={DOCUMENTS_ZONE}
-				accepts={acceptSameZone(DOCUMENTS_ZONE)}
-				className="data-[drop-target]:bg-brand-subtle flex flex-col gap-2 rounded-xl p-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]"
-			>
-				{items.map((document, index) => (
-					<DocumentRow key={document.id} document={document} index={index} zone={DOCUMENTS_ZONE} />
-				))}
-			</DropZone>
-		</DragBoard>
+		<div className="flex w-full max-w-3xl flex-col gap-3">
+			{documents.length > 0 && (
+				<HeaderMeta>
+					{documents.length} {documents.length === 1 ? "document" : "documents"}
+				</HeaderMeta>
+			)}
+			<div className="card-surface overflow-hidden rounded-[16px]">
+				{items.length > 0 && (
+					<DragBoard {...props}>
+						<DragAnnouncer />
+						<DropZone
+							zone={DOCUMENTS_ZONE}
+							accepts={acceptSameZone(DOCUMENTS_ZONE)}
+							className="data-[drop-target]:bg-brand/[0.04] flex flex-col p-1.5 transition-colors duration-(--dur-fast)"
+						>
+							{items.map((document, index) => (
+								<DocumentRow key={document.id} document={document} index={index} zone={DOCUMENTS_ZONE} />
+							))}
+						</DropZone>
+					</DragBoard>
+				)}
+				<QuickAdd first={items.length === 0} />
+			</div>
+		</div>
+	);
+}
+
+/** Type a name and press Return: the fastest way to add a document. */
+function QuickAdd({ first }: { first: boolean }) {
+	const create = useCreateDocument();
+	const [name, setName] = useState("");
+	const submit = async (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const trimmed = name.trim();
+		if (!trimmed) return;
+		try {
+			await create.mutateAsync({ name: trimmed });
+			setName("");
+		} catch {
+			// onError toast already shown.
+		}
+	};
+	return (
+		<form onSubmit={submit} className={cn("flex items-center gap-3 px-3 py-2.5", !first && "border-t border-black/[0.06]")}>
+			<span className="text-brand grid size-9 shrink-0 place-content-center rounded-[10px] border border-dashed border-[color-mix(in_oklch,var(--brand)_40%,transparent)]">
+				<Plus className="size-4" />
+			</span>
+			<input
+				value={name}
+				onChange={(event) => setName(event.target.value)}
+				placeholder={first ? "Add your first document, e.g. Passport" : "Add a document"}
+				aria-label="New document name"
+				disabled={create.isPending}
+				className="text-body placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent outline-none"
+			/>
+			{name.trim() && (
+				<Button type="submit" size="sm" loading={create.isPending} className="animate-rise">
+					Add
+				</Button>
+			)}
+		</form>
 	);
 }
 
@@ -98,17 +145,28 @@ function DocumentRow({ document, index, zone }: { document: Document; index: num
 					data-testid="document-row"
 					data-name={document.name}
 					aria-label={`Drag ${document.name}`}
-					className="cursor-grab select-none active:cursor-grabbing"
+					className="animate-rise cursor-grab select-none active:cursor-grabbing"
+					style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
 				>
-					<Card className={cn("group/document flex-row items-center gap-3 p-3", isDragging && "opacity-50", isDropTarget && "ring-1 ring-foreground/20")}>
-						<GripVertical className="text-foreground/40 size-4 shrink-0" />
-						<FileText className="text-muted-foreground size-5 shrink-0" />
-						<span className="font-heading min-w-0 flex-1 truncate text-sm font-medium">{document.name}</span>
-						<div className="flex shrink-0 items-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+					<div
+						className={cn(
+							"group/document flex items-center gap-3 rounded-[11px] px-1.5 py-1.5 transition-[background,opacity] duration-(--dur-fast) hover:bg-accent/70",
+							isDragging && "opacity-50",
+							isDropTarget && "bg-accent",
+						)}
+					>
+						<span aria-hidden className="app-glyph text-brand inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+							<FileText className="size-4.5" strokeWidth={1.9} />
+						</span>
+						<span className="text-body min-w-0 flex-1 truncate font-medium">{document.name}</span>
+						<div
+							className="flex shrink-0 items-center transition-opacity duration-(--dur-fast) sm:opacity-0 sm:group-hover/document:opacity-100 sm:has-[:focus-visible]:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100"
+							onPointerDown={(e) => e.stopPropagation()}
+						>
 							<EditDocumentDialog document={document} />
 							<DeleteDocumentDialog document={document} />
 						</div>
-					</Card>
+					</div>
 				</div>
 			)}
 		</Sortable>

@@ -48,11 +48,5 @@ function DocumentsData() {
 }
 
 function DocumentsListSkeleton() {
-	return (
-		<div className="flex flex-col gap-2">
-			{Array.from({ length: 6 }).map((_, i) => (
-				<Skeleton key={i} className="h-16 w-full rounded-xl" />
-			))}
-		</div>
-	);
+	return <Skeleton className="h-64 w-full max-w-3xl rounded-[16px]" />;
 }

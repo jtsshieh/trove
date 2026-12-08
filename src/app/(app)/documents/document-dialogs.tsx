@@ -55,13 +55,13 @@ function ScanDocumentButton({ form, disabled }: { form: AppForm<any>; disabled?:
 			<Button
 				type="button"
 				variant="outline"
-				size="sm"
+				size="xs"
 				loading={scanning}
 				disabled={disabled}
 				onClick={() => inputRef.current?.click()}
 				data-testid="document-scan"
 			>
-				<ScanLine /> Scan a photo
+				<ScanLine /> Scan
 			</Button>
 		</>
 	);
@@ -98,16 +98,15 @@ export function CreateDocumentDialog() {
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
+			<DialogTrigger render={<Button />}>
 				<Plus />
-				<span className="hidden sm:block">Add Document</span>
+				Add document
 			</DialogTrigger>
 			<DialogContent>
 				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-8">
+					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
 							<DialogTitle>Add document</DialogTitle>
-							<DialogDescription>Type a name, or scan a photo of the document to fill it in.</DialogDescription>
 						</DialogHeader>
 						<FormField
 							control={form.control}
@@ -118,14 +117,14 @@ export function CreateDocumentDialog() {
 										<FormLabel>Name</FormLabel>
 										<ScanDocumentButton form={form} disabled={isPending} />
 									</div>
-									<Input disabled={isPending} placeholder="Enter a name for this document" {...field} value={field.value ?? ""} />
+									<Input disabled={isPending} placeholder="e.g. Passport" {...field} value={field.value ?? ""} />
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Add document
 							</Button>
 						</DialogFooter>
 					</form>
@@ -179,14 +178,14 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" variant="secondary" />}>
+			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`Rename ${document.name}`} title="Rename" />}>
 				<Pencil />
 			</DialogTrigger>
 			<DialogContent>
 				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-8">
+					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Edit document</DialogTitle>
+							<DialogTitle>Rename document</DialogTitle>
 						</DialogHeader>
 						<FormField
 							control={form.control}
@@ -194,14 +193,14 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input disabled={isPending} placeholder="Enter a name for this document" {...field} value={field.value ?? ""} />
+									<Input disabled={isPending} placeholder="e.g. Passport" {...field} value={field.value ?? ""} />
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Save
 							</Button>
 						</DialogFooter>
 					</form>
@@ -227,13 +226,23 @@ export function DeleteDocumentDialog({ document }: { document: Document }) {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon" variant="destructive" />}>
+			<DialogTrigger
+				render={
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						className="hover:text-destructive hover:bg-destructive/10"
+						aria-label={`Delete ${document.name}`}
+						title="Delete"
+					/>
+				}
+			>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete document</DialogTitle>
-					<DialogDescription>Are you sure you want to delete {document.name}? This action is irreversible.</DialogDescription>
+					<DialogTitle>Delete {document.name}?</DialogTitle>
+					<DialogDescription>This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -246,7 +255,7 @@ export function DeleteDocumentDialog({ document }: { document: Document }) {
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={isPending}>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

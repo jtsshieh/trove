@@ -14,6 +14,8 @@ import type { BathroomProductWithVariants, BathroomVariantWithStock } from "./_d
 import { useAddBathroomBatch, useUseOneBathroomVariant } from "./_data/mutations";
 import { ProductGlyph, RollingCount, ShelfEmpty, StepperTrack, StockLevelTag, levelText, stockLevel, variantName } from "./_components/stock-ui";
 import { CreateBathroomProductDialog } from "./bathroom-product-dialogs";
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
+import { primaryImageKey } from "@/lib/item-images";
 
 interface BathroomConsumablesProps {
 	products: BathroomProductWithVariants[];
@@ -47,9 +49,9 @@ function ConsumableCard({ product, index }: { product: BathroomProductWithVarian
 	return (
 		<section className="card-surface animate-rise overflow-hidden rounded-[16px]" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
 			<header className="flex items-center gap-3 px-3.5 pt-3.5 pb-2.5">
-				<ProductGlyph nature="Consumable" imageKey={product.imageKey} name={product.name} className="size-10 rounded-[11px]" />
+				<ProductGlyph nature="Consumable" imageKey={primaryImageKey(product)} name={generateBathroomName(product)} className="size-10 rounded-[11px]" />
 				<div className="min-w-0">
-					<h2 className="text-heading truncate">{product.name}</h2>
+					<h2 className="text-heading truncate">{generateBathroomName(product)}</h2>
 					<p className="text-meta text-muted-foreground truncate">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || "Consumable"}</p>
 				</div>
 			</header>
@@ -68,7 +70,7 @@ function ConsumableVariantRow({ product, variant }: { product: BathroomProductWi
 
 	const onHand = variant.stock.onHand;
 	const level = stockLevel(onHand);
-	const { label, volume } = variantName(variant.label, variant.capacityMl);
+	const { label, volume } = variantName(variant);
 	const busy = useOne.isPending || buyOne.isPending;
 
 	return (
@@ -129,7 +131,7 @@ function BuyBatch({ product, variant }: { product: BathroomProductWithVariants; 
 	const [chips, setChips] = useState<HTMLElement | null>(null);
 	const pill = useGlide(chips, pickActive);
 
-	const name = [product.name, variant.label].filter(Boolean).join(" · ");
+	const name = [generateBathroomName(product), variant.label].filter(Boolean).join(" · ");
 
 	const submit = async (event?: FormEvent<HTMLFormElement>) => {
 		event?.preventDefault();

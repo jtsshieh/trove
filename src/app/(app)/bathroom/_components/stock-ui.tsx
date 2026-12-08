@@ -8,7 +8,7 @@ import type { BathroomNature } from "@/generated/prisma/enums";
 
 import { imageSrc } from "@/lib/images";
 import { INSTANT, POP } from "@/lib/motion";
-import { formatVolume } from "@/lib/units";
+import { variantSize } from "@/lib/generate-bathroom-name";
 import { cn } from "@/lib/utils";
 
 export const NATURE: Record<
@@ -41,14 +41,13 @@ export function ProductGlyph({ nature, imageKey, name, className }: { nature: Ba
 	);
 }
 
-/** "Travel · 100 mL", without repeating a volume the label already spells out. */
+/** "Travel · 100 mL", without repeating a size the label already spells out. */
 export function variantName(
-	label: string | null | undefined,
-	capacityMl: number | null | undefined,
+	variant: { label: string | null; capacityMl: number | null; weightG?: number | null; count?: number | null },
 	showVolume = true,
 ): { label: string; volume: string | null } {
-	const name = label?.trim() || "Standard";
-	const volume = showVolume && capacityMl != null ? formatVolume(capacityMl, "Milliliters") : null;
+	const name = variant.label?.trim() || "Standard";
+	const volume = showVolume ? variantSize({ capacityMl: variant.capacityMl, weightG: variant.weightG ?? null, count: variant.count ?? null }) : null;
 	const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 	return { label: name, volume: volume && squash(name).includes(squash(volume)) ? null : volume };
 }

@@ -1,6 +1,17 @@
+// How a clothing type is sized, so a piece's size is picked from that type's
+// scale rather than typed.
+enum SizeSystem {
+  Letter // XS, S, M, L, XL…
+  WaistInseam // 32x30
+  Waist // 32
+  Shoe // US 10.5
+  OneSize
+}
+
 enum ClothingCategory {
   Top
   Bottom
+  Shoes
   Accessory
 }
 
@@ -15,7 +26,26 @@ model Clothing {
   brand     Brand  @relation(fields: [brandId], references: [id], onDelete: Cascade)
 
   brandLine String? @map("brand_line")
+  // `color` is the family (Black, Light Gray…) that filters and groups a piece;
+  // `colorName` is its specific colorway or style as the maker sells it
+  // ("Heathered Core Ultra Light Gray", "Dunes"), which names the piece when set;
+  // `colorHex` is its exact shade, which the swatch shows when set.
   color     String
+  colorName String? @map("color_name")
+  colorHex  String? @map("color_hex")
+
+  // The size on the tag, in the canonical form of its type's SizeSystem ("M",
+  // "32x30", "32", "10.5"; null for one size), and the owner's notes.
+  size       String?
+  // Leg length in inches for bottoms whose size doesn't carry it (shorts sized
+  // S/M/L: 5, 7, 8.5); waist × inseam sizes keep it in `size`.
+  inseam     Float?
+  notes      String?
+  // When the piece was bought or received: from a receipt where there is one.
+  acquiredAt DateTime? @map("acquired_at")
+  // Kept but not worn (long-term storage): still in the closet, left out of
+  // trip packing.
+  inStorage  Boolean   @default(false) @map("in_storage")
 
   modifier String?
 
@@ -27,7 +57,13 @@ model Clothing {
   typeId   String       @map("type_id")
   type     ClothingType @relation(fields: [typeId], references: [id])
 
-  imageKey String? @map("image_key")
+  // Ordered photos (front, back, detail…). The first one is the primary image
+  // every tile, card and board shows.
+  images ItemImage[]
+
+  // The orders the units came from (two of the same shorts can come from two
+  // orders), with what was paid.
+  orders ClothingOrder[]
 
   // Manual wardrobe ordering (lexorank). One ordered scope per user; the wardrobe
   // grid sorts by it and drag-to-reorder rewrites a single piece's rank.
@@ -40,7 +76,7 @@ model Clothing {
   outfitItems        OutfitItem[]
   tripBrings         TripClothingBring[]
 
-  @@unique([userId, brandName, brandLine, color, typeName, modifier])
+  @@unique([userId, brandName, brandLine, color, colorName, typeName, modifier])
   @@map("clothes")
 }
 
@@ -63,8 +99,11 @@ model TripClothingBring {
 }
 
 model Brand {
-  id   String @id @default(cuid())
-  name String
+  id      String  @id @default(cuid())
+  name    String
+  // An uploaded brandmark for tile badges. When unset, a built-in mark is used for
+  // well-known brands (src/lib/brand-logos.ts).
+  logoKey String? @map("logo_key")
 
   // Which app pickers a brand is offered in. One shared Brand table, but each
   // app shows a separate list (filtered by its flag).
@@ -89,6 +128,8 @@ model ClothingType {
 
   category ClothingCategory
 
+  sizeSystem SizeSystem @default(Letter) @map("size_system")
+
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -96,4 +137,26 @@ model ClothingType {
 
   @@unique([userId, name])
   @@map("clothing_types")
+}
+
+// One order a piece's units came from: where, the retailer's order number, when,
+// how many and what each cost. A piece bought in a store may have no order number.
+model ClothingOrder {
+  id String @id @default(cuid())
+
+  clothingId String   @map("clothing_id")
+  clothing   Clothing @relation(fields: [clothingId], references: [id], onDelete: Cascade)
+
+  retailer       String
+  orderNumber    String?   @map("order_number")
+  orderedAt      DateTime? @map("ordered_at")
+  quantity       Int       @default(1)
+  // What one unit cost, in cents of `currency`, after discounts.
+  unitPriceCents Int?      @map("unit_price_cents")
+  // The same unit's price before any sale or discount, when the receipt shows it.
+  listPriceCents Int?      @map("list_price_cents")
+  currency       String    @default("USD")
+
+  @@index([clothingId])
+  @@map("clothing_orders")
 }

@@ -47,6 +47,9 @@ interface BulkItem {
 
 interface Draft {
 	name: string;
+	/** Read from the photo, kept as scanned (edit them on the product afterward). */
+	line: string;
+	scent: string;
 	nature: BathroomNature | "";
 	form: BathroomForm | "";
 	type: string;
@@ -54,7 +57,7 @@ interface Draft {
 }
 
 function emptyDraft(): Draft {
-	return { name: "", nature: "", form: "", type: "", brand: "" };
+	return { name: "", line: "", scent: "", nature: "", form: "", type: "", brand: "" };
 }
 
 /** Overwrite the scannable fields from a fresh suggestion. */
@@ -62,6 +65,8 @@ function applySuggestion(suggestion: Record<string, unknown> | null | undefined)
 	const d = emptyDraft();
 	if (suggestion) {
 		if (typeof suggestion.name === "string") d.name = suggestion.name;
+		if (typeof suggestion.line === "string") d.line = suggestion.line;
+		if (typeof suggestion.scent === "string") d.scent = suggestion.scent;
 		if (suggestion.nature === "Consumable" || suggestion.nature === "Appliance" || suggestion.nature === "Launderable") {
 			d.nature = suggestion.nature;
 		}
@@ -322,11 +327,13 @@ export function BulkAddBathroomDialog() {
 					try {
 						await createBathroomProduct({
 							name: i.draft.name.trim(),
+							line: i.draft.line.trim() || null,
+							scent: i.draft.scent.trim() || null,
 							nature,
 							form: nature === "Consumable" && i.draft.form ? (i.draft.form as BathroomForm) : null,
 							type: i.draft.type.trim() || null,
 							brand: i.draft.brand.trim() || null,
-							imageKey,
+							images: imageKey ? [{ key: imageKey }] : [],
 							variants: [{ label: null, capacityMl: null }],
 						});
 						return { id: i.id, ok: true as const };

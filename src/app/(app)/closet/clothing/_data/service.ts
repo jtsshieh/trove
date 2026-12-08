@@ -1,13 +1,17 @@
 import { LexoRank } from "lexorank";
 
+import type { ClothingCategory } from "@/generated/prisma/enums";
+
 import { scanClothing, type ClothingTaxonomy } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
+import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-images";
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
+import { defaultSizeSystemFor } from "@/lib/sizes";
 import { getObject } from "@/lib/storage.server";
 
 import { colors } from "../constants";
-import type { ClothingScanSuggestion, CreateClothingInput, EditClothingInput } from "./schemas";
+import type { ClothingOrderInput, ClothingScanSuggestion, CreateClothingInput, EditClothingInput } from "./schemas";
 
 /**
  * Server-side write logic for clothing. Ownership is enforced here (every mutating
@@ -32,16 +36,32 @@ function brandConnectOrCreate(userId: string, brand: string) {
  * Connects a piece to its (per-user) type, creating it if the user doesn't own it
  * yet. A scanned type may be new, so its category is set on create.
  */
-function typeConnectOrCreate(userId: string, type: string, typeCategory?: "Top" | "Bottom" | "Accessory") {
+function typeConnectOrCreate(userId: string, type: string, typeCategory?: ClothingCategory) {
 	return {
 		connectOrCreate: {
 			where: { userId_name: { userId, name: type } },
 			create: {
 				name: type,
 				category: typeCategory ?? "Accessory",
+				sizeSystem: defaultSizeSystemFor(typeCategory ?? "Accessory"),
 				user: { connect: { id: userId } },
 			},
 		},
+	};
+}
+
+/** What a saved piece comes back with: its photos and its orders, oldest first. */
+const clothingInclude = { ...itemImagesInclude, orders: { orderBy: [{ orderedAt: "asc" as const }, { id: "asc" as const }] } };
+
+function orderData(o: ClothingOrderInput) {
+	return {
+		retailer: o.retailer,
+		orderNumber: o.orderNumber || null,
+		orderedAt: o.orderedAt ?? null,
+		quantity: o.quantity,
+		unitPriceCents: o.unitPriceCents ?? null,
+		listPriceCents: o.listPriceCents ?? null,
+		currency: o.currency ?? "USD",
 	};
 }
 
@@ -57,7 +77,8 @@ async function nextClothingOrder(userId: string): Promise<string> {
 
 /** Persists one clothing row for `userId`, upserting its brand/type. */
 function persistClothing(userId: string, input: CreateClothingInput, order: string) {
-	const { brandLine, color, modifier, quantity, type, typeCategory, brand, imageKey } = input;
+	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, inStorage, modifier, quantity, type, typeCategory, brand, images, orders } =
+		input;
 	return prisma.clothing.create({
 		data: {
 			// Denormalized display strings + the id relations (kept in sync).
@@ -65,14 +86,23 @@ function persistClothing(userId: string, input: CreateClothingInput, order: stri
 			typeName: type,
 			brandLine,
 			color,
+			colorName: colorName || null,
+			colorHex: colorHex?.toLowerCase() || null,
+			size: size || null,
+			inseam: inseam ?? null,
+			notes: notes || null,
+			acquiredAt: acquiredAt ?? null,
+			inStorage: inStorage ?? false,
 			modifier,
 			quantity: quantity ?? 1,
-			imageKey,
+			images: imagesCreate(images),
+			orders: { create: (orders ?? []).map(orderData) },
 			order,
 			user: { connect: { id: userId } },
 			type: typeConnectOrCreate(userId, type, typeCategory),
 			brand: brandConnectOrCreate(userId, brand),
 		},
+		include: clothingInclude,
 	});
 }
 
@@ -93,7 +123,7 @@ export async function createClothingBatch(userId: string, items: CreateClothingI
 	// or type they'd race and both try to insert it, violating the unique `name`
 	// constraint (P2002). Seeding them first means every row just connects.
 	const brandNames = [...new Set(items.map((i) => i.brand.trim()))].filter(Boolean);
-	const typeMap = new Map<string, "Top" | "Bottom" | "Accessory">();
+	const typeMap = new Map<string, ClothingCategory>();
 	for (const item of items) {
 		const name = item.type.trim();
 		if (name && !typeMap.has(name)) {
@@ -114,7 +144,7 @@ export async function createClothingBatch(userId: string, items: CreateClothingI
 			prisma.clothingType.upsert({
 				where: { userId_name: { userId, name } },
 				update: {},
-				create: { name, category, userId },
+				create: { name, category, userId, sizeSystem: defaultSizeSystemFor(category) },
 			}),
 		),
 	]);
@@ -144,9 +174,30 @@ export async function createClothingBatch(userId: string, items: CreateClothingI
 
 export async function editClothing(userId: string, id: string, input: EditClothingInput) {
 	const clothing = await requireClothing(userId, id);
-	const { brandLine, color, modifier, quantity, type, typeCategory, brand, imageKey } = input;
+	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, inStorage, modifier, quantity, type, typeCategory, brand, images, orders } =
+		input;
 
-	const payload = { brandLine, color, modifier, quantity, imageKey };
+	const payload = {
+		brandLine,
+		color,
+		// undefined leaves the field alone; null or "" clears it.
+		colorName: colorName === undefined ? undefined : colorName || null,
+		colorHex: colorHex === undefined ? undefined : colorHex?.toLowerCase() || null,
+		size: size === undefined ? undefined : size || null,
+		inseam,
+		notes: notes === undefined ? undefined : notes || null,
+		acquiredAt,
+		inStorage,
+		modifier,
+		quantity,
+	};
+	if (images) {
+		// The client sends the whole ordered set, so replace rather than diff.
+		Object.assign(payload, { images: imagesReplace(images) });
+	}
+	if (orders) {
+		Object.assign(payload, { orders: { deleteMany: {}, create: orders.map(orderData) } });
+	}
 	if (type) {
 		Object.assign(payload, {
 			typeName: type,
@@ -160,7 +211,7 @@ export async function editClothing(userId: string, id: string, input: EditClothi
 		});
 	}
 
-	return prisma.clothing.update({ where: { id: clothing.id }, data: payload });
+	return prisma.clothing.update({ where: { id: clothing.id }, data: payload, include: clothingInclude });
 }
 
 export async function deleteClothing(userId: string, id: string) {

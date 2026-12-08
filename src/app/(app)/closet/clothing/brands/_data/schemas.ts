@@ -6,6 +6,8 @@ export const createBrandSchema = z.object({
 
 export const editBrandSchema = z.object({
 	name: z.string().optional(),
+	/** An uploaded brandmark's image key; null clears it. */
+	logoKey: z.string().nullable().optional(),
 });
 
 export type CreateBrandInput = z.infer<typeof createBrandSchema>;

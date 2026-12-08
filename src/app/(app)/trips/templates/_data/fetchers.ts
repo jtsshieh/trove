@@ -31,7 +31,7 @@ export const getAllEssentialGroups = cache(async () => {
 
 /**
  * The flattened item catalog the group dialogs pick from: every bathroom variant,
- * electronic, and document the user owns, normalised to `{ kind, itemId, name,
+ * electronic and document the user owns, normalized to `{ kind, itemId, name,
  * imageKey }` picks and grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {

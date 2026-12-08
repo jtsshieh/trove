@@ -2,12 +2,12 @@
 
 import { CoatHanger } from "@phosphor-icons/react";
 import { Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { format, isToday } from "date-fns";
 
 import { DropZone, Sortable } from "@/components/dnd";
 import { Button } from "@/components/ui/button";
-import type { ItemDisplaySize } from "@/components/ui/item-display";
+import { TileList } from "@/components/tile";
 import { ProvisionSection } from "@/generated/prisma/enums";
 import type { Zone } from "@/lib/dnd/zone";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ import { useCreateAdHocTripOutfit } from "../_data/mutations";
 import { AddPieces } from "./add-pieces";
 import { AddNoteButton, DayNote } from "./day-note-field";
 import { OutfitGroup } from "./outfit-group";
-import type { BoardOutfit, BoardProvision } from "./types";
+import type { BoardOutfit, BoardProvision, RenderPiece } from "./types";
 
 /**
  * The same clothing provisioned multiple times on one day (or one outfit) collapses
@@ -54,26 +54,19 @@ export function DayColumn({
 	variant,
 	renderPiece,
 	muted,
-	large,
 }: {
 	tripId: string;
 	bucket: DayBucket;
 	variant: "calendar" | "list";
-	renderPiece: (provision: BoardProvision, index: number, zone: Zone, size: ItemDisplaySize, stackCount?: number) => ReactNode;
+	renderPiece: RenderPiece;
 	muted?: boolean;
-	/** "Large" piece-size mode: prominent picture-on-top cards in a fill grid. */
-	large?: boolean;
 }) {
 	const { day, key, note, entries } = bucket;
 	const [editingNote, setEditingNote] = useState(false);
 	const looseZone: Zone = { kind: "day", ownerId: key };
-	// Large mode renders prominent vertical cards in both views; otherwise the
-	// calendar stays image-forward (calendar-box) and the list flows compact chips.
-	const pieceSize: ItemDisplaySize = large ? "card" : variant === "calendar" ? "calendar-box" : "chip";
 	const isEmpty = entries.length === 0;
 	const today = isToday(day);
 	const isCalendar = variant === "calendar";
-	const gridPieces = isCalendar || !!large;
 	const label = format(day, "EEE, MMM d");
 	const pieceCount = entries.reduce((n, e) => n + (e.kind === "piece" ? e.stack.count : e.pieces.reduce((m, s) => m + s.count, 0)), 0);
 
@@ -89,7 +82,8 @@ export function DayColumn({
 				zone={looseZone}
 				accepts={["clothing", "outfit", "trip-outfit"]}
 				className={cn(
-					"group/day card-surface flex h-full flex-col gap-2 rounded-2xl p-2.5 transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out)",
+					"group/day card-surface flex h-full flex-col gap-2 rounded-2xl transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out)",
+					isCalendar ? "p-2.5 md:p-1.5" : "p-2.5",
 					// The list lays a day out as a row on wider screens: date | pieces | actions.
 					!isCalendar && "sm:p-3 md:grid md:grid-cols-[5.5rem_minmax(0,1fr)_auto] md:items-start md:gap-x-3",
 					today && "shadow-[var(--shadow-card),0_0_0_1.5px_var(--brand)]",
@@ -134,18 +128,9 @@ export function DayColumn({
 					{/* The day is ONE interleaved list: loose pieces and outfit groups, each
 					    positioned by its shared rank so outfits aren't pinned to the top. */}
 					{isEmpty ? (
-						<EmptySlot day={day} label={label} tall={gridPieces} />
+						<EmptySlot day={day} label={label} />
 					) : (
-						<div
-							className={cn(
-								"flex-1",
-								gridPieces
-									? large
-										? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2"
-										: "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5"
-									: "flex flex-wrap gap-1.5",
-							)}
-						>
+						<TileList columns={!isCalendar} className="flex-1">
 							{entries.map((entry, i) => {
 								if (entry.kind === "outfit") {
 									const zone: Zone = { kind: "outfit", ownerId: entry.outfit.id };
@@ -156,21 +141,21 @@ export function DayColumn({
 													outfit={entry.outfit}
 													zone={zone}
 													count={entry.pieces.length}
-													grid={gridPieces}
+													columns={!isCalendar}
 													dragRef={ref}
 													handleRef={handleRef}
 													isDragging={isDragging}
-													className={gridPieces ? "col-span-full" : "basis-full"}
+													className="col-span-full w-full"
 												>
-													{entry.pieces.map((s, j) => renderPiece(s.rep, j, zone, pieceSize, s.count))}
+													{entry.pieces.map((s, j) => renderPiece(s.rep, j, zone, s.count))}
 												</OutfitGroup>
 											)}
 										</Sortable>
 									);
 								}
-								return renderPiece(entry.stack.rep, i, looseZone, pieceSize, entry.stack.count);
+								return renderPiece(entry.stack.rep, i, looseZone, entry.stack.count);
 							})}
-						</div>
+						</TileList>
 					)}
 				</div>
 			</DropZone>
@@ -182,7 +167,7 @@ export function DayColumn({
  * An empty day: one quiet dashed slot that is both where a drag lands and a button
  * that opens the add picker.
  */
-function EmptySlot({ day, label, tall }: { day: Date; label: string; tall: boolean }) {
+function EmptySlot({ day, label }: { day: Date; label: string }) {
 	return (
 		<AddPieces
 			target={{ section: ProvisionSection.Day, day }}
@@ -191,10 +176,7 @@ function EmptySlot({ day, label, tall }: { day: Date; label: string; tall: boole
 				<button
 					type="button"
 					data-testid="day-empty"
-					className={cn(
-						"text-meta text-muted-foreground hover:text-brand-ink hover:border-brand/40 hover:bg-accent focus-visible:border-brand/50 border-brand/20 flex w-full flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed outline-none transition-colors duration-(--dur-fast)",
-						tall ? "min-h-14" : "min-h-9",
-					)}
+					className="text-meta text-muted-foreground hover:text-brand-ink hover:border-brand/40 hover:bg-accent focus-visible:border-brand/50 border-brand/20 flex min-h-13 w-full flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed outline-none transition-colors duration-(--dur-fast)"
 				>
 					<Plus className="size-3.5" />
 					Add clothes

@@ -1,28 +1,65 @@
 import { ElectronicKind } from "@/generated/prisma/enums";
 import { z } from "zod";
 
-export const createElectronicSchema = z.object({
-	name: z.string().min(1, "Enter a name"),
-	kind: z.enum([ElectronicKind.Device, ElectronicKind.Cable, ElectronicKind.PowerBank, ElectronicKind.Accessory]),
+import { itemImagesSchema } from "@/lib/item-images";
+
+const kindSchema = z.enum(Object.values(ElectronicKind) as [ElectronicKind, ...ElectronicKind[]]);
+
+/** One order an item's units came from. Edits send the whole list, which replaces the old one. */
+export const electronicOrderSchema = z.object({
+	retailer: z.string().trim().min(1).max(80),
+	orderNumber: z.string().trim().max(80).nullish(),
+	orderedAt: z.date().nullish(),
+	quantity: z.number().int().min(1).max(999),
+	unitPriceCents: z.number().int().min(0).max(10_000_000).nullish(),
+	listPriceCents: z.number().int().min(0).max(10_000_000).nullish(),
+	currency: z
+		.string()
+		.regex(/^[A-Z]{3}$/)
+		.optional(),
+});
+export type ElectronicOrderInput = z.infer<typeof electronicOrderSchema>;
+
+/** A charger's or power bank's ports of one connector type (2 × USB-C). */
+export const electronicPortSchema = z.object({
+	connector: z.string().trim().min(1).max(40),
+	count: z.number().int().min(1).max(99),
+});
+export type ElectronicPortInput = z.infer<typeof electronicPortSchema>;
+
+/** The fields create and edit share; `name` and `kind` are required on create. */
+const electronicFields = {
 	brand: z.string().optional(),
+	line: z.string().nullish(),
 	model: z.string().optional(),
+	color: z.string().nullish(),
 	serialNumber: z.string().optional(),
 	acquiredAt: z.date().nullish(),
+	inStorage: z.boolean().optional(),
 	quantity: z.number().int().min(1).max(999).optional(),
 	notes: z.string().optional(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
+	wattage: z.number().positive().max(10_000).nullish(),
+	capacityMah: z.number().int().positive().max(1_000_000).nullish(),
+	capacityWh: z.number().positive().max(10_000).nullish(),
+	connectorA: z.string().max(40).nullish(),
+	connectorB: z.string().max(40).nullish(),
+	lengthM: z.number().positive().max(100).nullish(),
+	storageGb: z.number().int().positive().max(1_000_000).nullish(),
+	ports: z.array(electronicPortSchema).max(20).optional(),
+	orders: z.array(electronicOrderSchema).max(50).optional(),
+};
+
+export const createElectronicSchema = z.object({
+	name: z.string().min(1, "Enter a name"),
+	kind: kindSchema,
+	...electronicFields,
 });
 
 export const editElectronicSchema = z.object({
-	name: z.string().optional(),
-	kind: z.enum([ElectronicKind.Device, ElectronicKind.Cable, ElectronicKind.PowerBank, ElectronicKind.Accessory]).optional(),
-	brand: z.string().optional(),
-	model: z.string().optional(),
-	serialNumber: z.string().optional(),
-	acquiredAt: z.date().nullish(),
-	quantity: z.number().int().min(1).max(999).optional(),
-	notes: z.string().optional(),
-	imageKey: z.string().nullish(),
+	name: z.string().min(1, "Enter a name").optional(),
+	kind: kindSchema.optional(),
+	...electronicFields,
 });
 
 /**
@@ -51,7 +88,9 @@ export type CreateElectronicLinkInput = z.infer<typeof createElectronicLinkSchem
 /** What the LLM scan returns to prefill the create/edit form. All fields optional. */
 export interface ElectronicScanSuggestion {
 	name?: string;
-	kind?: "Device" | "Cable" | "PowerBank" | "Accessory";
+	kind?: ElectronicKind;
 	brand?: string;
+	line?: string;
 	model?: string;
+	wattage?: number;
 }

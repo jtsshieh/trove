@@ -1,10 +1,11 @@
 import { scanElectronic } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { imagesCreate, imagesReplace } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 
-import type { CreateElectronicInput, EditElectronicInput, ElectronicScanSuggestion } from "./schemas";
+import type { CreateElectronicInput, EditElectronicInput, ElectronicOrderInput, ElectronicPortInput, ElectronicScanSuggestion } from "./schemas";
 
 /**
  * Server-side write logic for electronics. Ownership is enforced here (every
@@ -59,17 +60,56 @@ async function nextElectronicRank(userId: string) {
 	return rankAfter(last?.order || null);
 }
 
+function orderData(o: ElectronicOrderInput) {
+	return {
+		retailer: o.retailer,
+		orderNumber: o.orderNumber || null,
+		orderedAt: o.orderedAt ?? null,
+		quantity: o.quantity,
+		unitPriceCents: o.unitPriceCents ?? null,
+		listPriceCents: o.listPriceCents ?? null,
+		currency: o.currency ?? "USD",
+	};
+}
+
+const portData = (p: ElectronicPortInput, position: number) => ({ connector: p.connector, count: p.count, position });
+
+/** Text fields saved as null when cleared, so an emptied field doesn't linger as "". */
+const text = (value: string | null | undefined) => (value === undefined ? undefined : value?.trim() || null);
+
+/** The columns create and edit write the same way. Undefined leaves a column alone on edit. */
+function scalarData(input: EditElectronicInput) {
+	return {
+		name: input.name?.trim(),
+		kind: input.kind,
+		line: text(input.line),
+		model: text(input.model),
+		color: text(input.color),
+		serialNumber: text(input.serialNumber),
+		acquiredAt: input.acquiredAt,
+		inStorage: input.inStorage,
+		quantity: input.quantity,
+		notes: text(input.notes),
+		wattage: input.wattage,
+		capacityMah: input.capacityMah,
+		capacityWh: input.capacityWh,
+		connectorA: text(input.connectorA),
+		connectorB: text(input.connectorB),
+		lengthM: input.lengthM,
+		storageGb: input.storageGb,
+	};
+}
+
 export async function createElectronic(userId: string, input: CreateElectronicInput) {
 	return prisma.electronic.create({
 		data: {
-			name: input.name,
+			...scalarData(input),
+			name: input.name.trim(),
 			kind: input.kind,
-			model: input.model,
-			serialNumber: input.serialNumber,
-			acquiredAt: input.acquiredAt,
 			quantity: input.quantity ?? 1,
-			notes: input.notes,
-			imageKey: input.imageKey,
+			images: imagesCreate(input.images),
+			ports: { create: (input.ports ?? []).map(portData) },
+			orders: { create: (input.orders ?? []).map(orderData) },
 			order: await nextElectronicRank(userId),
 			user: { connect: { id: userId } },
 			// Denormalized display string + the id relation (kept in sync), brand optional.
@@ -87,14 +127,11 @@ export async function editElectronic(userId: string, id: string, input: EditElec
 	const electronic = await requireElectronic(userId, id);
 
 	const payload = {
-		name: input.name,
-		kind: input.kind,
-		model: input.model,
-		serialNumber: input.serialNumber,
-		acquiredAt: input.acquiredAt,
-		quantity: input.quantity,
-		notes: input.notes,
-		imageKey: input.imageKey,
+		...scalarData(input),
+		images: input.images && imagesReplace(input.images),
+		// Ports and orders are sent whole and replace the old lists.
+		ports: input.ports && { deleteMany: {}, create: input.ports.map(portData) },
+		orders: input.orders && { deleteMany: {}, create: input.orders.map(orderData) },
 	};
 	if (input.brand !== undefined) {
 		if (input.brand) {

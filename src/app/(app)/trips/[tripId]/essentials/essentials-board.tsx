@@ -10,7 +10,7 @@ import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { ItemDisplay } from "@/components/ui/item-display";
+import { Tile, TileBadge, TileList } from "@/components/tile";
 import { MultiSelectCommand, type MultiSelectGroup } from "@/components/ui/multi-select-command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { EssentialProvision, TripEssentialGroup } from "@/generated/prisma/client";
@@ -20,7 +20,7 @@ import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from "@/lib/dnd/zone";
 import { cn, focusOnMount } from "@/lib/utils";
 
-import { resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
+import { essentialTileContent, resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
 import type { EssentialItemPickOption } from "../_data/essential-catalog";
 import { changeEssentialProvisionDayOrder, moveEssentialProvision } from "./_data/api";
 import {
@@ -356,7 +356,11 @@ function AppLane({
 						No {APP_LABELS[kind].toLowerCase()} yet
 					</p>
 				) : (
-					free.map((stack, index) => <StackTile key={stack.rep.id} tripId={tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={null} />)
+					<TileList>
+						{free.map((stack, index) => (
+							<StackTile key={stack.rep.id} tripId={tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={null} />
+						))}
+					</TileList>
 				)}
 			</DropZone>
 		</section>
@@ -387,9 +391,11 @@ function SubGroup({ group, acceptFor, stacks }: { group: TripEssentialGroup; acc
 				{stacks.length === 0 ? (
 					<p className="text-meta text-muted-foreground px-1 py-2 text-center">Drop items here</p>
 				) : (
-					stacks.map((stack, index) => (
-						<StackTile key={stack.rep.id} tripId={group.tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={group.id} />
-					))
+					<TileList>
+						{stacks.map((stack, index) => (
+							<StackTile key={stack.rep.id} tripId={group.tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={group.id} />
+						))}
+					</TileList>
 				)}
 			</DropZone>
 		</div>
@@ -439,39 +445,40 @@ function StackTile({
 	return (
 		<Sortable id={rep.id} index={index} type="essential" zone={zone} accept={accept}>
 			{({ ref, isDragging, isDropTarget }) => (
-				<div
+				<Tile
 					ref={ref}
+					content={essentialTileContent(item, APP_ICONS[item.kind])}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
+					dimmed={isPending}
 					data-testid="essential-tile"
 					data-name={item.name}
-					className={cn(
-						"raised flex cursor-grab items-center gap-1 rounded-xl p-1 active:cursor-grabbing",
-						"transition-[box-shadow,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
-						isDragging && "drag-lift",
-						isPending && "opacity-60",
-						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
-					)}
-				>
-					<ItemDisplay name={item.name} imageKey={item.imageKey} fallbackIcon={APP_ICONS[item.kind]} size="chip" className="min-w-0 flex-1" />
-					<div className="recessed flex shrink-0 items-center rounded-full" onPointerDown={(e) => e.stopPropagation()}>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon-xs"
-							className="rounded-full"
-							aria-label={count > 1 ? "Remove one" : `Remove ${item.name}`}
-							disabled={isPending}
-							onClick={removeOne}
-						>
-							{count > 1 ? <Minus className="size-3.5" /> : <X className="size-3.5" />}
-						</Button>
-						<span data-testid="essential-stack-count" className="text-label min-w-4 text-center tabular-nums">
-							{count}
+					badges={
+						count > 1 && (
+							<TileBadge data-testid="essential-stack-count" title={`${count} packed`}>
+								×{count}
+							</TileBadge>
+						)
+					}
+					actions={
+						<span className="bg-card/90 recessed flex items-center rounded-full shadow-sm backdrop-blur-sm">
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-xs"
+								className="rounded-full"
+								aria-label={count > 1 ? "Remove one" : `Remove ${item.name}`}
+								disabled={isPending}
+								onClick={removeOne}
+							>
+								{count > 1 ? <Minus className="size-3.5" /> : <X className="size-3.5" />}
+							</Button>
+							<Button type="button" variant="ghost" size="icon-xs" className="rounded-full" aria-label="Add one" disabled={isPending} onClick={addOne}>
+								<Plus className="size-3.5" />
+							</Button>
 						</span>
-						<Button type="button" variant="ghost" size="icon-xs" className="rounded-full" aria-label="Add one" disabled={isPending} onClick={addOne}>
-							<Plus className="size-3.5" />
-						</Button>
-					</div>
-				</div>
+					}
+				/>
 			)}
 		</Sortable>
 	);

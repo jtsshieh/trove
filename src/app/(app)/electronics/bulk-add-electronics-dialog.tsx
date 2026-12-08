@@ -20,14 +20,8 @@ import { cn } from "@/lib/utils";
 
 import { createElectronic, scanElectronicImage } from "./_data/api";
 import { electronicsKeys } from "./_data/queries";
+import { KIND_META } from "./kinds";
 import { brandKeys } from "@/app/(app)/closet/clothing/brands/_data/queries";
-
-const KIND_LABELS: Record<ElectronicKind, string> = {
-	[ElectronicKind.Device]: "Device",
-	[ElectronicKind.Cable]: "Cable",
-	[ElectronicKind.PowerBank]: "Power Bank",
-	[ElectronicKind.Accessory]: "Accessory",
-};
 
 /** Independent per-operation state so background removal and scan can run at the
  *  same time on one item and each updates its own slice of the UI. */
@@ -56,11 +50,11 @@ interface Draft {
 	name: string;
 	kind: ElectronicKind | "";
 	brand: string;
-	model: string;
+	line: string;
 }
 
 function emptyDraft(): Draft {
-	return { name: "", kind: "", brand: "", model: "" };
+	return { name: "", kind: "", brand: "", line: "" };
 }
 
 /** Overwrite the scannable fields from a fresh suggestion. */
@@ -68,16 +62,9 @@ function applySuggestion(suggestion: Record<string, unknown> | null | undefined)
 	const d = emptyDraft();
 	if (suggestion) {
 		if (typeof suggestion.name === "string") d.name = suggestion.name;
-		if (
-			suggestion.kind === ElectronicKind.Device ||
-			suggestion.kind === ElectronicKind.Cable ||
-			suggestion.kind === ElectronicKind.PowerBank ||
-			suggestion.kind === ElectronicKind.Accessory
-		) {
-			d.kind = suggestion.kind;
-		}
+		if (typeof suggestion.kind === "string" && suggestion.kind in KIND_META) d.kind = suggestion.kind as ElectronicKind;
 		if (typeof suggestion.brand === "string") d.brand = suggestion.brand;
-		if (typeof suggestion.model === "string") d.model = suggestion.model;
+		if (typeof suggestion.line === "string") d.line = suggestion.line;
 	}
 	return d;
 }
@@ -303,8 +290,8 @@ export function BulkAddElectronicsDialog() {
 						name: i.draft.name.trim(),
 						kind: i.draft.kind as ElectronicKind,
 						brand: i.draft.brand.trim() || undefined,
-						model: i.draft.model.trim() || undefined,
-						imageKey,
+						line: i.draft.line.trim() || null,
+						images: imageKey ? [{ key: imageKey }] : [],
 					});
 					return { id: i.id, ok: true as const };
 				} catch {
@@ -650,7 +637,7 @@ function DraftRow({
 				<div className={cn("grid grid-cols-2 gap-2 transition-opacity", scanRunning && "opacity-50")} data-testid="bulk-row-fields">
 					<div className="flex flex-col gap-1 sm:col-span-2">
 						<Label htmlFor={`${id}-name`} className="text-xs">
-							Name
+							What it is
 						</Label>
 						<Input
 							id={`${id}-name`}
@@ -671,7 +658,7 @@ function DraftRow({
 							disabled={fieldsDisabled}
 							items={Object.keys(ElectronicKind).map((kind) => ({
 								value: kind,
-								label: KIND_LABELS[kind as ElectronicKind],
+								label: KIND_META[kind as ElectronicKind].label,
 							}))}
 						>
 							<SelectTrigger id={`${id}-kind`} size="sm" data-testid="bulk-kind">
@@ -680,7 +667,7 @@ function DraftRow({
 							<SelectContent>
 								{Object.keys(ElectronicKind).map((kind) => (
 									<SelectItem key={kind} value={kind}>
-										{KIND_LABELS[kind as ElectronicKind]}
+										{KIND_META[kind as ElectronicKind].label}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -700,16 +687,16 @@ function DraftRow({
 						/>
 					</div>
 					<div className="flex flex-col gap-1 sm:col-span-2">
-						<Label htmlFor={`${id}-model`} className="text-xs">
-							Model
+						<Label htmlFor={`${id}-line`} className="text-xs">
+							Line
 						</Label>
 						<Input
-							id={`${id}-model`}
-							value={draft.model}
+							id={`${id}-line`}
+							value={draft.line}
 							disabled={fieldsDisabled}
-							placeholder="Optional"
-							data-testid="bulk-model"
-							onChange={(e) => onPatch(item.id, { model: e.target.value })}
+							placeholder="Optional, e.g. PowerIQ 3.0"
+							data-testid="bulk-line"
+							onChange={(e) => onPatch(item.id, { line: e.target.value })}
 						/>
 					</div>
 				</div>

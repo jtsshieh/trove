@@ -1,0 +1,32 @@
+// One photo of an item. Every item type with photos shares this table: exactly one
+// of the owner columns is set (a CHECK in the migration enforces it), and the row
+// goes when its owner does. `position` orders an item's photos (0 = the primary
+// one every tile and card shows); `label` is an optional caption ("Front", "Back").
+//
+// Outfit covers and bathroom variant photos stay single `imageKey` columns: a
+// cover is composed by the app, and a variant photo is one frame of its product.
+model ItemImage {
+  id String @id @default(cuid())
+
+  key      String
+  label    String?
+  position Int     @default(0)
+
+  clothingId        String?          @map("clothing_id")
+  clothing          Clothing?        @relation(fields: [clothingId], references: [id], onDelete: Cascade)
+  luggageId         String?          @map("luggage_id")
+  luggage           Luggage?         @relation(fields: [luggageId], references: [id], onDelete: Cascade)
+  containerId       String?          @map("container_id")
+  container         Container?       @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  electronicId      String?          @map("electronic_id")
+  electronic        Electronic?      @relation(fields: [electronicId], references: [id], onDelete: Cascade)
+  bathroomProductId String?          @map("bathroom_product_id")
+  bathroomProduct   BathroomProduct? @relation(fields: [bathroomProductId], references: [id], onDelete: Cascade)
+
+  @@index([clothingId, position])
+  @@index([luggageId, position])
+  @@index([containerId, position])
+  @@index([electronicId, position])
+  @@index([bathroomProductId, position])
+  @@map("item_images")
+}

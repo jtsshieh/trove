@@ -13,6 +13,7 @@ import type {
 	EditBathroomVariantInput,
 	VariantStock,
 } from "./schemas";
+import type { WithImages } from "@/lib/item-images";
 
 /** A variant carrying the per-variant on-hand/state breakdown the fetcher computes. */
 export type BathroomVariantWithStock = BathroomVariant & {
@@ -20,9 +21,10 @@ export type BathroomVariantWithStock = BathroomVariant & {
 };
 
 /** A catalog product with its ordered variants (each with stock). */
-export type BathroomProductWithVariants = BathroomProduct & {
-	variants: BathroomVariantWithStock[];
-};
+export type BathroomProductWithVariants = BathroomProduct &
+	WithImages & {
+		variants: BathroomVariantWithStock[];
+	};
 
 /** A unit with its variant + product (for the nature stock tabs). */
 export type BathroomUnitWithProduct = Prisma.BathroomUnitGetPayload<{

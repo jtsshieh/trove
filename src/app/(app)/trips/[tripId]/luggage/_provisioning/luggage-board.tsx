@@ -1,27 +1,30 @@
 "use client";
 
-import { Briefcase, GripVertical, Package } from "lucide-react";
+import { Backpack, Briefcase, GripVertical, Package } from "lucide-react";
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ItemDisplay } from "@/components/ui/item-display";
+import { GearHeading } from "@/components/gear-heading";
+import { TileList, type TileContent } from "@/components/tile";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type ItemType, type Zone } from "@/lib/dnd/zone";
+import { clothingTileContent } from "@/lib/clothing-tile";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 import { cn } from "@/lib/utils";
 
 import { changeLuggageProvisionTripOrder, moveClothingProvisionToLuggage, moveContainerProvisionToLuggage, moveEssentialProvisionToLuggage } from "./_data/api";
 import type { LuggageBoard } from "./_data/fetchers";
-import { resolveEssentialItem } from "../../_data/essential-item";
+import { essentialTileContent, resolveEssentialItem } from "../../_data/essential-item";
 import { luggageBoardKeys } from "./_data/queries";
 import { BoardContainer, ContainerChip, containerItemCount } from "./_components/container-chip";
 import { DeleteSuitcaseDialog } from "./_components/delete-suitcase-dialog";
 import { LuggageKindPicker } from "./_components/luggage-kind-picker";
 import { ProvisionTile } from "../../containers/_provisioning/_components/provision-tile";
+import { primaryImageKey } from "@/lib/item-images";
 
 type Suitcase = LuggageBoard["luggageProvisions"][number];
 type ItemKind = Extract<ItemType, "clothing" | "essential">;
@@ -42,7 +45,7 @@ interface DirectEntry {
 	/** Clothing id (so identical clothing stacks); null for essentials. */
 	clothingId: string | null;
 	name: string;
-	imageKey?: string | null;
+	content: TileContent;
 	luggageProvisionId: string | null;
 	luggageOrder: string | null;
 }
@@ -89,7 +92,7 @@ function flatten(board: LuggageBoard): (ContainerEntry | DirectEntry)[] {
 			type: "clothing",
 			clothingId: p.clothingId,
 			name: generateClothingName(p.clothing),
-			imageKey: p.clothing.imageKey,
+			content: clothingTileContent(p.clothing),
 			luggageProvisionId,
 			luggageOrder: p.luggageOrder,
 		});
@@ -101,7 +104,7 @@ function flatten(board: LuggageBoard): (ContainerEntry | DirectEntry)[] {
 			type: "essential",
 			clothingId: null,
 			name: item.name,
-			imageKey: item.imageKey,
+			content: essentialTileContent(item, <Backpack />),
 			luggageProvisionId,
 			luggageOrder: p.luggageOrder,
 		});
@@ -404,33 +407,21 @@ function EntryTile({
 	if (entry.type === "container") {
 		return (
 			<Sortable id={entry.id} index={index} type="container" zone={zone} accept={["container"]}>
-				{({ ref, handleRef, isDragging }) => <ContainerChip cp={entry.cp} dragRef={ref} handleRef={handleRef} isDragging={isDragging} onRemove={onRemove} />}
+				{({ ref, isDragging }) => <ContainerChip cp={entry.cp} dragRef={ref} isDragging={isDragging} onRemove={onRemove} />}
 			</Sortable>
 		);
 	}
 
 	return (
-		<div className="relative" data-testid="luggage-direct-item" data-name={entry.name}>
+		<div className="min-w-0" data-testid="luggage-direct-item" data-name={entry.name}>
 			<ProvisionTile
-				item={{
-					id: entry.id,
-					type: entry.type,
-					name: entry.name,
-					imageKey: entry.imageKey,
-				}}
+				item={{ id: entry.id, type: entry.type, name: entry.name, content: entry.content }}
 				index={index}
 				zone={zone}
+				count={count}
+				countTestId="luggage-direct-count"
 				onRemove={onRemove}
 			/>
-			{count > 1 && (
-				<span
-					data-testid="luggage-direct-count"
-					className="bg-brand text-brand-foreground text-eyebrow pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
-					title={`${count} units`}
-				>
-					×{count}
-				</span>
-			)}
 		</div>
 	);
 }
@@ -466,10 +457,7 @@ function UnassignedPool({ entries, countById }: { entries: (ContainerEntry | Dir
 			<DropZone
 				zone={POOL_ZONE}
 				accepts={["container", "clothing", "essential"]}
-				className={cn(
-					"flex min-h-24 flex-col gap-1.5 rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)",
-					"data-[drop-target]:bg-accent",
-				)}
+				className={cn("flex min-h-24 flex-col gap-2 rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)", "data-[drop-target]:bg-accent")}
 			>
 				{entries.length === 0 ? (
 					<EmptyState icon={<Package />} title="Everything's in a suitcase" className="flex-1 border-none bg-transparent py-8" />
@@ -478,17 +466,21 @@ function UnassignedPool({ entries, countById }: { entries: (ContainerEntry | Dir
 						{containers.length > 0 && (
 							<>
 								<PoolDivider label="Containers" />
-								{containers.map((entry, i) => (
-									<EntryTile key={entry.id} entry={entry} index={i} zone={POOL_ZONE} />
-								))}
+								<TileList>
+									{containers.map((entry, i) => (
+										<EntryTile key={entry.id} entry={entry} index={i} zone={POOL_ZONE} />
+									))}
+								</TileList>
 							</>
 						)}
 						{direct.length > 0 && (
 							<>
 								<PoolDivider label="Loose items" />
-								{direct.map((entry, j) => (
-									<EntryTile key={entry.id} entry={entry} index={containers.length + j} zone={POOL_ZONE} count={countById.get(entry.id) ?? 1} />
-								))}
+								<TileList>
+									{direct.map((entry, j) => (
+										<EntryTile key={entry.id} entry={entry} index={containers.length + j} zone={POOL_ZONE} count={countById.get(entry.id) ?? 1} />
+									))}
+								</TileList>
 							</>
 						)}
 					</>
@@ -543,17 +535,15 @@ function SuitcaseCard({
 				>
 					<GripVertical className="size-4" />
 				</span>
-				<ItemDisplay
+				<GearHeading
 					name={suitcase.luggage.name}
-					imageKey={suitcase.luggage.imageKey}
-					fallbackIcon={<Briefcase className="size-1/2 opacity-40" />}
-					size="panel"
+					imageKey={primaryImageKey(suitcase.luggage)}
+					fallbackIcon={<Briefcase />}
 					meta={
 						entries.length === 0
 							? "Empty"
 							: `${containerCount} ${containerCount === 1 ? "container" : "containers"} · ${itemTotal} ${itemTotal === 1 ? "item" : "items"}`
 					}
-					className="min-w-0 flex-1 [&_span:first-child]:text-heading"
 				/>
 				<DeleteSuitcaseDialog tripId={tripId} luggageProvisionId={suitcase.id} name={suitcase.luggage.name} />
 			</header>
@@ -564,10 +554,7 @@ function SuitcaseCard({
 			<DropZone
 				zone={zone}
 				accepts={["container", "clothing", "essential"]}
-				className={cn(
-					"flex min-h-32 flex-1 flex-col gap-1.5 rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)",
-					"data-[drop-target]:bg-accent",
-				)}
+				className={cn("flex min-h-32 flex-1 flex-col rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)", "data-[drop-target]:bg-accent")}
 			>
 				{entries.length === 0 ? (
 					<p className="text-meta text-muted-foreground border-brand/20 flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed py-5 [&_svg]:size-4 [&_svg]:opacity-60">
@@ -575,9 +562,11 @@ function SuitcaseCard({
 						Drop containers or items here
 					</p>
 				) : (
-					entries.map((entry, i) => (
-						<EntryTile key={entry.id} entry={entry} index={i} zone={zone} count={countById.get(entry.id) ?? 1} onRemove={() => onRemove(entry)} />
-					))
+					<TileList>
+						{entries.map((entry, i) => (
+							<EntryTile key={entry.id} entry={entry} index={i} zone={zone} count={countById.get(entry.id) ?? 1} onRemove={() => onRemove(entry)} />
+						))}
+					</TileList>
 				)}
 			</DropZone>
 		</section>

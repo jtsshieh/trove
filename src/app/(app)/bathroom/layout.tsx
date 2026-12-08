@@ -2,10 +2,11 @@ import { Package, Plug, SprayCan, WashingMachine } from "lucide-react";
 import { PropsWithChildren } from "react";
 
 import { AppShell } from "@/components/app-shell/app-shell";
-import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
+import { VolumeUnitProvider } from "@/components/volume-unit";
+import { getCurrentUserSafe, getUserSettings, isAdmin } from "@/lib/auth";
 
 export default async function BathroomLayout({ children }: PropsWithChildren) {
-	const user = await getCurrentUserSafe();
+	const [user, settings] = await Promise.all([getCurrentUserSafe(), getUserSettings()]);
 	return (
 		<AppShell
 			appId="bathroom"
@@ -34,7 +35,7 @@ export default async function BathroomLayout({ children }: PropsWithChildren) {
 				},
 			]}
 		>
-			{children}
+			<VolumeUnitProvider initial={settings.volumeUnit}>{children}</VolumeUnitProvider>
 		</AppShell>
 	);
 }

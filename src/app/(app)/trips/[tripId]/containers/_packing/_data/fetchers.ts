@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { essentialItemInclude } from "../../../_data/essential-item";
 
@@ -22,14 +23,14 @@ export const getContainerPackingBoard = cache(async (tripId: string) => {
 				orderBy: { container: { order: "asc" } },
 				include: {
 					clothingProvisions: {
-						include: { clothing: true },
+						include: { clothing: { include: itemImagesInclude } },
 						orderBy: { containerOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
 						orderBy: { containerOrder: "asc" },
 					},
-					container: true,
+					container: { include: itemImagesInclude },
 				},
 			},
 		},

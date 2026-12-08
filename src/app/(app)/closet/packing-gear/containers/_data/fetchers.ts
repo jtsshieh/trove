@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 import { getCurrentUserSafe } from "@/lib/auth";
 
 export const getAllContainers = cache(async () => {
@@ -13,5 +14,6 @@ export const getAllContainers = cache(async () => {
 		orderBy: {
 			order: "asc",
 		},
+		include: itemImagesInclude,
 	});
 });

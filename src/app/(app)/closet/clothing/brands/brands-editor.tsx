@@ -1,15 +1,18 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Plus, Tag, Trash2 } from "lucide-react";
+import { Loader2, Plus, Tag, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { toast } from "sonner";
 
 import type { Brand } from "@/generated/prisma/client";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { brandLogoSrc } from "@/lib/brand-logos";
+import { uploadImageFile } from "@/lib/image-pipeline";
 import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -157,9 +160,7 @@ function BrandRow({ brand, brands, pieces, onDelete }: { brand: Brand; brands: B
 
 	return (
 		<div className="group/brand flex min-h-11 items-center gap-2 rounded-lg px-2 transition-colors duration-(--dur-fast) hover-hover:hover:bg-accent/60">
-			<span aria-hidden className="app-glyph grid size-7 shrink-0 place-items-center rounded-lg text-label font-semibold text-brand-ink uppercase">
-				{brand.name.charAt(0)}
-			</span>
+			<BrandLogo brand={brand} />
 			{editing ? (
 				<Input
 					ref={inputRef}
@@ -198,6 +199,70 @@ function BrandRow({ brand, brands, pieces, onDelete }: { brand: Brand; brands: B
 				<Trash2 />
 			</Button>
 		</div>
+	);
+}
+
+/**
+ * The brand's mark, which shows on its pieces' tiles. Click to upload one; a
+ * well-known brand already has a built-in mark, and clearing an upload goes back
+ * to it (or to the initial).
+ */
+function BrandLogo({ brand }: { brand: Brand }) {
+	const editBrand = useEditBrand();
+	const inputRef = useRef<HTMLInputElement>(null);
+	const [busy, setBusy] = useState(false);
+	const src = brandLogoSrc(brand);
+
+	async function onSelect(event: ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) return;
+		setBusy(true);
+		try {
+			const logoKey = await uploadImageFile(file);
+			await editBrand.mutateAsync({ name: brand.name, input: { logoKey } });
+		} catch {
+			toast.error("Couldn’t upload the logo");
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<span className="group/logo relative shrink-0">
+			<button
+				type="button"
+				onClick={() => inputRef.current?.click()}
+				disabled={busy}
+				aria-label={src ? `Change the ${brand.name} logo` : `Add a ${brand.name} logo`}
+				title={src ? "Change logo" : "Add logo"}
+				className={cn(
+					"grid size-7 place-items-center overflow-hidden rounded-lg outline-none focus-visible:shadow-[var(--focus-ring)]",
+					src ? "bg-card p-1 shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)]" : "app-glyph text-label font-semibold text-brand-ink uppercase",
+				)}
+			>
+				{busy ? (
+					<Loader2 className="size-3.5 animate-spin" />
+				) : src ? (
+					// eslint-disable-next-line @next/next/no-img-element
+					<img src={src} alt="" className="size-full object-contain" />
+				) : (
+					brand.name.charAt(0)
+				)}
+			</button>
+			{brand.logoKey && !busy && (
+				<button
+					type="button"
+					onClick={() => void editBrand.mutateAsync({ name: brand.name, input: { logoKey: null } }).catch(() => {})}
+					aria-label={`Remove the ${brand.name} logo`}
+					title="Remove logo"
+					className="bg-card text-muted-foreground hover:text-destructive hover-hover:opacity-0 hover-hover:group-hover/logo:opacity-100 absolute -top-1.5 -right-1.5 grid size-4 place-items-center rounded-full shadow-[0_0_0_0.5px_rgb(0_0_0/0.2)] focus-visible:opacity-100"
+				>
+					<X className="size-2.5" />
+				</button>
+			)}
+			<input ref={inputRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={onSelect} />
+		</span>
 	);
 }
 

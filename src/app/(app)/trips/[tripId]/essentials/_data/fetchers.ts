@@ -31,8 +31,8 @@ export const getTripEssentialsBoard = cache(async (tripId: string) => {
 export type TripEssentialsBoard = NonNullable<Awaited<ReturnType<typeof getTripEssentialsBoard>>>;
 
 /**
- * The item catalog for the add picker: every bathroom variant, electronic, and
- * document the user owns, flattened to `{ kind, itemId, name, imageKey }` picks and
+ * The item catalog for the add picker: every bathroom variant, electronic,
+ * and document the user owns, flattened to `{ kind, itemId, name, imageKey }` picks and
  * grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {

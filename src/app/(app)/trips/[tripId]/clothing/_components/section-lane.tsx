@@ -4,13 +4,12 @@ import type { ReactNode } from "react";
 import { Layers, LifeBuoy } from "lucide-react";
 
 import { DropZone } from "@/components/dnd";
-import type { ItemDisplaySize } from "@/components/ui/item-display";
+import { TileList } from "@/components/tile";
 import { ProvisionSection } from "@/generated/prisma/enums";
 import type { Zone } from "@/lib/dnd/zone";
-import { cn } from "@/lib/utils";
 
 import { AddPieces } from "./add-pieces";
-import type { BoardProvision } from "./types";
+import type { BoardProvision, RenderPiece } from "./types";
 
 const META: Record<"Universal" | "Backup", { icon: ReactNode; title: string; hint: string }> = {
 	Universal: { icon: <Layers />, title: "Every day", hint: "Worn the whole trip" },
@@ -23,14 +22,11 @@ export function SectionLane({
 	section,
 	pieces,
 	renderPiece,
-	large,
 }: {
 	tripId: string;
 	section: "Universal" | "Backup";
 	pieces: BoardProvision[];
-	renderPiece: (provision: BoardProvision, index: number, zone: Zone, size: ItemDisplaySize) => ReactNode;
-	/** "Large" piece-size mode: prominent picture-on-top cards in a fill grid. */
-	large?: boolean;
+	renderPiece: RenderPiece;
 }) {
 	const meta = META[section];
 	const zone: Zone = {
@@ -58,9 +54,7 @@ export function SectionLane({
 						Drop pieces here
 					</p>
 				) : (
-					<div className={cn(large ? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2" : "flex flex-wrap gap-1.5")}>
-						{pieces.map((p, i) => renderPiece(p, i, zone, large ? "card" : "chip"))}
-					</div>
+					<TileList columns>{pieces.map((p, i) => renderPiece(p, i, zone))}</TileList>
 				)}
 			</DropZone>
 		</section>

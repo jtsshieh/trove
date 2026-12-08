@@ -10,6 +10,7 @@ import { resolveEssentialItem } from "../../_data/essential-item";
 import type { LuggagePackingBoard } from "./_data/api";
 import { ContainerPackItem } from "./container-item";
 import { DirectPackItem } from "./direct-item";
+import { primaryImageKey } from "@/lib/item-images";
 
 interface LuggagePackListProps {
 	tripId: string;
@@ -31,7 +32,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 						id: p.id,
 						kind: "clothing" as const,
 						name: generateClothingName(p.clothing),
-						imageKey: p.clothing.imageKey,
+						imageKey: primaryImageKey(p.clothing),
 						packed: p.packed,
 						essentialKind: undefined,
 						bathroomUnitId: null as string | null,
@@ -56,7 +57,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 						key={luggageProvision.id}
 						index={index}
 						name={luggageProvision.luggage.name}
-						imageKey={luggageProvision.luggage.imageKey}
+						imageKey={primaryImageKey(luggageProvision.luggage)}
 						icon={<Luggage />}
 						meta={`${toPack} ${toPack === 1 ? "thing" : "things"} to pack`}
 						packed={packed}
@@ -69,7 +70,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 								tripId={tripId}
 								containerProvisionId={id}
 								containerName={container.name}
-								imageKey={container.imageKey}
+								imageKey={primaryImageKey(container)}
 								packed={packed}
 							/>
 						))}

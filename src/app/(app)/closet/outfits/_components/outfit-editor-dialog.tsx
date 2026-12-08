@@ -1,6 +1,5 @@
 "use client";
 
-import type { Clothing } from "@/generated/prisma/client";
 import { Check, GripVertical, ImageUp, RotateCcw, Search, Shirt, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion, Reorder, useReducedMotion } from "motion/react";
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
@@ -22,18 +21,20 @@ import type { OutfitWithItems } from "../_data/fetchers";
 import { useAddOutfitItem, useCreateOutfit, useEditOutfit, useRemoveOutfitItem } from "../_data/mutations";
 import { CoverComposer, useCoverArrangement } from "./cover-composer";
 import { OutfitMontage } from "./outfit-montage";
+import { primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
 
-type Category = "all" | "Top" | "Bottom" | "Accessory";
+type Category = "all" | "Top" | "Bottom" | "Shoes" | "Accessory";
 
 const CATEGORIES: { value: Category; label: string }[] = [
 	{ value: "all", label: "All" },
 	{ value: "Top", label: "Tops" },
 	{ value: "Bottom", label: "Bottoms" },
+	{ value: "Shoes", label: "Shoes" },
 	{ value: "Accessory", label: "Accessories" },
 ];
 
 /** "Hoodie, Chinos & Sneakers": a name from the pieces' types, for when the user doesn't give one. */
-export function autoOutfitName(pieces: Clothing[]): string {
+export function autoOutfitName(pieces: ClothingWithImages[]): string {
 	const types = [...new Set(pieces.map((p) => p.typeName))];
 	if (types.length === 0) return "Outfit";
 	const shown = types.slice(0, 3);
@@ -92,7 +93,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 
 	const categoryOf = useMemo(() => new Map(wardrobe.map((t) => [t.name, t.category as Category])), [wardrobe]);
 	const byId = useMemo(() => new Map(wardrobe.flatMap((t) => t.clothes).map((c) => [c.id, c])), [wardrobe]);
-	const selected = selectedIds.map((id) => byId.get(id)).filter((piece): piece is Clothing => Boolean(piece));
+	const selected = selectedIds.map((id) => byId.get(id)).filter((piece): piece is ClothingWithImages => Boolean(piece));
 	const selectedSet = new Set(selectedIds);
 	const arrangement = useCoverArrangement(selected);
 	const suggestedName = autoOutfitName(selected);
@@ -103,7 +104,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 		.map((t) => ({ name: t.name, pieces: q ? t.clothes.filter((c) => generateClothingName(c).toLowerCase().includes(q)) : t.clothes }))
 		.filter((g) => g.pieces.length > 0);
 	const counts = useMemo(() => {
-		const map: Record<Category, number> = { all: 0, Top: 0, Bottom: 0, Accessory: 0 };
+		const map: Record<Category, number> = { all: 0, Top: 0, Bottom: 0, Shoes: 0, Accessory: 0 };
 		for (const t of wardrobe) {
 			map.all += t.clothes.length;
 			map[t.category as Category] += t.clothes.length;
@@ -262,7 +263,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 																	"shadow-[0_0_0_2px_var(--brand),var(--shadow-card)] hover-hover:hover:shadow-[0_0_0_2px_var(--brand),var(--shadow-card-hover)]",
 															)}
 														>
-															<PieceThumb imageKey={piece.imageKey} color={piece.color} className="aspect-square w-full" />
+															<PieceThumb imageKey={primaryImageKey(piece)} color={piece.color} hex={piece.colorHex} className="aspect-square w-full" />
 															<span className={cn("line-clamp-2 px-1.5 py-1.5 text-meta leading-tight", on ? "text-brand-ink" : "text-foreground")}>
 																{label}
 															</span>
@@ -313,7 +314,10 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 						) : arrangement.photographed.length > 0 ? (
 							<CoverComposer arrangement={arrangement} />
 						) : (
-							<OutfitMontage pieces={selected} className="aspect-square w-full rounded-xl" />
+							<OutfitMontage
+								pieces={selected.map((p) => ({ id: p.id, imageKey: primaryImageKey(p), color: p.color, colorHex: p.colorHex }))}
+								className="aspect-square w-full rounded-xl"
+							/>
 						)}
 						{!imageKey && (
 							<>
@@ -349,7 +353,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 										className="flex cursor-grab touch-none items-center gap-2 rounded-lg bg-card p-1.5 shadow-(--shadow-card) select-none active:cursor-grabbing"
 									>
 										<GripVertical aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />
-										<PieceThumb imageKey={piece.imageKey} color={piece.color} className="size-9 shrink-0 rounded-md" />
+										<PieceThumb imageKey={primaryImageKey(piece)} color={piece.color} hex={piece.colorHex} className="size-9 shrink-0 rounded-md" />
 										<span className="min-w-0 flex-1 truncate text-label">{generateClothingName(piece)}</span>
 										<Button
 											type="button"
@@ -376,7 +380,12 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 							<Reorder.Group axis="x" values={selectedIds} onReorder={setSelectedIds} className="flex gap-2 overflow-x-auto py-1">
 								{selected.map((piece) => (
 									<Reorder.Item key={piece.id} value={piece.id} transition={spring} className="relative shrink-0 touch-none">
-										<PieceThumb imageKey={piece.imageKey} color={piece.color} className="size-12 rounded-lg shadow-(--shadow-card)" />
+										<PieceThumb
+											imageKey={primaryImageKey(piece)}
+											color={piece.color}
+											hex={piece.colorHex}
+											className="size-12 rounded-lg shadow-(--shadow-card)"
+										/>
 										<button
 											type="button"
 											aria-label={`Remove ${generateClothingName(piece)}`}

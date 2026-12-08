@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import type { BathroomProductWithVariants, BathroomUnitWithProduct, BathroomVariantWithStock } from "./_data/api";
 import { useAddBathroomBatch, useUseOneBathroomVariant } from "./_data/mutations";
 import { ProductGlyph, RollingCount, StepperTrack, variantName } from "./_components/stock-ui";
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
+import { primaryImageKey } from "@/lib/item-images";
 
 /** Groups live (non-Gone) units by their variant id for O(1) per-variant lookup. */
 export function unitsByVariant(units: BathroomUnitWithProduct[]): Map<string, BathroomUnitWithProduct[]> {
@@ -93,9 +95,9 @@ export function ProductStockCard({
 	return (
 		<section className="card-surface animate-rise overflow-hidden rounded-[16px]" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
 			<header className="flex items-center gap-3 px-3.5 pt-3.5 pb-1">
-				<ProductGlyph nature={nature} imageKey={product.imageKey} name={product.name} className="size-10 rounded-[11px]" />
+				<ProductGlyph nature={nature} imageKey={primaryImageKey(product)} name={generateBathroomName(product)} className="size-10 rounded-[11px]" />
 				<div className="min-w-0 flex-1">
-					<h2 className="text-heading truncate">{product.name}</h2>
+					<h2 className="text-heading truncate">{generateBathroomName(product)}</h2>
 					<p className="text-meta text-muted-foreground truncate">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || nature}</p>
 				</div>
 				<div className="flex shrink-0 flex-col items-end leading-none">
@@ -106,7 +108,7 @@ export function ProductStockCard({
 			<div className="flex flex-col">
 				{product.variants.map((variant) => {
 					const variantUnits = byVariant.get(variant.id) ?? [];
-					const { label, volume } = variantName(variant.label, variant.capacityMl);
+					const { label, volume } = variantName(variant);
 					return (
 						<div key={variant.id} className="flex flex-col gap-2.5 px-3.5 py-3 not-first:border-t not-first:border-black/[0.06]">
 							<div className="flex items-end justify-between gap-3">

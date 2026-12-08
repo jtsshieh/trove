@@ -5,8 +5,6 @@ import { Luggage as LuggageIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import type { Luggage } from "@/generated/prisma/client";
-
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
@@ -14,29 +12,30 @@ import { encodeZone, type Zone } from "@/lib/dnd/zone";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { GearCard } from "../_components/gear-card";
-import { GEAR_GRID } from "../_components/gear-grid";
+import { useTileListClass } from "@/components/tile";
 import { reorderLuggage } from "./_data/api";
 import { luggageKeys } from "./_data/queries";
 import { CreateLuggageDialog, EditLuggageDialog } from "./luggage-dialogs";
+import { primaryImageKey, secondaryImageKey, type LuggageWithImages } from "@/lib/item-images";
 
 // The luggage library is one self-contained ordered scope; this zone only groups
 // the sortables (no cross-zone moves), so a stable synthetic identity is enough.
 const LIBRARY_ZONE: Zone = { kind: "closet", ownerId: "luggage-library" };
 
 /** One controlled group; array order = display order. */
-function buildGroups(luggage: Luggage[]): Record<string, Luggage[]> {
+function buildGroups(luggage: LuggageWithImages[]): Record<string, LuggageWithImages[]> {
 	return {
 		[encodeZone(LIBRARY_ZONE)]: sortByRank(luggage, (l) => l.order),
 	};
 }
 
-export function LuggageList({ luggage }: { luggage: Luggage[] }) {
+export function LuggageList({ luggage }: { luggage: LuggageWithImages[] }) {
 	const queryClient = useQueryClient();
 
 	// Reorder is the only persisted op (single zone). Compute the rank from the
 	// piece's final neighbours, persist, then re-sync.
 	const onSortableDrop = useCallback(
-		(drop: SortableDrop<Luggage>) => {
+		(drop: SortableDrop<LuggageWithImages>) => {
 			if (!drop.sameZone) return;
 			const order = rankForNeighbors(drop.destItems, drop.index, (l) => l.order);
 			void (async () => {
@@ -52,13 +51,14 @@ export function LuggageList({ luggage }: { luggage: Luggage[] }) {
 		[queryClient],
 	);
 
-	const { groups, props } = useDragBoard<Luggage>({
+	const { groups, props } = useDragBoard<LuggageWithImages>({
 		groups: () => buildGroups(luggage),
 		deps: [luggage],
 		onSortableDrop,
 	});
 
-	const [editing, setEditing] = useState<Luggage | null>(null);
+	const tileList = useTileListClass(true);
+	const [editing, setEditing] = useState<LuggageWithImages | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	const live = editing ? (luggage.find((i) => i.id === editing.id) ?? editing) : null;
 
@@ -78,19 +78,21 @@ export function LuggageList({ luggage }: { luggage: Luggage[] }) {
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<DropZone zone={LIBRARY_ZONE} accepts={["container"]} className={GEAR_GRID}>
+			<DropZone zone={LIBRARY_ZONE} accepts={["container"]} className={tileList}>
 				{ordered.map((item, index) => (
 					<Sortable key={item.id} id={item.id} index={index} type="container" zone={LIBRARY_ZONE} accept={["container"]}>
-						{({ ref, isDragging }) => (
+						{({ ref, isDragging, isDropTarget }) => (
 							<GearCard
 								cardRef={ref}
 								testId="luggage-card"
 								name={item.name}
-								imageKey={item.imageKey}
+								imageKey={primaryImageKey(item)}
+								flipImageKey={secondaryImageKey(item)}
 								quantity={item.quantity}
 								meta={undefined}
 								icon={<LuggageIcon />}
 								isDragging={isDragging}
+								isDropTarget={isDropTarget}
 								delay={Math.min(index, 16) * 22}
 								onOpen={() => {
 									setEditing(item);

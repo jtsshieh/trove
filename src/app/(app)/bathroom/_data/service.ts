@@ -3,6 +3,7 @@ import { LexoRank } from "lexorank";
 import { scanBathroom } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { imagesCreate, imagesReplace } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 
@@ -123,11 +124,13 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 	return prisma.bathroomProduct.create({
 		data: {
 			name: input.name,
+			line: input.line || null,
+			scent: input.scent || null,
 			nature: input.nature,
 			// Form is only meaningful for consumables; drop it for the rest.
 			form: input.nature === "Consumable" ? (input.form ?? null) : null,
 			notes: input.notes ?? null,
-			imageKey: input.imageKey ?? null,
+			images: imagesCreate(input.images),
 			order,
 			typeName: input.type ?? null,
 			brandName: input.brand ?? null,
@@ -138,6 +141,8 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 				create: input.variants.map((v, i) => ({
 					label: v.label ?? null,
 					capacityMl: v.capacityMl ?? null,
+					weightG: v.weightG ?? null,
+					count: v.count ?? null,
 					imageKey: v.imageKey ?? null,
 					order: variantRanks[i],
 				})),
@@ -184,9 +189,11 @@ export async function editBathroomProduct(userId: string, id: string, input: Edi
 	const nature = input.nature ?? product.nature;
 	const payload: Record<string, unknown> = {
 		name: input.name,
+		line: input.line === undefined ? undefined : input.line || null,
+		scent: input.scent === undefined ? undefined : input.scent || null,
 		nature: input.nature,
 		notes: input.notes,
-		imageKey: input.imageKey,
+		images: input.images && imagesReplace(input.images),
 	};
 	// Keep `form` consistent with nature: only consumables carry one.
 	if (input.form !== undefined || input.nature !== undefined) {
@@ -240,6 +247,8 @@ export async function addBathroomVariant(userId: string, productId: string, inpu
 		data: {
 			label: input.label ?? null,
 			capacityMl: input.capacityMl ?? null,
+			weightG: input.weightG ?? null,
+			count: input.count ?? null,
 			imageKey: input.imageKey ?? null,
 			order: await nextVariantRank(product.id),
 			product: { connect: { id: product.id } },
@@ -254,6 +263,8 @@ export async function editBathroomVariant(userId: string, id: string, input: Edi
 		data: {
 			label: input.label,
 			capacityMl: input.capacityMl,
+			weightG: input.weightG,
+			count: input.count,
 			imageKey: input.imageKey,
 		},
 	});
@@ -287,6 +298,9 @@ export async function addBathroomBatch(userId: string, variantId: string, input:
 			data: {
 				quantity: input.quantity,
 				acquiredAt: input.acquiredAt ?? new Date(),
+				retailer: input.retailer || null,
+				orderNumber: input.orderNumber || null,
+				unitPriceCents: input.unitPriceCents ?? null,
 				variant: { connect: { id: variant.id } },
 				user: { connect: { id: userId } },
 			},

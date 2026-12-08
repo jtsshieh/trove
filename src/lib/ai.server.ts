@@ -19,10 +19,10 @@ export async function scanClothing(imageBytes: Uint8Array, ext: string, taxonomy
 Existing clothing types (name — category): ${taxonomy.types.map((t) => `${t.name} (${t.category})`).join(", ")}.
 Existing brands: ${taxonomy.brands.join(", ")}.
 Allowed colors: ${taxonomy.colors.join(", ")}.
-Prefer the closest existing type/brand/color. If the brand or type is clearly new you may propose a new value; for a new type include its category as Top, Bottom, or Accessory.
+Prefer the closest existing type/brand/color. If the brand or type is clearly new you may propose a new value; for a new type include its category as Top, Bottom, Shoes, or Accessory (footwear is Shoes).
 When the photo shows a visible sub-line / collection / model name for the brand (e.g. Nike "Dri-FIT", Uniqlo "U", Levi's "501", Adidas "Originals"), set "brandLine" to it — infer it from logos, tags, or distinctive design when you reasonably can; omit it only if there is no sensible guess.
 The item's name is composed from color + brand + type, so if that combination would be too generic to tell this piece apart from another (e.g. just "White Uniqlo T-Shirt"), set "modifier" to one or two short distinguishing words drawn from the item's most salient feature — a graphic, print, or pattern motif ("pineapple", "flower", "striped"), or a notable detail. Keep it concise (no full sentences) and omit it when color + brand + type already describes the piece unambiguously.
-Respond with ONLY a JSON object: {"type": string, "typeCategory"?: "Top"|"Bottom"|"Accessory", "brand": string, "color": string, "brandLine"?: string, "modifier"?: string}.`;
+Respond with ONLY a JSON object: {"type": string, "typeCategory"?: "Top"|"Bottom"|"Shoes"|"Accessory", "brand": string, "color": string, "brandLine"?: string, "modifier"?: string}.`;
 	return runScan(imageBytes, ext, instructions);
 }
 
@@ -40,21 +40,22 @@ export async function scanBathroom(
 	taxonomy: { types: string[]; brands: string[] },
 ): Promise<Record<string, unknown> | null> {
 	const instructions = `Identify a single BATHROOM product from a photo — anything you'd find in a bathroom: body wash, shampoo, toothpaste, a toothbrush, a razor, a hair dryer, towels, toilet paper, cotton swabs, etc.
-For "name", read the logos and label text and produce a SPECIFIC product name that includes the brand and product line whenever legible — e.g. "OGX Argan Oil Shampoo", "Oral-B Pro 1000 Toothbrush", "Cottonelle Ultra Toilet Paper" — NOT a generic word like "Shampoo" or "Toothbrush". Concise: brand + line + product type, no sizes/volumes/marketing copy.
+"name" is WHAT it is, WITHOUT the brand, product line or scent, as the label words it — e.g. "Face Moisturizer", "Body Wash", "Toothpaste", "Electric Toothbrush". "line" is the maker's product line when legible — e.g. "Toleriane Double Repair", "Argan Oil of Morocco", "Clinical White", "Pro 1000". "scent" is its scent, flavor or formula when printed — e.g. "Sea Salt & Cedar", "Extra Strength", "Fragrance-Free", "Mint". No sizes/volumes/marketing copy.
 Classify "nature": "Consumable" for things used up and re-bought (body wash, toothpaste, toilet paper, cotton swabs), "Appliance" for durable devices (toothbrush, razor, hair dryer, tweezers), "Launderable" for reusable washables (towels, washcloths, bath mats).
 Only when nature is "Consumable" AND the product is a liquid, also set "form" to its physical state: one of Liquid, Gel, Aerosol, Cream, Paste, Powder. Omit "form" for non-liquids and for appliances/launderables.
 "type" is a short free-form category (e.g. "Shampoo", "Toothbrush", "Towel"); prefer one of the existing types when it fits: ${taxonomy.types.join(", ") || "(none yet)"}.
 "brand" — prefer an existing brand when it matches: ${taxonomy.brands.join(", ") || "(none yet)"}; otherwise the brand you read.
-Respond with ONLY a JSON object: {"name": string, "nature": "Consumable"|"Appliance"|"Launderable", "form"?: "Liquid"|"Gel"|"Aerosol"|"Cream"|"Paste"|"Powder", "type"?: string, "brand"?: string}.`;
+Respond with ONLY a JSON object: {"name": string, "line"?: string, "scent"?: string, "nature": "Consumable"|"Appliance"|"Launderable", "form"?: "Liquid"|"Gel"|"Aerosol"|"Cream"|"Paste"|"Powder", "type"?: string, "brand"?: string}.`;
 	return runScan(imageBytes, ext, instructions);
 }
 
 export async function scanElectronic(imageBytes: Uint8Array, ext: string, brands: string[]): Promise<Record<string, unknown> | null> {
-	const instructions = `Identify a single ELECTRONIC item from a photo — a device (iPad, laptop, phone), a cable, a power bank, or another accessory.
-For "name", read logos/labels and produce a SPECIFIC name including brand + model when legible — e.g. "Apple iPad Pro 11", "Anker PowerCore 10000", "USB-C to Lightning Cable" — not just "Tablet" or "Cable".
-Classify "kind": "Device" (a primary gadget like an iPad/Mac/phone), "Cable", "PowerBank" (a battery pack), or "Accessory" (anything else — keyboard, pencil, case, adapter).
-"brand" — prefer an existing brand when it matches: ${brands.join(", ") || "(none yet)"}; otherwise the brand you read. "model" — the model name/number if legible (e.g. "iPad Pro 11", "A2301"), else omit.
-Respond with ONLY a JSON object: {"name": string, "kind": "Device"|"Cable"|"PowerBank"|"Accessory", "brand"?: string, "model"?: string}.`;
+	const instructions = `Identify a single ELECTRONIC item from a photo — a device (iPad, laptop, phone), a charger, a cable, a power bank, a smart home product, or another accessory.
+"name" is WHAT it is, WITHOUT the brand or product line — e.g. "Dual USB-C Charger", "iPad Pro 11-inch", "USB-C to Lightning Cable" — not just "Tablet" or "Cable".
+"line" is the maker's product line or series when legible (e.g. "PowerIQ 3.0", "MagSafe", "PowerCore"), else omit.
+Classify "kind": "Device" (a primary gadget like an iPad/Mac/phone), "Charger" (a wall adapter or wireless charging pad), "Cable", "PowerBank" (a battery pack), "SmartHome" (a smart bulb, plug, sensor, purifier or other connected home product), or "Accessory" (anything else — keyboard, pencil, case, dongle).
+"brand" — prefer an existing brand when it matches: ${brands.join(", ") || "(none yet)"}; otherwise the brand you read. "model" — the model number if legible (e.g. "A2301"), else omit. "wattage" — the rated output in watts for a charger or power bank, as a number, if printed.
+Respond with ONLY a JSON object: {"name": string, "kind": "Device"|"Charger"|"Cable"|"PowerBank"|"SmartHome"|"Accessory", "brand"?: string, "line"?: string, "model"?: string, "wattage"?: number}.`;
 	return runScan(imageBytes, ext, instructions);
 }
 

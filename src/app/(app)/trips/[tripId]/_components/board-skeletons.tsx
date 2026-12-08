@@ -57,7 +57,7 @@ export function DayCardListSkeleton({ count = 4 }: { count?: number }) {
 export function EssentialsBoardSkeleton() {
 	return (
 		<div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:items-start">
-			{Array.from({ length: 3 }).map((_, i) => (
+			{Array.from({ length: 4 }).map((_, i) => (
 				<CardSkeleton key={i} />
 			))}
 		</div>

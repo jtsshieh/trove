@@ -1,7 +1,7 @@
 import { requireEssentialProvision, requireTrip, requireTripEssentialGroup } from "@/lib/api/ownership";
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
-import { ProvisionSection } from "@/generated/prisma/enums";
+import { ProvisionSection, type EssentialKind } from "@/generated/prisma/enums";
 
 import { ApiError } from "@/lib/api/errors";
 
@@ -239,12 +239,7 @@ export async function importEssentialGroup(userId: string, tripId: string, { gro
 }
 
 /** The polymorphic FK value carried by a group item, by its `kind`. */
-function polymorphicItemId(item: {
-	kind: "Bathroom" | "Electronic" | "Document";
-	bathroomVariantId: string | null;
-	electronicId: string | null;
-	documentId: string | null;
-}): string {
+function polymorphicItemId(item: { kind: EssentialKind; bathroomVariantId: string | null; electronicId: string | null; documentId: string | null }): string {
 	const id = item.kind === "Bathroom" ? item.bathroomVariantId : item.kind === "Electronic" ? item.electronicId : item.documentId;
 	if (!id) throw new ApiError(500, "Essential group item has no item");
 	return id;

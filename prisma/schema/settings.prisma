@@ -1,17 +1,12 @@
-enum DisplayMode {
-  TextOnly
-  PictureOnly
-  Both
-}
-
 enum ProvisionView {
   List
   Calendar
 }
 
-enum PieceSize {
-  Compact
-  Large
+// How item tiles are drawn on every drag-and-drop board: photo cards, or dense rows.
+enum TileStyle {
+  Cards
+  Rows
 }
 
 enum VolumeUnit {
@@ -23,9 +18,8 @@ model UserSettings {
   userId String @id @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  displayMode          DisplayMode   @default(Both) @map("display_mode")
   defaultProvisionView ProvisionView @default(List) @map("default_provision_view")
-  pieceSize            PieceSize     @default(Compact) @map("piece_size")
+  tileStyle            TileStyle     @default(Cards) @map("tile_style")
   volumeUnit           VolumeUnit    @default(Milliliters) @map("volume_unit")
 
   @@map("user_settings")

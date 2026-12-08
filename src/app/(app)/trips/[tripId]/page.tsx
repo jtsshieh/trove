@@ -17,6 +17,7 @@ import { ReadyRing } from "./_components/ready-ring";
 import { TripPageHeader } from "./_components/trip-page-header";
 import { getCarryOnCompliance } from "./_data/compliance";
 import { getTripOverview, type TripOverview } from "./_data/fetchers";
+import { primaryImageKey } from "@/lib/item-images";
 
 export default async function TripPage(props: { params: Promise<{ tripId: string }> }) {
 	const { tripId } = await props.params;
@@ -449,7 +450,7 @@ function Days({ trip, facts: f }: { trip: TripOverview; facts: Facts }) {
 								) : (
 									<div className="flex flex-wrap gap-1">
 										{clothes.slice(0, 6).map((p) => (
-											<Thumb key={p.id} name={generateClothingName(p.clothing)} imageKey={p.clothing.imageKey} />
+											<Thumb key={p.id} name={generateClothingName(p.clothing)} imageKey={primaryImageKey(p.clothing)} />
 										))}
 										{clothes.length > 6 && (
 											<span className="text-meta bg-brand-subtle text-brand-ink flex size-8 items-center justify-center rounded-md tabular-nums">

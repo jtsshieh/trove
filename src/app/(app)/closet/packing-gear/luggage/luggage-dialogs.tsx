@@ -1,6 +1,5 @@
 "use client";
 
-import type { Luggage } from "@/generated/prisma/client";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
@@ -8,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { GearPhotoField } from "../_components/gear-photo-field";
+import { PhotosField } from "@/components/photos-field";
 import { useCreateLuggage, useDeleteLuggage, useEditLuggage } from "./_data/mutations";
 import { createLuggageSchema, editLuggageSchema } from "./_data/schemas";
+import type { ItemImageInput, LuggageWithImages } from "@/lib/item-images";
 
 export function CreateLuggageDialog() {
 	const [open, setOpen] = useState(false);
@@ -22,7 +22,7 @@ export function CreateLuggageDialog() {
 		defaultValues: {
 			name: "",
 			quantity: 1 as number | undefined,
-			imageKey: null,
+			images: [] as ItemImageInput[],
 		},
 	});
 
@@ -74,13 +74,21 @@ export function CreateLuggageDialog() {
  * Edit a luggage. Controlled: the library opens it when a card is clicked, so one
  * dialog serves the whole grid. Delete sits bottom-left.
  */
-export function EditLuggageDialog({ luggage, open, onOpenChange }: { luggage: Luggage | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function EditLuggageDialog({
+	luggage,
+	open,
+	onOpenChange,
+}: {
+	luggage: LuggageWithImages | null;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
 	const editLuggage = useEditLuggage();
 	const isPending = editLuggage.isPending;
 	const defaults = () => ({
 		name: luggage?.name ?? "",
 		quantity: (luggage?.quantity ?? 1) as number | undefined,
-		imageKey: luggage?.imageKey ?? null,
+		images: (luggage?.images.map(({ key, label }) => ({ key, label })) ?? []) as ItemImageInput[],
 	});
 
 	const form = useAppForm({
@@ -139,7 +147,7 @@ export function EditLuggageDialog({ luggage, open, onOpenChange }: { luggage: Lu
 function LuggageBody({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-5">
-			<GearPhotoField form={form} disabled={disabled} />
+			<PhotosField form={form} disabled={disabled} />
 			<LuggageFields form={form} disabled={disabled} />
 		</div>
 	);
@@ -183,7 +191,7 @@ function LuggageFields({ form, disabled }: { form: AppForm<any>; disabled: boole
 	);
 }
 
-export function DeleteLuggageDialog({ luggage, onDeleted }: { luggage: Luggage; onDeleted?: () => void }) {
+export function DeleteLuggageDialog({ luggage, onDeleted }: { luggage: LuggageWithImages; onDeleted?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const deleteLuggage = useDeleteLuggage();
 	const isPending = deleteLuggage.isPending;

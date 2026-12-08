@@ -1,19 +1,18 @@
 "use client";
 
-import { Backpack, X } from "lucide-react";
-import { TShirt } from "@phosphor-icons/react";
+import { X } from "lucide-react";
 
 import { Sortable } from "@/components/dnd";
-import { ItemDisplay } from "@/components/ui/item-display";
+import { Tile, TileBadge, type TileContent } from "@/components/tile";
 import type { ItemType, Zone } from "@/lib/dnd/zone";
-import { cn } from "@/lib/utils";
 
 /** A clothing or essential provision, normalized for the board (pool + containers). */
 export interface BoardItem {
 	id: string;
 	type: Extract<ItemType, "clothing" | "essential">;
+	/** The full name, for test hooks and labels. */
 	name: string;
-	imageKey?: string | null;
+	content: TileContent;
 }
 
 /**
@@ -26,6 +25,8 @@ export function ProvisionTile({
 	index,
 	zone,
 	accept,
+	count = 1,
+	countTestId = "stack-count",
 	onRemove,
 }: {
 	item: BoardItem;
@@ -38,41 +39,41 @@ export function ProvisionTile({
 	 * essentials reorder freely past each other.
 	 */
 	accept?: Extract<ItemType, "clothing" | "essential">[];
+	/** Identical clothing stacked into this one tile. */
+	count?: number;
+	countTestId?: string;
 	/** When packed in a container, an explicit unpack-to-pool affordance. */
 	onRemove?: () => void;
 }) {
 	return (
 		<Sortable id={item.id} index={index} type={item.type} zone={zone} accept={accept ?? [item.type]}>
 			{({ ref, isDragging, isDropTarget }) => (
-				<div
+				<Tile
 					ref={ref}
+					content={item.content}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
 					data-drop-target={isDropTarget || undefined}
-					className={cn(
-						"group/tile raised relative flex cursor-grab items-center gap-1 rounded-xl p-1 pr-2 active:cursor-grabbing active:scale-[0.98]",
-						"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
-						isDragging && "drag-lift",
-						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
-					)}
-				>
-					<ItemDisplay
-						name={item.name}
-						imageKey={item.imageKey}
-						size="chip"
-						fallbackIcon={item.type === "clothing" ? <TShirt className="size-1/2 opacity-40" /> : <Backpack className="size-1/2 opacity-40" />}
-						className="min-w-0 flex-1"
-					/>
-					{onRemove && (
-						<button
-							type="button"
-							onPointerDown={(e) => e.stopPropagation()}
-							onClick={onRemove}
-							aria-label={`Remove ${item.name} from container`}
-							className="text-muted-foreground/60 hover-hover:hover:bg-muted hover-hover:hover:text-foreground focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md opacity-0 transition-[color,opacity] duration-[var(--dur-fast)] outline-none group-hover/tile:opacity-100 focus-visible:opacity-100 focus-visible:ring-2"
-						>
-							<X className="size-4" />
-						</button>
-					)}
-				</div>
+					badges={
+						count > 1 && (
+							<TileBadge tone="brand" data-testid={countTestId} title={`${count} units`}>
+								×{count}
+							</TileBadge>
+						)
+					}
+					actions={
+						onRemove && (
+							<button
+								type="button"
+								onClick={onRemove}
+								aria-label={`Remove ${item.name} from container`}
+								className="bg-card/85 text-muted-foreground hover-hover:hover:text-foreground focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md shadow-sm backdrop-blur-sm outline-none transition-colors duration-(--dur-fast) focus-visible:ring-2"
+							>
+								<X className="size-4" />
+							</button>
+						)
+					}
+				/>
 			)}
 		</Sortable>
 	);

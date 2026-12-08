@@ -1,8 +1,8 @@
 "use client";
 
-import type { Clothing } from "@/generated/prisma/client";
 import { useRef, useState, type PointerEvent } from "react";
 
+import { primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
 import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
@@ -32,8 +32,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
  * and how big it is, plus a background. New pieces drop into a grid; pieces the
  * user moved keep their place. `compose()` renders it to a webp file.
  */
-export function useCoverArrangement(pieces: Clothing[]) {
-	const photographed = pieces.filter((p) => p.imageKey);
+export function useCoverArrangement(pieces: ClothingWithImages[]) {
+	const photographed = pieces.filter((p) => primaryImageKey(p));
 	const ids = photographed.map((p) => p.id);
 	const [spots, setSpots] = useState<Record<string, CoverSpot>>({});
 	const [order, setOrder] = useState<string[]>([]);
@@ -64,7 +64,7 @@ export function useCoverArrangement(pieces: Clothing[]) {
 	const byId = new Map(photographed.map((p) => [p.id, p]));
 
 	async function compose(): Promise<File | null> {
-		const drawn = order.filter((id) => byId.get(id)?.imageKey && spots[id]);
+		const drawn = order.filter((id) => byId.has(id) && spots[id]);
 		if (drawn.length === 0) return null;
 		const S = 1024;
 		const canvas = document.createElement("canvas");
@@ -78,7 +78,7 @@ export function useCoverArrangement(pieces: Clothing[]) {
 		}
 		for (const id of drawn) {
 			const spot = spots[id]!;
-			const img = await loadImage(imageSrc(byId.get(id)!.imageKey!));
+			const img = await loadImage(imageSrc(primaryImageKey(byId.get(id)!)!));
 			const side = spot.scale * S;
 			ctx.drawImage(img, spot.x * S - side / 2, spot.y * S - side / 2, side, side);
 		}
@@ -157,7 +157,8 @@ export function CoverComposer({ arrangement, className }: { arrangement: CoverAr
 				{order.map((id) => {
 					const piece = byId.get(id);
 					const spot = spots[id];
-					if (!piece?.imageKey || !spot) return null;
+					const key = piece && primaryImageKey(piece);
+					if (!key || !spot) return null;
 					return (
 						<div
 							key={id}
@@ -174,7 +175,7 @@ export function CoverComposer({ arrangement, className }: { arrangement: CoverAr
 							className="group/spot absolute cursor-grab touch-none active:cursor-grabbing"
 						>
 							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img src={imageSrc(piece.imageKey)} alt="" draggable={false} className="pointer-events-none size-full object-contain select-none" />
+							<img src={imageSrc(key)} alt="" draggable={false} className="pointer-events-none size-full object-contain select-none" />
 							<span
 								onPointerDown={(e) => start(e, id, "resize")}
 								onPointerMove={move}

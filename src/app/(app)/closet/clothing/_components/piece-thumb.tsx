@@ -6,12 +6,24 @@ import { cn } from "@/lib/utils";
 import { swatchFor } from "../constants";
 
 /**
- * A piece's picture: its photo, or (with no photo) a paint chip of its colour on
+ * A piece's picture: its whole photo fit inside the square (never cropped, like
+ * the wardrobe tile), or (with no photo) a paint chip of its color on
  * the closet's accent wash, so every tile still says something about the piece.
  * Size it with `className`; the chip scales with the tile.
  */
-export function PieceThumb({ imageKey, color, className }: { imageKey?: string | null; color?: string | null; className?: string }) {
-	const swatch = swatchFor(color);
+export function PieceThumb({
+	imageKey,
+	color,
+	hex,
+	className,
+}: {
+	imageKey?: string | null;
+	color?: string | null;
+	/** The exact shade, when known; wins over the family chip. */
+	hex?: string | null;
+	className?: string;
+}) {
+	const swatch = swatchFor(color, hex);
 	return (
 		<div
 			aria-hidden
@@ -19,7 +31,7 @@ export function PieceThumb({ imageKey, color, className }: { imageKey?: string |
 		>
 			{imageKey ? (
 				// eslint-disable-next-line @next/next/no-img-element
-				<img src={imageSrc(imageKey)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+				<img src={imageSrc(imageKey)} alt="" loading="lazy" draggable={false} className="size-full object-contain p-[6%]" />
 			) : (
 				<div className="absolute inset-0 grid place-items-center">
 					{swatch ? (

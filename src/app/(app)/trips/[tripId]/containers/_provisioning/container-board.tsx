@@ -10,15 +10,17 @@ import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ItemDisplay } from "@/components/ui/item-display";
+import { GearHeading } from "@/components/gear-heading";
+import { TileList } from "@/components/tile";
 import { ContainerType } from "@/generated/prisma/enums";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type ItemType, type Zone } from "@/lib/dnd/zone";
+import { clothingTileContent } from "@/lib/clothing-tile";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 import { cn } from "@/lib/utils";
 
-import { resolveEssentialItem } from "../../_data/essential-item";
+import { essentialTileContent, resolveEssentialItem } from "../../_data/essential-item";
 
 import {
 	changeClothingProvisionContainerOrder,
@@ -35,6 +37,7 @@ import { useDeleteContainerProvision } from "./_data/mutations";
 import { containerBoardKeys } from "./_data/queries";
 import { ProvisionTile, type BoardItem } from "./_components/provision-tile";
 import type { ContainersBoard } from "./_data/fetchers";
+import { primaryImageKey } from "@/lib/item-images";
 
 type ItemKind = Extract<ItemType, "clothing" | "essential">;
 
@@ -88,7 +91,7 @@ function flatten(board: ContainersBoard): FlatItem[] {
 			type: "clothing",
 			clothingId: p.clothingId,
 			name: generateClothingName(p.clothing),
-			imageKey: p.clothing.imageKey,
+			content: clothingTileContent(p.clothing),
 			containerProvisionId,
 			containerOrder: p.containerOrder,
 			containerless: p.containerless,
@@ -101,7 +104,7 @@ function flatten(board: ContainersBoard): FlatItem[] {
 			type: "essential",
 			clothingId: null,
 			name: item.name,
-			imageKey: item.imageKey,
+			content: essentialTileContent(item, <Backpack />),
 			containerProvisionId,
 			containerOrder: p.containerOrder,
 			containerless: p.containerless,
@@ -384,7 +387,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 												isDragging={isDragging}
 												tripId={tripId}
 												name={cp.container.name}
-												imageKey={cp.container.imageKey}
+												imageKey={primaryImageKey(cp.container)}
 												type={cp.container.type}
 												containerProvisionId={cp.id}
 												items={(groups[encodeZone(containerZone(cp.id))] ?? []) as FlatItem[]}
@@ -403,7 +406,8 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 	);
 }
 
-/** A single packable tile with an optional ×N stack badge (shared by every zone). */
+/** A single packable tile with an optional ×N stack badge (shared by every zone), wrapped
+ * for the zone's test hooks. */
 function StackedTile({
 	item,
 	index,
@@ -425,17 +429,8 @@ function StackedTile({
 	countTestId?: string;
 }) {
 	return (
-		<div className="relative" data-testid={tileTestId} data-name={item.name}>
-			<ProvisionTile item={item} index={index} zone={zone} accept={accept} onRemove={onRemove} />
-			{count > 1 && (
-				<span
-					data-testid={countTestId}
-					className="bg-brand text-brand-foreground text-eyebrow pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
-					title={`${count} units`}
-				>
-					×{count}
-				</span>
-			)}
+		<div className="min-w-0" data-testid={tileTestId} data-name={item.name}>
+			<ProvisionTile item={item} index={index} zone={zone} accept={accept} count={count} countTestId={countTestId} onRemove={onRemove} />
 		</div>
 	);
 }
@@ -451,26 +446,25 @@ function UnassignedPool({ reps, countById }: { reps: FlatItem[]; countById: Map<
 				<DropZone
 					zone={POOL_ZONE}
 					accepts={["clothing", "essential"]}
-					className={cn(
-						"flex min-h-24 flex-col gap-1.5 rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)",
-						"data-[drop-target]:bg-accent",
-					)}
+					className={cn("flex min-h-24 flex-col rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)", "data-[drop-target]:bg-accent")}
 				>
 					{reps.length === 0 ? (
 						<EmptyState icon={<Inbox />} title="Everything has a place" className="border-none bg-transparent py-8" />
 					) : (
-						reps.map((rep, i) => (
-							<StackedTile
-								key={rep.id}
-								item={rep}
-								index={i}
-								zone={POOL_ZONE}
-								count={countById.get(rep.id) ?? 1}
-								accept={MIXED_ACCEPT}
-								tileTestId="pool-tile"
-								countTestId="pool-count"
-							/>
-						))
+						<TileList>
+							{reps.map((rep, i) => (
+								<StackedTile
+									key={rep.id}
+									item={rep}
+									index={i}
+									zone={POOL_ZONE}
+									count={countById.get(rep.id) ?? 1}
+									accept={MIXED_ACCEPT}
+									tileTestId="pool-tile"
+									countTestId="pool-count"
+								/>
+							))}
+						</TileList>
 					)}
 				</DropZone>
 			</div>
@@ -512,23 +506,25 @@ function ContainerlessCard({
 						</p>
 					</div>
 				</div>
-				<div className="flex min-h-12 flex-col gap-1.5">
+				<div className="flex min-h-12 flex-col">
 					{reps.length === 0 ? (
 						<p className="text-meta text-muted-foreground border-brand/20 flex min-h-12 items-center justify-center rounded-xl border border-dashed">
 							Drop items here
 						</p>
 					) : (
-						reps.map((rep, i) => (
-							<StackedTile
-								key={rep.id}
-								item={rep}
-								index={i}
-								zone={zone}
-								count={countById.get(rep.id) ?? 1}
-								accept={MIXED_ACCEPT}
-								onRemove={() => onUnpack(rep)}
-							/>
-						))
+						<TileList>
+							{reps.map((rep, i) => (
+								<StackedTile
+									key={rep.id}
+									item={rep}
+									index={i}
+									zone={zone}
+									count={countById.get(rep.id) ?? 1}
+									accept={MIXED_ACCEPT}
+									onRemove={() => onUnpack(rep)}
+								/>
+							))}
+						</TileList>
 					)}
 				</div>
 			</DropZone>
@@ -585,17 +581,15 @@ function ContainerCard({
 				>
 					<GripVertical className="size-4" />
 				</span>
-				<ItemDisplay
+				<GearHeading
 					name={name}
 					imageKey={imageKey}
-					size="chip"
-					fallbackIcon={<Package className="size-1/2 opacity-40" />}
-					className="min-w-0 flex-1 [&_span:first-child]:text-heading"
+					fallbackIcon={<Package />}
 					meta={
-						<span className="inline-flex items-center gap-1">
+						<>
 							{isClothes ? <TShirt className="size-3" /> : <Backpack className="size-3" />}
 							{type} · {items.length} item{items.length === 1 ? "" : "s"}
-						</span>
+						</>
 					}
 				/>
 				<RemoveContainerButton tripId={tripId} containerProvisionId={containerProvisionId} name={name} />
@@ -603,10 +597,7 @@ function ContainerCard({
 			<DropZone
 				zone={zone}
 				accepts={[accept]}
-				className={cn(
-					"flex min-h-16 flex-1 flex-col gap-1.5 rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)",
-					"data-[drop-target]:bg-accent",
-				)}
+				className={cn("flex min-h-16 flex-1 flex-col rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)", "data-[drop-target]:bg-accent")}
 			>
 				{items.length === 0 ? (
 					<p className="text-meta text-muted-foreground border-brand/20 flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed py-5 [&_svg]:size-4 [&_svg]:opacity-60">
@@ -614,7 +605,11 @@ function ContainerCard({
 						Drop {isClothes ? "clothing" : "essentials"} here
 					</p>
 				) : (
-					items.map((it, i) => <StackedTile key={it.id} item={it} index={i} zone={zone} count={countById.get(it.id) ?? 1} onRemove={() => onUnpack(it)} />)
+					<TileList>
+						{items.map((it, i) => (
+							<StackedTile key={it.id} item={it} index={i} zone={zone} count={countById.get(it.id) ?? 1} onRemove={() => onUnpack(it)} />
+						))}
+					</TileList>
 				)}
 			</DropZone>
 		</div>

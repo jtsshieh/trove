@@ -1,8 +1,9 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { defaultSizeSystemFor } from "@/lib/sizes";
 import { sortByName } from "@/lib/sort";
 
-import type { ClothingTypeInput } from "./schemas";
+import type { ClothingTypeInput, UpdateClothingTypeInput } from "./schemas";
 
 /**
  * Clothing types are per-user — each caller owns their own catalog — so every
@@ -23,10 +24,17 @@ export async function createClothingTypes(userId: string, types: ClothingTypeInp
 		await prisma.clothingType.upsert({
 			where: { userId_name: { userId, name: t.name } },
 			update: { category: t.category },
-			create: { ...t, userId },
+			create: { ...t, userId, sizeSystem: defaultSizeSystemFor(t.category) },
 		});
 	}
 	return { created: types.length };
+}
+
+/** Change how one of the user's types is sized. Pieces keep their stored size. */
+export async function updateClothingType(userId: string, name: string, input: UpdateClothingTypeInput) {
+	const type = await prisma.clothingType.findUnique({ where: { userId_name: { userId, name } } });
+	if (!type) throw new ApiError(404, "Clothing type not found");
+	return prisma.clothingType.update({ where: { id: type.id }, data: { sizeSystem: input.sizeSystem } });
 }
 
 /** Delete a user's clothing type; refuses if any of their clothing still uses it. */

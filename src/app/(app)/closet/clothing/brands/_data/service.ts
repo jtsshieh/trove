@@ -24,7 +24,7 @@ export async function editBrand(userId: string, name: string, input: EditBrandIn
 		}),
 		prisma.brand.update({
 			where: { userId_name: { userId, name } },
-			data: { name: input.name },
+			data: { name: input.name, logoKey: input.logoKey },
 		}),
 	]);
 	return brand;

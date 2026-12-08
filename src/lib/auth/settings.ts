@@ -2,14 +2,13 @@ import { cache } from "react";
 
 import { prisma } from "@/lib/db.server";
 
-import { DisplayMode, PieceSize, ProvisionView, VolumeUnit } from "@/generated/prisma/enums";
+import { ProvisionView, TileStyle, VolumeUnit } from "@/generated/prisma/enums";
 
 import { getCurrentUserSafe } from "./current-user";
 
 export interface UserSettingsDTO {
-	displayMode: DisplayMode;
 	defaultProvisionView: ProvisionView;
-	pieceSize: PieceSize;
+	tileStyle: TileStyle;
 	volumeUnit: VolumeUnit;
 }
 
@@ -20,9 +19,8 @@ export const getUserSettings = cache(async (): Promise<UserSettingsDTO> => {
 		where: { userId: user.id },
 	});
 	return {
-		displayMode: settings?.displayMode ?? DisplayMode.Both,
 		defaultProvisionView: settings?.defaultProvisionView ?? ProvisionView.List,
-		pieceSize: settings?.pieceSize ?? PieceSize.Compact,
+		tileStyle: settings?.tileStyle ?? TileStyle.Cards,
 		volumeUnit: settings?.volumeUnit ?? VolumeUnit.Milliliters,
 	};
 });

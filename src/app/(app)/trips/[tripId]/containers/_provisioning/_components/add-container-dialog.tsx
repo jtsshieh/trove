@@ -4,7 +4,6 @@ import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { Container } from "@/generated/prisma/client";
 import { ContainerType } from "@/generated/prisma/enums";
 
 import { Button } from "@/components/ui/button";
@@ -12,9 +11,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { MultiSelectCommand } from "@/components/ui/multi-select-command";
 
 import { useCreateContainerProvision } from "../_data/mutations";
+import { primaryImageKey, type ContainerWithImages } from "@/lib/item-images";
 
 /** A catalog container with how many units are still free to add to this trip. */
-type AvailableContainer = Container & { remaining: number };
+type AvailableContainer = ContainerWithImages & { remaining: number };
 
 /**
  * Add one or more of the user's containers to this trip in a single action. A
@@ -92,7 +92,7 @@ export function AddContainerDialog({ tripId, containers }: { tripId: string; con
 					]}
 					getKey={(c) => c.id}
 					getLabel={(c) => c.name}
-					getImageKey={(c) => c.imageKey}
+					getImageKey={(c) => primaryImageKey(c)}
 					value={selected}
 					onValueChange={onValueChange}
 					placeholder="Search your containers…"

@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { getAllLuggage } from "@/app/(app)/closet/packing-gear/luggage/_data/fetchers";
 
@@ -20,10 +21,10 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 			luggageProvisions: {
 				orderBy: [{ tripOrder: "asc" }, { luggage: { order: "asc" } }],
 				include: {
-					luggage: true,
+					luggage: { include: itemImagesInclude },
 					containerProvisions: {
 						include: {
-							container: true,
+							container: { include: itemImagesInclude },
 							clothingProvisions: true,
 							essentialProvisions: true,
 						},
@@ -31,7 +32,7 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 					},
 					// Direct ("containerless") items packed straight into this suitcase.
 					clothingProvisions: {
-						include: { clothing: { include: { type: true } } },
+						include: { clothing: { include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude } } },
 						orderBy: { luggageOrder: "asc" },
 					},
 					essentialProvisions: {
@@ -44,7 +45,7 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 				where: { luggageProvisionId: null },
 				orderBy: { container: { order: "asc" } },
 				include: {
-					container: true,
+					container: { include: itemImagesInclude },
 					clothingProvisions: true,
 					essentialProvisions: true,
 				},
@@ -52,7 +53,7 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 			// The pool's direct items: containerless and not yet in a suitcase.
 			clothingProvisions: {
 				where: { containerless: true, luggageProvisionId: null },
-				include: { clothing: { include: { type: true } } },
+				include: { clothing: { include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude } } },
 			},
 			essentialProvisions: {
 				where: { containerless: true, luggageProvisionId: null },

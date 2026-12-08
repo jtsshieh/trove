@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import type { Brand, ClothingType } from "@/generated/prisma/client";
+import { ClothingCategory } from "@/generated/prisma/enums";
 import { AlertCircle, Check, CheckCircle2, ImageOff, Layers, Loader2, Pencil, ScanLine, Sparkles, Upload, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { toast } from "sonner";
@@ -46,7 +47,7 @@ interface BulkItem {
 
 interface Draft {
 	type: string;
-	typeCategory?: "Top" | "Bottom" | "Accessory";
+	typeCategory?: ClothingCategory;
 	brand: string;
 	color: string;
 	brandLine: string;
@@ -63,8 +64,8 @@ function applySuggestion(base: Draft, suggestion: Record<string, unknown> | null
 	const d: Draft = { ...emptyDraft(), quantity: base.quantity };
 	if (suggestion) {
 		if (typeof suggestion.type === "string") d.type = suggestion.type;
-		if (suggestion.typeCategory === "Top" || suggestion.typeCategory === "Bottom" || suggestion.typeCategory === "Accessory") {
-			d.typeCategory = suggestion.typeCategory;
+		if (Object.values(ClothingCategory).includes(suggestion.typeCategory as ClothingCategory)) {
+			d.typeCategory = suggestion.typeCategory as ClothingCategory;
 		}
 		if (typeof suggestion.brand === "string") d.brand = suggestion.brand;
 		if (typeof suggestion.color === "string") d.color = suggestion.color;
@@ -313,7 +314,7 @@ export function BulkAddDialog({ brands, types }: { brands: Brand[]; types: Cloth
 					color: i.draft.color.trim(),
 					brandLine: i.draft.brandLine.trim() || undefined,
 					quantity: i.draft.quantity,
-					imageKey,
+					images: imageKey ? [{ key: imageKey }] : [],
 				})),
 			);
 			const failedIdx = new Set(data.failed);

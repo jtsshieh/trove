@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 
@@ -11,7 +12,7 @@ export const getAllOutfits = cache(async () => {
 		where: { userId: user.id },
 		include: {
 			items: {
-				include: { clothing: { include: { type: true } } },
+				include: { clothing: { include: { type: true, ...itemImagesInclude } } },
 				orderBy: { order: "asc" },
 			},
 		},

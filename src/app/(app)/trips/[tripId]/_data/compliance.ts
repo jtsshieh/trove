@@ -1,5 +1,6 @@
 import { cache } from "react";
 
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
 import { type ComplianceItem, evaluateTripCarryOn } from "@/lib/liquids-compliance";
@@ -42,7 +43,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 				.filter((v): v is NonNullable<typeof v> => v != null)
 				.map((v) => ({
 					id: v.id,
-					name: v.label ? `${v.product.name} · ${v.label}` : v.product.name,
+					name: [generateBathroomName(v.product), v.label].filter(Boolean).join(" · "),
 					nature: v.product.nature,
 					form: v.product.form,
 					capacityMl: v.capacityMl,

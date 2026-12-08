@@ -1,6 +1,6 @@
 "use client";
 
-import type { Clothing, ClothingProvision } from "@/generated/prisma/client";
+import type { ClothingProvision } from "@/generated/prisma/client";
 import { ContainerType } from "@/generated/prisma/enums";
 import { Box } from "lucide-react";
 import React from "react";
@@ -12,13 +12,14 @@ import { PackCard } from "../../_components/pack-card";
 import { resolveEssentialItem } from "../../_data/essential-item";
 import type { ContainerPackingBoard } from "./_data/fetchers";
 import { ClothingPackItem, EssentialPackItem } from "./pack-items";
+import { primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
 
 interface ContainerProvisionListProps {
 	tripId: string;
 	trip: ContainerPackingBoard;
 }
 
-type ClothingRow = ClothingProvision & { clothing: Clothing };
+type ClothingRow = ClothingProvision & { clothing: ClothingWithImages };
 
 /**
  * Collapse identical clothing provisions (same clothingId) in a container into one
@@ -73,7 +74,7 @@ function ContainerPackCard({
 		<PackCard
 			index={index}
 			name={containerProvision.container.name}
-			imageKey={containerProvision.container.imageKey}
+			imageKey={primaryImageKey(containerProvision.container)}
 			icon={<Box />}
 			meta={containerProvision.container.type}
 			packed={packed}
@@ -87,7 +88,7 @@ function ContainerPackCard({
 							tripId={tripId}
 							clothingProvisionId={rep.id}
 							clothingName={generateClothingName(rep.clothing)}
-							imageKey={rep.clothing.imageKey}
+							imageKey={primaryImageKey(rep.clothing)}
 							packed={rep.packed}
 							count={count}
 						/>

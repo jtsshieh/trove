@@ -1,5 +1,5 @@
 // The shared item catalog for the Essentials layer. Both the trip board's add-picker
-// and the template group dialogs offer the same three flattened pick-lists — one per
+// and the template group dialogs offer the same flattened pick-lists — one per
 // app — built from the bathroom / electronics / documents reads. A pick is the
 // (kind, itemId) pair the polymorphic create-data needs, plus display fields.
 
@@ -8,10 +8,12 @@ import type { EssentialKind } from "@/generated/prisma/enums";
 import type { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
 import type { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
 import type { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
+import { generateBathroomName, variantLabel } from "@/lib/generate-bathroom-name";
+import { primaryImageKey } from "@/lib/item-images";
 
 /** One offerable item — the polymorphic FK pair plus how to display it. */
 export interface EssentialItemPickOption {
-	/** Stable React/select key, unique across all three apps. */
+	/** Stable React/select key, unique across all apps. */
 	key: string;
 	kind: EssentialKind;
 	itemId: string;
@@ -19,7 +21,7 @@ export interface EssentialItemPickOption {
 	imageKey: string | null;
 }
 
-/** The three flattened pick-lists, one per app. */
+/** The flattened pick-lists, one per app. */
 export interface EssentialItemCatalog {
 	bathroom: EssentialItemPickOption[];
 	electronic: EssentialItemPickOption[];
@@ -36,8 +38,8 @@ export function pickKey(kind: EssentialKind, itemId: string): string {
 }
 
 /**
- * Flatten the three app reads into pick-lists. Bathroom offers each VARIANT (the
- * provisionable unit), labelled "Product · Variant"; electronics and documents offer
+ * Flatten the app reads into pick-lists. Bathroom offers each VARIANT (the
+ * provisionable unit), labeled "Product · Variant"; electronics and documents offer
  * the row itself.
  */
 export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: Electronics, documents: Documents): EssentialItemCatalog {
@@ -48,8 +50,8 @@ export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: E
 				key: pickKey("Bathroom", variant.id),
 				kind: "Bathroom",
 				itemId: variant.id,
-				name: variant.label ? `${product.name} · ${variant.label}` : product.name,
-				imageKey: product.imageKey,
+				name: [generateBathroomName(product), variantLabel(variant)].filter(Boolean).join(" · "),
+				imageKey: primaryImageKey(product),
 			});
 		}
 	}
@@ -59,7 +61,7 @@ export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: E
 		kind: "Electronic",
 		itemId: e.id,
 		name: e.name,
-		imageKey: e.imageKey,
+		imageKey: primaryImageKey(e),
 	}));
 
 	const documentPicks: EssentialItemPickOption[] = documents.map((d) => ({

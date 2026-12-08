@@ -16,7 +16,7 @@ import { clothingBoardKeys } from "./_data/queries";
 /**
  * The static header paints from cheap reads (the cache()d trip, to 404 early, +
  * the user's view settings); the interactive actions and the board body each stream
- * in their own boundary. The view/piece-size/closet controls are shared between the
+ * in their own boundary. The view and closet controls are shared between the
  * header and board via ClothingBoardControlsProvider, which wraps both.
  */
 export default async function ClothingPage(props: { params: Promise<{ tripId: string }> }) {
@@ -25,7 +25,7 @@ export default async function ClothingPage(props: { params: Promise<{ tripId: st
 	if (!trip) return notFound();
 
 	return (
-		<ClothingBoardControlsProvider initialView={settings.defaultProvisionView} initialPieceSize={settings.pieceSize}>
+		<ClothingBoardControlsProvider initialView={settings.defaultProvisionView}>
 			<TripPageHeader title="Clothing" actions={<ClothingBoardActions />} />
 			<Suspense fallback={<DayCardListSkeleton />}>
 				<ClothingData tripId={tripId} />

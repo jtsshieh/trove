@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { WARDROBE_GRID } from "./wardrobe-grid";
+import { TileList, TileSkeleton } from "@/components/tile";
 
 export function WardrobeSkeleton() {
 	return (
@@ -8,11 +8,11 @@ export function WardrobeSkeleton() {
 			{[4, 3].map((count, i) => (
 				<div key={i} className="flex flex-col gap-3">
 					<Skeleton className="h-5 w-28" />
-					<div className={WARDROBE_GRID}>
+					<TileList columns>
 						{Array.from({ length: count }).map((_, j) => (
-							<Skeleton key={j} className="aspect-[1/1.2] w-full rounded-xl" />
+							<TileSkeleton key={j} />
 						))}
-					</div>
+					</TileList>
 				</div>
 			))}
 		</div>

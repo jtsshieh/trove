@@ -1,13 +1,35 @@
-export const colors = ["Black", "Grey", "Light Grey", "Dark Grey", "White", "Beige", "Brown", "Cream", "Light Blue", "Blue", "Dark Blue", "Red", "Teal"];
+/**
+ * Color families: what names, filters and groups a piece. A piece's exact shade
+ * lives beside it (`colorName`, the maker's colorway, and `colorHex`).
+ */
+export const colors = [
+	"Black",
+	"Gray",
+	"Light Gray",
+	"Dark Gray",
+	"White",
+	"Cream",
+	"Beige",
+	"Brown",
+	"Light Blue",
+	"Blue",
+	"Dark Blue",
+	"Navy",
+	"Teal",
+	"Green",
+	"Olive",
+	"Red",
+	"Pink",
+	"Purple",
+	"Orange",
+	"Yellow",
+];
 
 /** A paint chip for each color name, so a piece without a photo still shows its color. */
 const swatches: Record<string, string> = {
 	black: "oklch(0.24 0.005 270)",
-	grey: "oklch(0.62 0.006 270)",
 	gray: "oklch(0.62 0.006 270)",
-	"light grey": "oklch(0.82 0.004 270)",
 	"light gray": "oklch(0.82 0.004 270)",
-	"dark grey": "oklch(0.42 0.006 270)",
 	"dark gray": "oklch(0.42 0.006 270)",
 	white: "oklch(0.99 0 0)",
 	beige: "oklch(0.86 0.045 80)",
@@ -27,7 +49,11 @@ const swatches: Record<string, string> = {
 	orange: "oklch(0.7 0.16 55)",
 };
 
-/** The chip for a colour name, or undefined when it isn't a colour we know. */
-export function swatchFor(color: string | null | undefined): string | undefined {
+/**
+ * The chip for a piece: its exact shade when one is set, otherwise its family's
+ * paint chip, or undefined when the family isn't one we know.
+ */
+export function swatchFor(color: string | null | undefined, hex?: string | null): string | undefined {
+	if (hex) return hex;
 	return color ? swatches[color.trim().toLowerCase()] : undefined;
 }

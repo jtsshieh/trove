@@ -2,6 +2,7 @@ import type { Electronic, ElectronicLink, Prisma } from "@/generated/prisma/clie
 import { api } from "@/lib/api/client";
 
 import type { CreateElectronicInput, CreateElectronicLinkInput, EditElectronicInput, ElectronicScanSuggestion } from "./schemas";
+import type { itemImagesInclude } from "@/lib/item-images";
 
 /**
  * An electronic with its brand plus both sides of the accessory associations, so a
@@ -10,6 +11,9 @@ import type { CreateElectronicInput, CreateElectronicLinkInput, EditElectronicIn
 export type ElectronicWithLinks = Prisma.ElectronicGetPayload<{
 	include: {
 		brand: true;
+		images: (typeof itemImagesInclude)["images"];
+		ports: true;
+		orders: true;
 		asDevice: { include: { accessory: true } };
 		asAccessory: { include: { device: true } };
 	};

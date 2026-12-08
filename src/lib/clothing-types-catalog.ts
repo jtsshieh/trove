@@ -9,7 +9,7 @@ export const DEFAULT_CLOTHING_TYPES: {
 	category: ClothingCategory;
 }[] = [
 	// Tops
-	{ name: "T-shirt", category: ClothingCategory.Top },
+	{ name: "T-Shirt", category: ClothingCategory.Top },
 	{ name: "Long Sleeve Shirt", category: ClothingCategory.Top },
 	{ name: "Tank Top", category: ClothingCategory.Top },
 	{ name: "Polo", category: ClothingCategory.Top },
@@ -30,6 +30,15 @@ export const DEFAULT_CLOTHING_TYPES: {
 	{ name: "Joggers", category: ClothingCategory.Bottom },
 	{ name: "Leggings", category: ClothingCategory.Bottom },
 	{ name: "Skirt", category: ClothingCategory.Bottom },
+	// Shoes
+	{ name: "Sneakers", category: ClothingCategory.Shoes },
+	{ name: "Running Shoes", category: ClothingCategory.Shoes },
+	{ name: "Hiking Shoes", category: ClothingCategory.Shoes },
+	{ name: "Dress Shoes", category: ClothingCategory.Shoes },
+	{ name: "Boots", category: ClothingCategory.Shoes },
+	{ name: "Loafers", category: ClothingCategory.Shoes },
+	{ name: "Sandals", category: ClothingCategory.Shoes },
+	{ name: "Slides", category: ClothingCategory.Shoes },
 	// Accessories
 	{ name: "Socks", category: ClothingCategory.Accessory },
 	{ name: "Underwear", category: ClothingCategory.Accessory },

@@ -25,6 +25,7 @@ import { AssignToDaysDialog } from "./_components/assign-to-days-dialog";
 import { DeleteOutfitDialog } from "./_components/delete-outfit-dialog";
 import { OutfitEditorDialog } from "./_components/outfit-editor-dialog";
 import { OutfitMontage } from "./_components/outfit-montage";
+import { primaryImageKey } from "@/lib/item-images";
 
 // The library is one self-contained ordered scope; this zone only groups the
 // sortables (no cross-zone moves), so a stable synthetic identity is enough.
@@ -186,7 +187,12 @@ function OutfitCard({
 			>
 				<OutfitMontage
 					imageKey={outfit.imageKey}
-					pieces={outfit.items.map((i) => ({ id: i.clothingId, imageKey: i.clothing.imageKey, color: i.clothing.color }))}
+					pieces={outfit.items.map((i) => ({
+						id: i.clothingId,
+						imageKey: primaryImageKey(i.clothing),
+						color: i.clothing.color,
+						colorHex: i.clothing.colorHex,
+					}))}
 					className="aspect-square w-full"
 				/>
 				<div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-3">

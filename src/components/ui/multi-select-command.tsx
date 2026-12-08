@@ -2,7 +2,6 @@
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandList, CommandItem } from "@/components/ui/command";
 import { ItemDisplay } from "@/components/ui/item-display";
-import { DisplayMode } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 
 export interface MultiSelectGroup<T> {
@@ -70,12 +69,7 @@ export function MultiSelectCommand<T>({
 											disabled={disabled}
 											onSelect={() => toggle(key)}
 										>
-											<ItemDisplay
-												name={getLabel(item)}
-												imageKey={getImageKey?.(item)}
-												size="chip"
-												mode={getImageKey ? DisplayMode.Both : DisplayMode.TextOnly}
-											/>
+											<ItemDisplay name={getLabel(item)} imageKey={getImageKey?.(item)} size="chip" show={getImageKey ? "both" : "text"} />
 										</CommandItem>
 									);
 								})}

@@ -1,6 +1,7 @@
 import { scanContainer } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { ContainerType } from "@/generated/prisma/enums";
 import { getObject } from "@/lib/storage.server";
@@ -31,26 +32,28 @@ async function requireContainer(userId: string, id: string) {
 }
 
 export async function createContainer(userId: string, input: CreateContainerInput) {
-	const { name, type, quantity, imageKey } = input;
+	const { name, type, quantity, images } = input;
 	const order = await nextContainerOrder(userId);
 	return prisma.container.create({
 		data: {
 			name,
 			type,
 			quantity: quantity ?? 1,
-			imageKey,
+			images: imagesCreate(images),
 			order,
 			user: { connect: { id: userId } },
 		},
+		include: itemImagesInclude,
 	});
 }
 
 export async function editContainer(userId: string, id: string, input: EditContainerInput) {
 	const container = await requireContainer(userId, id);
-	const { name, type, quantity, imageKey } = input;
+	const { name, type, quantity, images } = input;
 	return prisma.container.update({
 		where: { id: container.id },
-		data: { name, type, quantity, imageKey },
+		data: { name, type, quantity, images: images && imagesReplace(images) },
+		include: itemImagesInclude,
 	});
 }
 

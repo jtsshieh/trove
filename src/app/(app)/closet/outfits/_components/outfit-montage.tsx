@@ -9,6 +9,7 @@ export interface MontagePiece {
 	id: string;
 	imageKey: string | null;
 	color: string | null;
+	colorHex?: string | null;
 }
 
 /**
@@ -32,7 +33,13 @@ export function OutfitMontage({ imageKey, pieces, className }: { imageKey?: stri
 	return (
 		<div className={cn("grid gap-px overflow-hidden bg-white", shown.length === 1 ? "grid-cols-1" : "grid-cols-2", className)} aria-hidden>
 			{shown.map((piece, i) => (
-				<PieceThumb key={piece.id} imageKey={piece.imageKey} color={piece.color} className={cn("size-full", shown.length === 3 && i === 2 && "col-span-2")} />
+				<PieceThumb
+					key={piece.id}
+					imageKey={piece.imageKey}
+					color={piece.color}
+					hex={piece.colorHex}
+					className={cn("size-full", shown.length === 3 && i === 2 && "col-span-2")}
+				/>
 			))}
 		</div>
 	);

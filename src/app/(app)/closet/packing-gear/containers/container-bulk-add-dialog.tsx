@@ -32,7 +32,7 @@ export function ContainerBulkAddDialog() {
 					name: d.name.trim(),
 					type: d.type!,
 					quantity: d.quantity,
-					imageKey: imageKey ?? null,
+					images: imageKey ? [{ key: imageKey }] : [],
 				})
 			}
 			scanItem={async (imageKey) => {

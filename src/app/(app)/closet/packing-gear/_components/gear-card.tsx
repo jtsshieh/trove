@@ -2,21 +2,22 @@
 
 import type { ReactNode } from "react";
 
-import { imageSrc } from "@/lib/images";
-import { cn } from "@/lib/utils";
+import { Tile, TileBadge } from "@/components/tile";
 
 /**
- * A piece of packing gear in its library: the card is both the drag source and
- * the button that opens its editor.
+ * A piece of packing gear in its library, as the shared Tile: the tile is both
+ * the drag source and the button that opens its editor.
  */
 export function GearCard({
 	cardRef,
 	name,
 	imageKey,
+	flipImageKey,
 	quantity,
 	meta,
 	icon,
 	isDragging,
+	isDropTarget,
 	delay,
 	testId,
 	onOpen,
@@ -24,49 +25,41 @@ export function GearCard({
 	cardRef: (node: HTMLElement | null) => void;
 	name: string;
 	imageKey: string | null;
+	/** The second photo, shown on hover. */
+	flipImageKey?: string | null;
 	quantity: number;
 	meta?: ReactNode;
 	icon: ReactNode;
 	isDragging: boolean;
+	isDropTarget?: boolean;
 	delay: number;
 	testId: string;
 	onOpen: () => void;
 }) {
 	return (
-		<button
+		<Tile
 			ref={cardRef}
-			type="button"
-			onClick={onOpen}
+			content={{ title: name, subtitle: meta, imageKey, flipImageKey, fallbackIcon: icon }}
+			isDragging={isDragging}
+			isDropTarget={isDropTarget}
+			role="button"
+			tabIndex={0}
 			aria-label={`Edit ${name}`}
 			data-testid={testId}
 			data-name={name}
+			onClick={onOpen}
+			onKeyDown={(e) => {
+				if (e.key === "Enter") onOpen();
+			}}
 			style={{ animationDelay: `${delay}ms` }}
-			className={cn(
-				"group/gear card-surface relative flex animate-rise cursor-pointer flex-col overflow-hidden rounded-xl text-left outline-none select-none",
-				"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-0.5 hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.98]",
-				isDragging && "drag-lift",
-			)}
-		>
-			<div className="relative aspect-square w-full overflow-hidden bg-[linear-gradient(160deg,var(--brand-subtle),color-mix(in_oklch,var(--brand)_12%,white))]">
-				{imageKey ? (
-					// eslint-disable-next-line @next/next/no-img-element
-					<img src={imageSrc(imageKey)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
-				) : (
-					<div className="absolute inset-0 grid place-items-center text-brand/45 [&_svg]:size-1/4 [&_svg]:stroke-[1.5]">{icon}</div>
-				)}
-				{quantity > 1 && (
-					<span
-						data-testid="quantity-badge"
-						className="raised-accent absolute top-2 right-2 rounded-full px-1.5 py-px text-meta font-semibold text-primary-foreground tabular-nums"
-					>
+			className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
+			badges={
+				quantity > 1 && (
+					<TileBadge data-testid="quantity-badge" tone="brand">
 						×{quantity}
-					</span>
-				)}
-			</div>
-			<div className="flex flex-col gap-0.5 px-2.5 pt-2 pb-2.5">
-				<span className="line-clamp-2 text-label">{name}</span>
-				{meta && <span className="text-meta text-muted-foreground">{meta}</span>}
-			</div>
-		</button>
+					</TileBadge>
+				)
+			}
+		/>
 	);
 }

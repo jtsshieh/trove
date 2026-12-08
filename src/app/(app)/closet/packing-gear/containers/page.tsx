@@ -2,9 +2,9 @@ import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
 import { HeaderActions } from "@/components/app-shell/header-slots";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TileStyleToggle } from "@/components/tile-style";
+import { TileList, TileSkeleton } from "@/components/tile";
 
-import { GEAR_GRID } from "../_components/gear-grid";
 import { getQueryClient } from "@/lib/query-client";
 
 import { getAllContainers } from "./_data/fetchers";
@@ -18,6 +18,7 @@ export default function ContainersPage() {
 	return (
 		<>
 			<HeaderActions>
+				<TileStyleToggle />
 				<ContainerBulkAddDialog />
 				<CreateContainerDialog />
 			</HeaderActions>
@@ -45,10 +46,10 @@ async function ContainersData() {
 
 function ContainerGridSkeleton() {
 	return (
-		<div className={GEAR_GRID}>
+		<TileList columns>
 			{Array.from({ length: 5 }).map((_, i) => (
-				<Skeleton key={i} className="aspect-[1/1.25] w-full rounded-xl" />
+				<TileSkeleton key={i} />
 			))}
-		</div>
+		</TileList>
 	);
 }

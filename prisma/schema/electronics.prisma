@@ -1,18 +1,26 @@
-// Electronics = durable devices, cables, power banks, accessories. Flat items
-// with a fixed `kind`, a date acquired, a domain-scoped brand, and accessory
-// associations (an iPad linked to its Apple Pencil + Magic Keyboard).
+// Electronics = durable devices, chargers, cables, power banks, smart home
+// products, accessories.
+// Flat items with a fixed `kind`, a domain-scoped brand, the orders they came
+// from, the specs their kind is told apart by, and accessory associations (an
+// iPad linked to its Apple Pencil + Magic Keyboard).
 
 enum ElectronicKind {
   Device // iPad, Mac, phone…
+  Charger // wall adapters, wireless pads
   Cable
   PowerBank
+  SmartHome // bulbs, purifiers, sensors
   Accessory
 }
 
 model Electronic {
   id String @id @default(cuid())
 
+  // What it is, without the brand ("Dual USB-C Charger", "iPad Pro 11-inch");
+  // `line` is the maker's product line or series ("PowerIQ 3.0", "MagSafe"),
+  // which names the item on its tile when set, like a clothing brand line.
   name String
+  line String?
   kind ElectronicKind @default(Accessory)
 
   // Shared Brand table, tagged with domain=Electronics.
@@ -20,12 +28,32 @@ model Electronic {
   brandId   String? @map("brand_id")
   brand     Brand?  @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
+  // The maker's model number ("A2732"), its finish, and its serial number.
   model        String?
+  color        String?
   serialNumber String?   @map("serial_number")
+  // When it was bought or received: from a receipt where there is one.
   acquiredAt   DateTime? @map("acquired_at")
+  // Kept but not used day to day (long-term storage): left out of trip packing.
+  inStorage    Boolean   @default(false) @map("in_storage")
 
-  imageKey String? @map("image_key")
-  quantity Int     @default(1)
+  // Specs, each filled in for the kinds it applies to. `wattage` is a charger's
+  // or power bank's total output, or a cable's rated power; a cable runs from
+  // `connectorA` to `connectorB`.
+  wattage     Float?
+  capacityMah Int?             @map("capacity_mah")
+  capacityWh  Float?           @map("capacity_wh")
+  connectorA  String?          @map("connector_a")
+  connectorB  String?          @map("connector_b")
+  lengthM     Float?           @map("length_m")
+  storageGb   Int?             @map("storage_gb")
+  ports       ElectronicPort[]
+
+  // The orders the units came from, with what was paid.
+  orders ElectronicOrder[]
+
+  images   ItemImage[] // ordered photos; the first is the primary
+  quantity Int         @default(1)
   notes    String?
 
   order String @default("")
@@ -57,4 +85,42 @@ model ElectronicLink {
 
   @@unique([deviceId, accessoryId])
   @@map("electronic_links")
+}
+
+// A charger's or power bank's ports of one connector type: 2 × USB-C.
+model ElectronicPort {
+  id String @id @default(cuid())
+
+  electronicId String     @map("electronic_id")
+  electronic   Electronic @relation(fields: [electronicId], references: [id], onDelete: Cascade)
+
+  connector String
+  count     Int    @default(1)
+  // Ordered as entered, so the most important ports come first.
+  position  Int    @default(0)
+
+  @@index([electronicId])
+  @@map("electronic_ports")
+}
+
+// One order an item's units came from: where, the retailer's order number, when,
+// how many and what each cost. Mirrors ClothingOrder.
+model ElectronicOrder {
+  id String @id @default(cuid())
+
+  electronicId String     @map("electronic_id")
+  electronic   Electronic @relation(fields: [electronicId], references: [id], onDelete: Cascade)
+
+  retailer       String
+  orderNumber    String?   @map("order_number")
+  orderedAt      DateTime? @map("ordered_at")
+  quantity       Int       @default(1)
+  // What one unit cost, in cents of `currency`, after discounts.
+  unitPriceCents Int?      @map("unit_price_cents")
+  // The same unit's price before any sale or discount, when the receipt shows it.
+  listPriceCents Int?      @map("list_price_cents")
+  currency       String    @default("USD")
+
+  @@index([electronicId])
+  @@map("electronic_orders")
 }

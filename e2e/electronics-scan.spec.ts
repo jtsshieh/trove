@@ -82,7 +82,7 @@ test("electronics bulk add — continue → run → fill kind + name → create 
 		await pickOption(page, kind);
 	};
 	await fillRow(0, "Pixel Buds X1", "Accessory");
-	await fillRow(1, "Anker Brick X2", "Power Bank");
+	await fillRow(1, "Anker Brick X2", "Power bank");
 
 	await dialog.getByTestId("bulk-create-all").click();
 	await expect(dialog).not.toBeVisible({ timeout: 15000 });

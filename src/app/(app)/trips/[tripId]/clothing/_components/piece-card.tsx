@@ -4,11 +4,11 @@ import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Sortable } from "@/components/dnd";
-import { ItemDisplay, type ItemDisplaySize } from "@/components/ui/item-display";
+import { Tile, TileBadge } from "@/components/tile";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { WhereUsedPopover } from "@/components/where-used-popover";
-import { generateClothingName } from "@/lib/generate-clothing-name";
+import { clothingTileContent } from "@/lib/clothing-tile";
 import type { Zone } from "@/lib/dnd/zone";
 import { cn } from "@/lib/utils";
 
@@ -16,16 +16,15 @@ import { useDeleteClothingProvision } from "../_data/mutations";
 import type { BoardProvision } from "./types";
 
 /**
- * One draggable clothing piece in a day / outfit / section. Carries its own
- * reuse popover and an inline (modal-free) delete confirm that escalates to a
- * force-delete when the piece is reused elsewhere in the trip.
+ * One draggable clothing piece in a day / outfit / section, as the shared Tile.
+ * Carries its own reuse popover and an inline (modal-free) delete confirm that
+ * escalates to a force-delete when the piece is reused elsewhere in the trip.
  */
 export function PieceCard({
 	tripId,
 	provision,
 	index,
 	zone,
-	size = "calendar-box",
 	stackCount = 1,
 	reuseCount,
 	provisionCount,
@@ -36,7 +35,6 @@ export function PieceCard({
 	provision: BoardProvision;
 	index: number;
 	zone: Zone;
-	size?: ItemDisplaySize;
 	/** Same clothing provisioned N× in this bucket — collapses to one tile, ×N badge. */
 	stackCount?: number;
 	/** Placements beyond the trip's bringing count — drives the "reused ×N" badge. */
@@ -46,12 +44,8 @@ export function PieceCard({
 	places: ReactNode[];
 	onRemoved: (id: string) => void;
 }) {
-	const name = generateClothingName(provision.clothing);
-	const stacked = stackCount > 1;
-	// The image-forward variants (calendar tiles + Large-mode "card") are a prominent
-	// vertical tile with the name beneath, and the controls floated over the photo
-	// (revealed on hover) so they never steal width from the name in a narrow cell.
-	const imageForward = size === "calendar-box" || size === "card";
+	const content = clothingTileContent(provision.clothing);
+	const name = content.label ?? content.title;
 
 	return (
 		<Sortable
@@ -64,92 +58,49 @@ export function PieceCard({
 			// (outfit interior, Universal/Backup) only clothing sorts here.
 			accept={zone.kind === "day" ? ["clothing", "trip-outfit"] : ["clothing"]}
 		>
-			{({ ref, handleRef, isDragging, isDropTarget }) =>
-				imageForward ? (
-					// The whole tile is the drag handle (intuitive grab-anywhere).
-					// Interactive controls stop the pointer from starting a drag so
-					// they stay clickable.
-					<div
-						ref={(node) => {
-							ref(node);
-							handleRef(node);
-						}}
-						data-testid="piece"
-						data-name={name}
-						data-drop-target={isDropTarget || undefined}
-						aria-label={`Drag ${name}`}
-						className={cn(
-							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] relative cursor-grab rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
-							isDragging && "drag-lift",
-							// Dropping onto an occupied day targets a piece (insert-before) —
-							// show the same brand droptarget ring as the empty drop zone.
-							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
-						)}
-					>
-						<ItemDisplay name={name} imageKey={provision.clothing.imageKey} size={size} />
-						{stacked && (
-							<span
-								data-testid="stack-badge"
-								title={`${stackCount} on this day`}
-								className="bg-brand text-brand-foreground text-eyebrow absolute top-1 left-1 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
-							>
-								×{stackCount}
-							</span>
-						)}
-						<div className="absolute top-1 right-1 flex items-center gap-0.5">
-							<span onPointerDown={(e) => e.stopPropagation()}>
-								<WhereUsedPopover reuseCount={reuseCount} placeCount={provisionCount} places={places} />
-							</span>
-							<span onPointerDown={(e) => e.stopPropagation()}>
-								<DeletePieceButton
-									tripId={tripId}
-									provisionId={provision.id}
-									name={name}
-									provisionCount={provisionCount}
-									onRemoved={onRemoved}
-									className="bg-card/80 shadow-sm backdrop-blur-sm"
-								/>
-							</span>
-						</div>
-					</div>
-				) : (
-					// The whole card is the drag handle (intuitive grab-anywhere); the
-					// grip icon is just an affordance. Interactive controls stop the
-					// pointer from starting a drag so they stay clickable.
-					<div
-						ref={(node) => {
-							ref(node);
-							handleRef(node);
-						}}
-						data-testid="piece"
-						data-name={name}
-						data-drop-target={isDropTarget || undefined}
-						aria-label={`Drag ${name}`}
-						className={cn(
-							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex max-w-full min-w-0 cursor-grab items-center gap-1 rounded-xl py-1 pr-0.5 pl-1 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
-							isDragging && "drag-lift",
-							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
-						)}
-					>
-						<ItemDisplay name={name} imageKey={provision.clothing.imageKey} size={size} className="min-w-0 flex-1" />
-						{stacked && (
-							<span
-								data-testid="stack-badge"
-								title={`${stackCount} on this day`}
-								className="bg-brand text-brand-foreground text-eyebrow shrink-0 rounded-full px-1.5 py-0.5 tabular-nums"
-							>
-								×{stackCount}
-							</span>
-						)}
-						<span onPointerDown={(e) => e.stopPropagation()}>
-							<WhereUsedPopover reuseCount={reuseCount} placeCount={provisionCount} places={places} />
-						</span>
-						<span onPointerDown={(e) => e.stopPropagation()}>
-							<DeletePieceButton tripId={tripId} provisionId={provision.id} name={name} provisionCount={provisionCount} onRemoved={onRemoved} />
-						</span>
-					</div>
-				)
-			}
+			{({ ref, handleRef, isDragging, isDropTarget }) => (
+				// The whole tile is the drag handle; its controls stop pointer-down so
+				// they stay clickable.
+				<Tile
+					ref={(node) => {
+						ref(node);
+						handleRef(node);
+					}}
+					content={content}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
+					data-testid="piece"
+					data-name={name}
+					data-drop-target={isDropTarget || undefined}
+					aria-label={`Drag ${name}`}
+					badges={
+						(stackCount > 1 || reuseCount > 0) && (
+							<>
+								{stackCount > 1 && (
+									<TileBadge tone="brand" data-testid="stack-badge" title={`${stackCount} on this day`}>
+										×{stackCount}
+									</TileBadge>
+								)}
+								<span onPointerDown={(e) => e.stopPropagation()}>
+									<WhereUsedPopover reuseCount={reuseCount} placeCount={provisionCount} places={places} />
+								</span>
+							</>
+						)
+					}
+					actions={
+						<>
+							<DeletePieceButton
+								tripId={tripId}
+								provisionId={provision.id}
+								name={name}
+								provisionCount={provisionCount}
+								onRemoved={onRemoved}
+								className="bg-card/85 shadow-sm backdrop-blur-sm"
+							/>
+						</>
+					}
+				/>
+			)}
 		</Sortable>
 	);
 }
@@ -196,10 +147,7 @@ function DeletePieceButton({
 						size="icon-xs"
 						variant="ghost"
 						aria-label={`Remove ${name}`}
-						className={cn(
-							"text-muted-foreground/50 hover:text-destructive hover-hover:group-hover/piece:opacity-100 shrink-0 opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100",
-							className,
-						)}
+						className={cn("text-muted-foreground hover:text-destructive shrink-0", className)}
 					/>
 				}
 			>

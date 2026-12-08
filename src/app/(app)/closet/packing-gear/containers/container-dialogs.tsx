@@ -1,6 +1,5 @@
 "use client";
 
-import type { Container } from "@/generated/prisma/client";
 import { ContainerType } from "@/generated/prisma/enums";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -10,9 +9,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GearPhotoField } from "../_components/gear-photo-field";
+import { PhotosField } from "@/components/photos-field";
 import { useCreateContainer, useDeleteContainer, useEditContainer } from "./_data/mutations";
 import { createContainerSchema, editContainerSchema } from "./_data/schemas";
+import type { ItemImageInput, ContainerWithImages } from "@/lib/item-images";
 
 export function CreateContainerDialog() {
 	const [open, setOpen] = useState(false);
@@ -25,7 +25,7 @@ export function CreateContainerDialog() {
 			name: "",
 			type: null as ContainerType | null,
 			quantity: 1 as number | undefined,
-			imageKey: null,
+			images: [] as ItemImageInput[],
 		},
 	});
 
@@ -77,14 +77,22 @@ export function CreateContainerDialog() {
  * Edit a container. Controlled: the library opens it when a card is clicked, so one
  * dialog serves the whole grid. Delete sits bottom-left.
  */
-export function EditContainerDialog({ container, open, onOpenChange }: { container: Container | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function EditContainerDialog({
+	container,
+	open,
+	onOpenChange,
+}: {
+	container: ContainerWithImages | null;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
 	const editContainer = useEditContainer();
 	const isPending = editContainer.isPending;
 	const defaults = () => ({
 		name: container?.name ?? "",
 		type: (container?.type ?? null) as ContainerType | null,
 		quantity: (container?.quantity ?? 1) as number | undefined,
-		imageKey: container?.imageKey ?? null,
+		images: (container?.images.map(({ key, label }) => ({ key, label })) ?? []) as ItemImageInput[],
 	});
 
 	const form = useAppForm({
@@ -144,7 +152,7 @@ export function EditContainerDialog({ container, open, onOpenChange }: { contain
 function ContainerBody({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-5">
-			<GearPhotoField form={form} disabled={disabled} />
+			<PhotosField form={form} disabled={disabled} />
 			<ContainerFields form={form} disabled={disabled} />
 		</div>
 	);
@@ -216,7 +224,7 @@ function ContainerFields({ form, disabled }: { form: AppForm<any>; disabled: boo
 	);
 }
 
-export function DeleteContainerDialog({ container, onDeleted }: { container: Container; onDeleted?: () => void }) {
+export function DeleteContainerDialog({ container, onDeleted }: { container: ContainerWithImages; onDeleted?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const deleteContainer = useDeleteContainer();
 	const isPending = deleteContainer.isPending;

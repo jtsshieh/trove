@@ -1,15 +1,17 @@
 import { z } from "zod";
 
+import { itemImagesSchema } from "@/lib/item-images";
+
 export const createLuggageSchema = z.object({
 	name: z.string(),
 	quantity: z.number().int().min(1).max(999).optional(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 });
 
 export const editLuggageSchema = z.object({
 	name: z.string().optional(),
 	quantity: z.number().int().min(1).max(999).optional(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 });
 
 export const scanLuggageImageSchema = z.object({

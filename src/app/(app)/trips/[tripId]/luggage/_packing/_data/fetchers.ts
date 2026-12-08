@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { essentialItemInclude } from "../../../_data/essential-item";
 
@@ -24,24 +25,24 @@ export const getLuggagePackingBoard = cache(async (tripId: string) => {
 						include: {
 							clothingProvisions: true,
 							essentialProvisions: true,
-							container: true,
+							container: { include: itemImagesInclude },
 						},
 					},
 					// Direct ("containerless") items packed straight into this suitcase.
 					clothingProvisions: {
-						include: { clothing: true },
+						include: { clothing: { include: itemImagesInclude } },
 						orderBy: { luggageOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
 						orderBy: { luggageOrder: "asc" },
 					},
-					luggage: true,
+					luggage: { include: itemImagesInclude },
 				},
 			},
 			containerProvisions: {
 				orderBy: { container: { order: "asc" } },
-				include: { container: true },
+				include: { container: { include: itemImagesInclude } },
 			},
 		},
 	});

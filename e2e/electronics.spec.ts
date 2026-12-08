@@ -23,8 +23,9 @@ test("electronics — add an item with a kind persists", async ({ page }) => {
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
-	await dialog.getByRole("radio", { name: "Power Bank" }).click();
-	await dialog.getByPlaceholder("e.g. iPad Pro").fill("Anker Battery");
+	await dialog.getByRole("combobox", { name: "Kind" }).click();
+	await page.getByRole("option", { name: "Power bank" }).click();
+	await dialog.getByPlaceholder("e.g. Dual USB-C Charger").fill("Anker Battery");
 	await dialog.getByRole("button", { name: "Add item" }).click();
 	await expect(dialog).not.toBeVisible();
 
@@ -36,7 +37,7 @@ test("electronics — link/unlink an accessory refreshes and persists", async ({
 	await page.goto("/electronics");
 	// Seeded: iPad (device) ↔ Phone Charger (accessory).
 	const ipad = page.locator('[data-testid="electronic-card"][data-name="iPad"]');
-	await ipad.getByRole("button", { name: "Edit" }).click();
+	await ipad.click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.getByText("Associated items")).toBeVisible();
 

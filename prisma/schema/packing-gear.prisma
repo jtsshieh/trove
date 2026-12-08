@@ -8,7 +8,7 @@ model Container {
 
   quantity Int @default(1)
 
-  imageKey String? @map("image_key")
+  images ItemImage[] // ordered photos; the first is the primary
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -27,7 +27,7 @@ model Luggage {
 
   quantity Int @default(1)
 
-  imageKey String? @map("image_key")
+  images ItemImage[] // ordered photos; the first is the primary
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

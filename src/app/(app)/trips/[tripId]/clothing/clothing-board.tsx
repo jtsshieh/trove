@@ -6,13 +6,13 @@ import { addDays, eachDayOfInterval, eachWeekOfInterval, format, isWithinInterva
 import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard } from "@/components/dnd";
-import { type ItemDisplaySize } from "@/components/ui/item-display";
-import { PieceSize, ProvisionSection, ProvisionView } from "@/generated/prisma/enums";
-import type { Clothing, Trip } from "@/generated/prisma/client";
+import { ProvisionSection, ProvisionView } from "@/generated/prisma/enums";
+import type { Trip } from "@/generated/prisma/client";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type ExternalDrop, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
 import { effectiveBringing, reuseCount as computeReuseCount, reuseCounts, whereUsed, type BringMap } from "@/lib/reuse";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
 import {
@@ -26,15 +26,17 @@ import {
 import { clothingBoardKeys } from "./_data/queries";
 import type { TripClothingBoard } from "./_data/fetchers";
 import type { OutfitWithItems } from "@/app/(app)/closet/outfits/_data/fetchers";
-import { useClothingBoardControls } from "./board-controls";
+import { DOCKED_CLOSET, useClothingBoardControls } from "./board-controls";
+import { ClosetSheet } from "./_components/closet-sheet";
 import { AddPiecesProvider, type AddTarget } from "./_components/add-pieces";
 import { ClosetSidebar } from "./_components/closet-panel";
 import { DayColumn, type DayBucket, type DayEntry, type PieceStack } from "./_components/day-column";
 import { SectionLane } from "./_components/section-lane";
 import { PieceCard } from "./_components/piece-card";
-import type { BoardOutfit, BoardProvision } from "./_components/types";
+import type { BoardOutfit, BoardProvision, RenderPiece } from "./_components/types";
+import type { ClothingWithImages } from "@/lib/item-images";
 
-type ClosetClothing = Clothing & { type: { name: string; category: string } };
+type ClosetClothing = ClothingWithImages & { type: { name: string; category: string } };
 
 /**
  * The board's controlled groups hold two kinds of sortable: clothing provisions and
@@ -147,10 +149,9 @@ export function ClothingBoard({
 	outfits: OutfitWithItems[];
 }) {
 	const queryClient = useQueryClient();
-	// list/calendar, piece size and the closet toggle are shared with the streamed
-	// header actions, so they live in a context that wraps both (see board-controls).
-	const { view, pieceSize, closetOpen, toggleCloset, restoreCloset } = useClothingBoardControls();
-	const large = pieceSize === PieceSize.Large;
+	// list/calendar and the closet toggle are shared with the streamed header
+	// actions, so they live in a context that wraps both (see board-controls).
+	const { view, closetOpen, toggleCloset, restoreCloset } = useClothingBoardControls();
 
 	// Apply the saved closet open/closed preference AFTER this board (a Suspense
 	// child) hydrates, so it first hydrates closed — matching the server HTML — then
@@ -313,15 +314,21 @@ export function ClothingBoard({
 		[dayOf, outfitById, zonePlacement, persist, trip.id],
 	);
 
-	// The click path: add wardrobe pieces / outfit templates to a day or lane.
+	// The click path: add wardrobe pieces / outfit templates to days or lanes (a
+	// day's picker passes one target; the phone closet can pass several days).
 	const addPieces = useCallback(
-		async (target: AddTarget, clothingIds: string[], outfitIds: string[]) => {
-			const day = target.section === ProvisionSection.Day ? target.day : undefined;
-			const n = clothingIds.length + outfitIds.length;
+		async (targets: AddTarget[], clothingIds: string[], outfitIds: string[]) => {
+			const days = targets.flatMap((t) => (t.section === ProvisionSection.Day ? [t.day] : []));
+			const n = clothingIds.length * targets.length + outfitIds.length * days.length;
 			await persist(
 				async () => {
-					if (clothingIds.length > 0) await createClothingProvisions(trip.id, { clothingIds, section: target.section, day });
-					if (day) for (const outfitId of outfitIds) await assignOutfitToDays(trip.id, { outfitId, days: [day] });
+					if (clothingIds.length > 0) {
+						for (const target of targets) {
+							const day = target.section === ProvisionSection.Day ? target.day : undefined;
+							await createClothingProvisions(trip.id, { clothingIds, section: target.section, day });
+						}
+					}
+					if (days.length > 0) for (const outfitId of outfitIds) await assignOutfitToDays(trip.id, { outfitId, days });
 				},
 				n === 1 ? "Added" : `Added ${n}`,
 				"Could not add",
@@ -329,7 +336,9 @@ export function ClothingBoard({
 		},
 		[persist, trip.id],
 	);
-	const addValue = useMemo(() => ({ closet, outfits, add: addPieces }), [closet, outfits, addPieces]);
+	// Pieces in long-term storage stay in the closet but aren't offered for packing.
+	const packable = useMemo(() => closet.filter((c) => !c.inStorage), [closet]);
+	const addValue = useMemo(() => ({ closet: packable, outfits, add: addPieces }), [packable, outfits, addPieces]);
 
 	const { groups, write, props } = useDragBoard<BoardEntry>({
 		groups: () => buildBoard(board, trip.id, days).groups,
@@ -393,14 +402,13 @@ export function ClothingBoard({
 	);
 
 	const renderPiece = useCallback(
-		(provision: BoardProvision, index: number, zone: Zone, size: ItemDisplaySize, stackCount = 1) => (
+		(provision: BoardProvision, index: number, zone: Zone, stackCount = 1) => (
 			<PieceCard
 				key={provision.id}
 				tripId={trip.id}
 				provision={provision}
 				index={index}
 				zone={zone}
-				size={size}
 				stackCount={stackCount}
 				reuseCount={reuseBadgeFor(provision.clothingId)}
 				provisionCount={counts.get(provision.clothingId) ?? 0}
@@ -413,6 +421,17 @@ export function ClothingBoard({
 	);
 
 	const buckets = useMemo(() => buildBuckets(days, groups, countById, board.dayNotes), [days, groups, countById, board.dayNotes]);
+
+	const docked = useMediaQuery(DOCKED_CLOSET);
+	const sheetDays = useMemo(
+		() =>
+			buckets.map((b) => ({
+				day: b.day,
+				key: b.key,
+				count: b.entries.reduce((n, e) => n + (e.kind === "piece" ? e.stack.count : e.pieces.reduce((m, p) => m + p.count, 0)), 0),
+			})),
+		[buckets],
+	);
 
 	const universal = (groups[encodeZone(universalZone(trip.id))] ?? []) as BoardProvision[];
 	const backup = (groups[encodeZone(backupZone(trip.id))] ?? []) as BoardProvision[];
@@ -428,55 +447,46 @@ export function ClothingBoard({
 					    with React 19. */}
 						<div key={view} className="animate-rise">
 							{view === ProvisionView.Calendar ? (
-								<CalendarView tripId={trip.id} trip={trip} buckets={buckets} renderPiece={renderPiece} large={large} />
+								<CalendarView tripId={trip.id} trip={trip} buckets={buckets} renderPiece={renderPiece} />
 							) : (
-								<ListView tripId={trip.id} buckets={buckets} renderPiece={renderPiece} large={large} />
+								<ListView tripId={trip.id} buckets={buckets} renderPiece={renderPiece} />
 							)}
 						</div>
 
 						<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-							<SectionLane tripId={trip.id} section="Universal" pieces={universal} renderPiece={renderPiece} large={large} />
-							<SectionLane tripId={trip.id} section="Backup" pieces={backup} renderPiece={renderPiece} large={large} />
+							<SectionLane tripId={trip.id} section="Universal" pieces={universal} renderPiece={renderPiece} />
+							<SectionLane tripId={trip.id} section="Backup" pieces={backup} renderPiece={renderPiece} />
 						</div>
 					</div>
 
-					{/* Docked closet: a sticky sidebar column on md+ that slides open; on a
-				    phone it pins above the days (half the screen) so pieces can still be
-				    dragged down onto them. */}
+					{/* Docked closet: a sticky sidebar column on md+ that slides open. On a
+				    phone, where dragging onto a day is fiddly, the closet is a full-screen
+				    picker instead (ClosetSheet, below). */}
 					<div
 						aria-hidden={!closetOpen}
 						className={cn(
-							"shrink-0 overflow-hidden transition-[width,opacity,translate] duration-(--dur-drawer) ease-(--ease-drawer) max-md:order-first md:sticky md:top-0 md:self-start",
+							"hidden shrink-0 overflow-hidden transition-[width,opacity,translate] duration-(--dur-drawer) ease-(--ease-drawer) md:sticky md:top-0 md:block md:self-start",
 							closetOpen
-								? "max-md:sticky max-md:-top-4 max-md:z-20 max-md:-mx-4 max-md:h-[46svh] max-md:px-4 max-md:pt-4 max-md:pb-2 max-md:app-canvas w-full opacity-100 md:h-[calc(100svh-9.5rem)] md:w-72 lg:w-80"
-								: "hidden md:pointer-events-none md:invisible md:block md:w-0 md:translate-x-4 md:opacity-0",
+								? "opacity-100 md:h-[calc(100svh-9.5rem)] md:w-72 lg:w-80"
+								: "md:pointer-events-none md:invisible md:w-0 md:translate-x-4 md:opacity-0",
 						)}
 					>
 						<div className="h-full w-full md:w-72 lg:w-80">
-							<ClosetSidebar tripId={trip.id} clothing={closet} outfits={outfits} placed={counts} bringOverrides={bringOverrides} onClose={toggleCloset} />
+							<ClosetSidebar tripId={trip.id} clothing={packable} outfits={outfits} placed={counts} bringOverrides={bringOverrides} onClose={toggleCloset} />
 						</div>
 					</div>
 				</div>
+				<ClosetSheet open={closetOpen && !docked} onOpenChange={(open) => !open && toggleCloset()} days={sheetDays} />
 			</AddPiecesProvider>
 		</DragBoard>
 	);
 }
 
-function ListView({
-	tripId,
-	buckets,
-	renderPiece,
-	large,
-}: {
-	tripId: string;
-	buckets: DayBucket[];
-	renderPiece: Parameters<typeof DayColumn>[0]["renderPiece"];
-	large: boolean;
-}) {
+function ListView({ tripId, buckets, renderPiece }: { tripId: string; buckets: DayBucket[]; renderPiece: RenderPiece }) {
 	return (
 		<div className="flex flex-col gap-2.5">
 			{buckets.map((bucket) => (
-				<DayColumn key={bucket.day.toISOString()} tripId={tripId} bucket={bucket} variant="list" renderPiece={renderPiece} large={large} />
+				<DayColumn key={bucket.day.toISOString()} tripId={tripId} bucket={bucket} variant="list" renderPiece={renderPiece} />
 			))}
 		</div>
 	);
@@ -487,22 +497,23 @@ function CalendarView({
 	trip,
 	buckets,
 	renderPiece,
-	large,
 }: {
 	tripId: string;
 	trip: Pick<Trip, "start" | "end">;
 	buckets: DayBucket[];
-	renderPiece: Parameters<typeof DayColumn>[0]["renderPiece"];
-	large: boolean;
+	renderPiece: RenderPiece;
 }) {
+	// Seven columns that each fit a 128px card (plus the day's padding), which still
+	// fits beside the open closet at 1440px; narrower screens scroll sideways rather
+	// than squeeze the tiles.
 	const byKey = new Map(buckets.map((b) => [b.key, b]));
 	const weeks = eachWeekOfInterval({ start: trip.start, end: trip.end }, { weekStartsOn: 0 });
 	const interval = { start: startOfDay(trip.start), end: startOfDay(trip.end) };
 
 	return (
 		<div data-testid="calendar-grid" className="-mx-1 overflow-x-auto px-1 pb-1">
-			<div className="flex flex-col gap-2 md:min-w-[52rem]">
-				<div className="hidden grid-cols-7 gap-2 px-1 md:grid">
+			<div className="flex flex-col gap-2 md:min-w-[64rem]">
+				<div className="hidden grid-cols-7 gap-1.5 px-1 md:grid">
 					{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
 						<div key={d} className="text-eyebrow text-muted-foreground text-center uppercase">
 							{d}
@@ -515,21 +526,11 @@ function CalendarView({
 						end: addDays(weekStart, 6),
 					});
 					return (
-						<div key={weekStart.toISOString()} className="flex flex-col gap-2 md:grid md:grid-cols-7 md:items-stretch">
+						<div key={weekStart.toISOString()} className="flex flex-col gap-2 md:grid md:grid-cols-7 md:items-stretch md:gap-1.5">
 							{weekDays.map((day) => {
 								const inTrip = isWithinInterval(startOfDay(day), interval);
 								const bucket = byKey.get(dayKey(day)) ?? emptyBucket(day);
-								return (
-									<DayColumn
-										key={day.toISOString()}
-										tripId={tripId}
-										bucket={bucket}
-										variant="calendar"
-										renderPiece={renderPiece}
-										muted={!inTrip}
-										large={large}
-									/>
-								);
+								return <DayColumn key={day.toISOString()} tripId={tripId} bucket={bucket} variant="calendar" renderPiece={renderPiece} muted={!inTrip} />;
 							})}
 						</div>
 					);

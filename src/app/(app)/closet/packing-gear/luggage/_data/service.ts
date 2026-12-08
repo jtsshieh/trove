@@ -1,6 +1,7 @@
 import { scanLuggage } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 
@@ -35,10 +36,11 @@ export async function createLuggage(userId: string, input: CreateLuggageInput) {
 		data: {
 			name: input.name,
 			quantity: input.quantity ?? 1,
-			imageKey: input.imageKey,
+			images: imagesCreate(input.images),
 			order,
 			user: { connect: { id: userId } },
 		},
+		include: itemImagesInclude,
 	});
 }
 
@@ -49,8 +51,9 @@ export async function editLuggage(userId: string, id: string, input: EditLuggage
 		data: {
 			name: input.name,
 			quantity: input.quantity,
-			imageKey: input.imageKey,
+			images: input.images && imagesReplace(input.images),
 		},
+		include: itemImagesInclude,
 	});
 }
 

@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getAllOutfits } from "@/app/(app)/closet/outfits/_data/fetchers";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 
@@ -17,7 +18,7 @@ export const getTripClothingBoard = cache(async (tripId: string) => {
 		where: { id: tripId, userId: user.id },
 		include: {
 			clothingProvisions: {
-				include: { clothing: { include: { type: true } } },
+				include: { clothing: { include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude } } },
 				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
 			tripOutfits: { orderBy: [{ day: "asc" }, { order: "asc" }] },
@@ -35,7 +36,7 @@ export const getClosetClothing = cache(async () => {
 
 	return prisma.clothing.findMany({
 		where: { userId: user.id },
-		include: { type: true },
+		include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude },
 		// Honor the user's manual wardrobe order (lexorank) so the trip closet panel
 		// matches the order set by drag-to-reorder in the wardrobe.
 		orderBy: [{ order: "asc" }],

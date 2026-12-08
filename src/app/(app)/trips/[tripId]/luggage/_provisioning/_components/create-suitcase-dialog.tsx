@@ -1,6 +1,5 @@
 "use client";
 
-import type { Luggage } from "@/generated/prisma/client";
 import { ChevronsUpDown, Minus, Plus } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -14,9 +13,10 @@ import { cn } from "@/lib/utils";
 
 import { useCreateLuggageProvision } from "../_data/mutations";
 import { createLuggageProvisionSchema } from "../_data/schemas";
+import { primaryImageKey, type LuggageWithImages } from "@/lib/item-images";
 
 /** A catalog suitcase with how many units are still free to add to this trip. */
-type AvailableLuggage = Luggage & { remaining: number };
+type AvailableLuggage = LuggageWithImages & { remaining: number };
 
 /**
  * Adds a suitcase from the user's wardrobe to this trip. `luggage` is already
@@ -93,7 +93,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 												aria-controls={comboListId}
 												className={cn("h-auto justify-between py-1.5", !field.value && "text-muted-foreground")}
 											>
-												{selected ? <ItemDisplay name={selected.name} imageKey={selected.imageKey} /> : "Select a suitcase to add"}
+												{selected ? <ItemDisplay name={selected.name} imageKey={primaryImageKey(selected)} /> : "Select a suitcase to add"}
 												<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 											</Button>
 										</PopoverTrigger>
@@ -112,7 +112,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 																setComboOpen(false);
 															}}
 														>
-															<ItemDisplay name={lug.name} imageKey={lug.imageKey} />
+															<ItemDisplay name={lug.name} imageKey={primaryImageKey(lug)} />
 														</CommandItem>
 													))}
 												</CommandList>

@@ -15,6 +15,7 @@ import {
 	ElectronicKind,
 	LuggageKind,
 	ProvisionSection,
+	SizeSystem,
 	UserRole,
 } from "../src/generated/prisma/enums";
 
@@ -22,7 +23,7 @@ const prisma = createPrismaClient();
 
 const clothingTypes: { name: string; category: ClothingCategory }[] = [
 	// Tops
-	{ name: "T-shirt", category: ClothingCategory.Top },
+	{ name: "T-Shirt", category: ClothingCategory.Top },
 	{ name: "Long Sleeve Shirt", category: ClothingCategory.Top },
 	{ name: "Tank Top", category: ClothingCategory.Top },
 	{ name: "Polo", category: ClothingCategory.Top },
@@ -42,6 +43,15 @@ const clothingTypes: { name: string; category: ClothingCategory }[] = [
 	{ name: "Joggers", category: ClothingCategory.Bottom },
 	{ name: "Leggings", category: ClothingCategory.Bottom },
 	{ name: "Skirt", category: ClothingCategory.Bottom },
+	// Shoes
+	{ name: "Sneakers", category: ClothingCategory.Shoes },
+	{ name: "Running Shoes", category: ClothingCategory.Shoes },
+	{ name: "Hiking Shoes", category: ClothingCategory.Shoes },
+	{ name: "Dress Shoes", category: ClothingCategory.Shoes },
+	{ name: "Boots", category: ClothingCategory.Shoes },
+	{ name: "Loafers", category: ClothingCategory.Shoes },
+	{ name: "Sandals", category: ClothingCategory.Shoes },
+	{ name: "Slides", category: ClothingCategory.Shoes },
 	// Accessories
 	{ name: "Socks", category: ClothingCategory.Accessory },
 	{ name: "Underwear", category: ClothingCategory.Accessory },
@@ -70,7 +80,7 @@ export async function runSeed() {
 		await prisma.clothingType.upsert({
 			where: { userId_name: { userId: user.id, name: type.name } },
 			update: { category: type.category },
-			create: { ...type, userId: user.id },
+			create: { ...type, userId: user.id, sizeSystem: type.category === ClothingCategory.Shoes ? SizeSystem.Shoe : SizeSystem.Letter },
 		});
 	}
 	console.log(`seeded ${clothingTypes.length} clothing types`);
@@ -172,8 +182,8 @@ export async function runSeed() {
 		brandName?: string;
 		type?: string;
 	}) {
-		const found = await prisma.bathroomProduct.findUnique({
-			where: { userId_name: { userId: user.id, name: p.name } },
+		const found = await prisma.bathroomProduct.findFirst({
+			where: { userId: user.id, name: p.name, brandName: p.brandName ?? null },
 		});
 		if (found) return found;
 		let brandConnect = {};
@@ -365,7 +375,7 @@ export async function runSeed() {
 	});
 	const tee = await ensureClothing({
 		brandName: "Uniqlo",
-		typeName: "T-shirt",
+		typeName: "T-Shirt",
 		color: "White",
 	});
 	const jeans = await ensureClothing({
@@ -380,7 +390,7 @@ export async function runSeed() {
 	});
 	// A 2nd Chinos so the wardrobe + trip closet panel have same-type items whose
 	// manual order can be reordered and verified (Chinos avoids the count assertions
-	// other specs make on Hoodie/T-shirt/Jeans).
+	// other specs make on Hoodie/T-Shirt/Jeans).
 	await ensureClothing({
 		brandName: "Uniqlo",
 		typeName: "Chinos",
@@ -395,14 +405,13 @@ export async function runSeed() {
 	console.log("seeded catalog");
 
 	// Reset display prefs to defaults on every (re)seed so e2e runs are deterministic
-	// — without this, a display/piece-size/calendar test's change persists across the
+	// — without this, a tile-style/calendar test's change persists across the
 	// per-test reset (which keeps the settings row) and breaks later text assertions.
 	await prisma.userSettings.upsert({
 		where: { userId: user.id },
 		update: {
-			displayMode: "Both",
 			defaultProvisionView: "List",
-			pieceSize: "Compact",
+			tileStyle: "Cards",
 			volumeUnit: "Milliliters",
 		},
 		create: { userId: user.id },

@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 /**
  * Loads every electronic for the current user, grouped/sorted by the manual
@@ -17,6 +18,9 @@ export const getAllElectronics = cache(async () => {
 		where: { userId: user.id },
 		include: {
 			brand: true,
+			...itemImagesInclude,
+			ports: { orderBy: { position: "asc" } },
+			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
 			asDevice: { include: { accessory: true } },
 			asAccessory: { include: { device: true } },
 		},

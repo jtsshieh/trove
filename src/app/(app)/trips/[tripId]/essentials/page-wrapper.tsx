@@ -2,7 +2,7 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { DisplayToggle } from "@/components/display-mode";
+import { TileStyleToggle } from "@/components/tile-style";
 
 import { AddEssentials, AddGroup, EssentialsBoard } from "./essentials-board";
 import { essentialsBoardQueryOptions } from "./_data/queries";
@@ -28,7 +28,7 @@ export function EssentialsBoardActions({ tripId }: { tripId: string }) {
 				}))}
 			/>
 			<AddEssentials tripId={tripId} catalog={catalog} />
-			<DisplayToggle />
+			<TileStyleToggle />
 		</div>
 	);
 }

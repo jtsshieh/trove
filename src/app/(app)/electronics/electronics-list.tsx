@@ -1,9 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
-import { Cpu, Link2 } from "lucide-react";
-import { useCallback } from "react";
+import { Archive, Cpu, Link2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ElectronicKind } from "@/generated/prisma/enums";
@@ -14,14 +13,16 @@ import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
-import { imageSrc } from "@/lib/images";
+import { electronicTileContent } from "@/lib/electronic-tile";
+import { generateElectronicName } from "@/lib/generate-electronic-name";
 import { cn } from "@/lib/utils";
+import { Tile, TileBadge, useTileListClass } from "@/components/tile";
 
 import type { ElectronicWithLinks } from "./_data/api";
 import { reorderElectronic } from "./_data/api";
 import { electronicsKeys } from "./_data/queries";
 import { KIND_META } from "./kinds";
-import { CreateElectronicDialog, DeleteElectronicDialog, EditElectronicDialog } from "./electronic-dialogs";
+import { CreateElectronicDialog, EditElectronicDialog } from "./electronic-dialogs";
 
 interface ElectronicsListProps {
 	electronics: ElectronicWithLinks[];
@@ -49,7 +50,7 @@ function buildGroups(electronics: ElectronicWithLinks[]): Record<string, Electro
 
 /** The accessories/devices this item is associated with, as display names. */
 function linkedNames(electronic: ElectronicWithLinks): string[] {
-	return [...electronic.asDevice.map((l) => l.accessory.name), ...electronic.asAccessory.map((l) => l.device.name)];
+	return [...electronic.asDevice.map((l) => generateElectronicName(l.accessory)), ...electronic.asAccessory.map((l) => generateElectronicName(l.device))];
 }
 
 export function ElectronicsList({ electronics }: ElectronicsListProps) {
@@ -88,6 +89,16 @@ export function ElectronicsList({ electronics }: ElectronicsListProps) {
 		onSortableDrop,
 	});
 
+	const tileList = useTileListClass(true);
+	const [editing, setEditing] = useState<ElectronicWithLinks | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
+	// Keep the open item fresh after a save re-syncs the list.
+	const editingLive = useMemo(() => (editing ? (electronics.find((e) => e.id === editing.id) ?? editing) : null), [editing, electronics]);
+	const openEditor = useCallback((electronic: ElectronicWithLinks) => {
+		setEditing(electronic);
+		setEditOpen(true);
+	}, []);
+
 	if (electronics.length === 0)
 		return (
 			<div className="animate-rise flex flex-col items-center justify-center gap-3 rounded-[18px] border border-dashed border-[color-mix(in_oklch,var(--brand)_30%,transparent)] px-6 py-16 text-center">
@@ -102,6 +113,7 @@ export function ElectronicsList({ electronics }: ElectronicsListProps) {
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
+			<EditElectronicDialog electronic={editingLive} open={editOpen} onOpenChange={setEditOpen} />
 			<HeaderMeta>
 				{electronics.length} {electronics.length === 1 ? "item" : "items"}
 			</HeaderMeta>
@@ -121,10 +133,10 @@ export function ElectronicsList({ electronics }: ElectronicsListProps) {
 							<DropZone
 								zone={zone}
 								accepts={acceptSameZone(zone)}
-								className="data-[drop-target]:bg-brand/[0.06] -m-1 grid grid-cols-1 gap-3 rounded-[18px] p-1 transition-colors duration-(--dur-fast) sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+								className={cn(tileList, "data-[drop-target]:bg-brand/[0.06] -m-1 rounded-[18px] p-1 transition-colors duration-(--dur-fast)")}
 							>
 								{items.map((electronic, index) => (
-									<ElectronicCard key={electronic.id} electronic={electronic} index={index} zone={zone} />
+									<ElectronicCard key={electronic.id} electronic={electronic} index={index} zone={zone} onOpen={openEditor} />
 								))}
 							</DropZone>
 						</section>
@@ -135,10 +147,20 @@ export function ElectronicsList({ electronics }: ElectronicsListProps) {
 	);
 }
 
-function ElectronicCard({ electronic, index, zone }: { electronic: ElectronicWithLinks; index: number; zone: Zone }) {
-	const stacked = electronic.quantity > 1;
+/** One electronic as the shared Tile: drag to reorder, click (or Enter) to edit. */
+function ElectronicCard({
+	electronic,
+	index,
+	zone,
+	onOpen,
+}: {
+	electronic: ElectronicWithLinks;
+	index: number;
+	zone: Zone;
+	onOpen: (electronic: ElectronicWithLinks) => void;
+}) {
 	const links = linkedNames(electronic);
-	const Icon = KIND_META[electronic.kind].icon;
+	const content = electronicTileContent(electronic);
 
 	return (
 		<Sortable
@@ -151,75 +173,46 @@ function ElectronicCard({ electronic, index, zone }: { electronic: ElectronicWit
 			accept={acceptSameZone(zone)}
 		>
 			{({ ref, handleRef, isDragging, isDropTarget }) => (
-				<div
+				<Tile
 					ref={(node) => {
 						ref(node);
 						handleRef(node);
 					}}
+					content={content}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
 					data-testid="electronic-card"
-					data-name={electronic.name}
-					aria-label={`Drag ${electronic.name}`}
-					className="animate-rise h-full cursor-grab select-none active:cursor-grabbing"
+					data-name={content.label}
+					role="button"
+					tabIndex={0}
+					aria-label={`Edit ${content.label}`}
+					onClick={() => onOpen(electronic)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") onOpen(electronic);
+					}}
+					className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
 					style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
-				>
-					<div
-						className={cn(
-							"card-surface group/electronic relative flex h-full flex-col gap-2.5 rounded-[16px] p-3 transition-[box-shadow,opacity] duration-(--dur-fast) hover:shadow-(--shadow-card-hover)",
-							isDragging && "drag-lift",
-							isDropTarget && "ring-brand/40 ring-2",
-						)}
-					>
-						<div className="flex items-start gap-3">
-							<div className="relative shrink-0">
-								{electronic.imageKey ? (
-									// eslint-disable-next-line @next/next/no-img-element
-									<img
-										src={imageSrc(electronic.imageKey)}
-										alt={electronic.name}
-										loading="lazy"
-										className="size-14 rounded-[13px] bg-white object-cover shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.1)]"
-									/>
-								) : (
-									<span aria-hidden className="app-glyph text-brand inline-flex size-14 items-center justify-center rounded-[13px]">
-										<Icon className="size-6" strokeWidth={1.8} />
-									</span>
-								)}
-								{stacked && (
-									<span
-										data-testid="quantity-badge"
-										className="raised-accent text-primary-foreground text-eyebrow absolute -right-1.5 -bottom-1.5 rounded-full px-1.5 py-0.5 tabular-nums"
-									>
-										×{electronic.quantity}
-									</span>
-								)}
-							</div>
-							<div className="flex min-w-0 flex-1 flex-col pt-0.5">
-								<p className="text-heading truncate">{electronic.name}</p>
-								<p className="text-meta text-muted-foreground truncate">
-									{[electronic.brandName, electronic.model].filter(Boolean).join(" · ") || electronic.kind}
-								</p>
-								{electronic.acquiredAt && <p className="text-meta text-muted-foreground">Since {format(electronic.acquiredAt, "LLL y")}</p>}
-							</div>
-							<div
-								className="-mt-1 -mr-1 flex shrink-0 items-center transition-opacity duration-(--dur-fast) sm:opacity-0 sm:group-hover/electronic:opacity-100 sm:has-[:focus-visible]:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100"
-								onPointerDown={(e) => e.stopPropagation()}
-							>
-								<EditElectronicDialog electronic={electronic} />
-								<DeleteElectronicDialog electronic={electronic} />
-							</div>
-						</div>
-						{links.length > 0 && (
-							<div className="mt-auto flex flex-wrap gap-1.5">
-								{links.map((name) => (
-									<span key={name} className="bg-brand/10 text-brand-ink text-meta inline-flex h-6 max-w-full items-center gap-1 rounded-full px-2 font-medium">
-										<Link2 className="size-3 shrink-0" />
-										<span className="truncate">{name}</span>
-									</span>
-								))}
-							</div>
-						)}
-					</div>
-				</div>
+					badges={
+						<>
+							{electronic.inStorage && (
+								<TileBadge tone="muted" title="In long-term storage" className="inline-flex items-center">
+									<Archive className="size-3" />
+								</TileBadge>
+							)}
+							{links.length > 0 && (
+								<TileBadge tone="muted" title={`Goes with ${links.join(", ")}`} className="inline-flex items-center gap-0.5">
+									<Link2 className="size-3" />
+									{links.length}
+								</TileBadge>
+							)}
+							{electronic.quantity > 1 && (
+								<TileBadge data-testid="quantity-badge" tone="brand">
+									×{electronic.quantity}
+								</TileBadge>
+							)}
+						</>
+					}
+				/>
 			)}
 		</Sortable>
 	);

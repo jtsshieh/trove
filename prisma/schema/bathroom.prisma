@@ -31,12 +31,18 @@ enum BathroomUnitState {
 model BathroomProduct {
   id String @id @default(cuid())
 
+  // What it is, without the brand ("Face Moisturizer", "Body Wash"); `line` is
+  // the maker's product line ("Toleriane Double Repair", "Ultra Sheer"), which
+  // names the product on its tile when set, like a clothing brand line; `scent`
+  // is its scent, flavor or formula ("Sea Salt & Cedar", "Fragrance-Free").
   name   String
+  line   String?
+  scent  String?
   nature BathroomNature @default(Consumable)
   form   BathroomForm? // consumable liquids only
 
-  notes    String?
-  imageKey String? @map("image_key")
+  notes  String?
+  images ItemImage[] // ordered photos; the first is the primary
 
   // Manual catalog ordering (lexorank), one scope per user.
   order String @default("")
@@ -57,7 +63,7 @@ model BathroomProduct {
 
   variants BathroomVariant[]
 
-  @@unique([userId, name])
+  @@unique([userId, brandName, line, name, scent])
   @@map("bathroom_products")
 }
 
@@ -66,7 +72,9 @@ model BathroomVariant {
 
   // A size/style: "Travel" 100mL · "Family" 1L · "Bath"/"Hand" towel.
   label      String?
-  capacityMl Float?  @map("capacity_ml") // only for liquids
+  capacityMl Float?  @map("capacity_ml") // liquids, gels and creams (drives TSA)
+  weightG    Float?  @map("weight_g") // net weight, for what's sold by weight (a stick, a tube of paste)
+  count      Int? // pieces in the pack (96 tablets, 2 brushes)
   imageKey   String? @map("image_key") // per-variant photo (carousel on the catalog card)
 
   order String @default("")
@@ -85,12 +93,18 @@ model BathroomVariant {
   @@map("bathroom_variants")
 }
 
-// An acquisition: "bought N on DATE" → spawns N InStock units.
+// An acquisition: "bought N on DATE" → spawns N InStock units. Where it came
+// from and what each cost, from the receipt when there is one.
 model BathroomBatch {
   id String @id @default(cuid())
 
   quantity   Int
   acquiredAt DateTime @default(now()) @map("acquired_at")
+
+  retailer       String?
+  orderNumber    String? @map("order_number")
+  unitPriceCents Int?    @map("unit_price_cents")
+  currency       String  @default("USD")
 
   variantId String          @map("variant_id")
   variant   BathroomVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)

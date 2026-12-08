@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 import { sortByName } from "@/lib/sort";
 
 import type { VariantStock } from "./schemas";
@@ -24,7 +25,7 @@ export const getAllBathroomProducts = cache(async () => {
 			where: { userId: user.id },
 			// Honor the user's manual catalog order (lexorank), set via drag-to-reorder.
 			orderBy: { order: "asc" },
-			include: { variants: { orderBy: { order: "asc" } } },
+			include: { variants: { orderBy: { order: "asc" } }, brand: { select: { logoKey: true } }, ...itemImagesInclude },
 		}),
 		// One pass over the user's units, grouped by variant + state, so per-variant
 		// stock is O(states) to assemble instead of N queries.

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
 import { getAllContainers } from "@/app/(app)/closet/packing-gear/containers/_data/fetchers";
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { essentialItemInclude } from "../../../_data/essential-item";
 
@@ -20,9 +21,9 @@ export const getContainersBoard = cache(async (tripId: string) => {
 			containerProvisions: {
 				orderBy: [{ tripOrder: "asc" }, { container: { order: "asc" } }],
 				include: {
-					container: true,
+					container: { include: itemImagesInclude },
 					clothingProvisions: {
-						include: { clothing: { include: { type: true } } },
+						include: { clothing: { include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude } } },
 						orderBy: { containerOrder: "asc" },
 					},
 					essentialProvisions: {
@@ -33,7 +34,7 @@ export const getContainersBoard = cache(async (tripId: string) => {
 			},
 			clothingProvisions: {
 				where: { containerProvisionId: null },
-				include: { clothing: { include: { type: true } } },
+				include: { clothing: { include: { type: true, brand: { select: { logoKey: true } }, ...itemImagesInclude } } },
 				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
 			essentialProvisions: {

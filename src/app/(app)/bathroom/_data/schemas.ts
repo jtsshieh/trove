@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { itemImagesSchema } from "@/lib/item-images";
+
 import { BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
 
 /**
@@ -10,11 +12,15 @@ import { BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/pri
 export const bathroomVariantInputSchema = z.object({
 	label: z.string().nullish(),
 	capacityMl: z.number().positive().nullish(),
+	weightG: z.number().positive().nullish(),
+	count: z.number().int().positive().nullish(),
 	imageKey: z.string().nullish(),
 });
 
 export const createBathroomProductSchema = z.object({
 	name: z.string().min(1),
+	line: z.string().nullish(),
+	scent: z.string().nullish(),
 	nature: z.enum([BathroomNature.Consumable, BathroomNature.Appliance, BathroomNature.Launderable]),
 	// Only meaningful for Consumables; the UI hides it otherwise and the form is
 	// what drives TSA liquids compliance downstream.
@@ -22,18 +28,20 @@ export const createBathroomProductSchema = z.object({
 	notes: z.string().nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 	variants: z.array(bathroomVariantInputSchema).min(1),
 });
 
 export const editBathroomProductSchema = z.object({
 	name: z.string().min(1).optional(),
+	line: z.string().nullish(),
+	scent: z.string().nullish(),
 	nature: z.enum([BathroomNature.Consumable, BathroomNature.Appliance, BathroomNature.Launderable]).optional(),
 	form: z.enum([BathroomForm.Liquid, BathroomForm.Gel, BathroomForm.Aerosol, BathroomForm.Cream, BathroomForm.Paste, BathroomForm.Powder]).nullish(),
 	notes: z.string().nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 });
 
 /** Add a single variant to an existing product. */
@@ -42,6 +50,8 @@ export const createBathroomVariantSchema = bathroomVariantInputSchema;
 export const editBathroomVariantSchema = z.object({
 	label: z.string().nullish(),
 	capacityMl: z.number().positive().nullish(),
+	weightG: z.number().positive().nullish(),
+	count: z.number().int().positive().nullish(),
 	imageKey: z.string().nullish(),
 });
 
@@ -60,6 +70,9 @@ export const changeBathroomOrderSchema = z.object({
 export const addBathroomBatchSchema = z.object({
 	quantity: z.number().int().min(1).max(999),
 	acquiredAt: z.date().optional(),
+	retailer: z.string().nullish(),
+	orderNumber: z.string().nullish(),
+	unitPriceCents: z.number().int().nonnegative().nullish(),
 });
 
 /** Check a unit out (optionally onto a trip). */
@@ -104,6 +117,8 @@ export type EditBathroomTypeInput = z.infer<typeof editBathroomTypeSchema>;
 /** What the LLM scan returns to prefill the create form. All fields optional. */
 export interface BathroomScanSuggestion {
 	name?: string;
+	line?: string;
+	scent?: string;
 	nature?: BathroomNature;
 	form?: BathroomForm;
 	type?: string;

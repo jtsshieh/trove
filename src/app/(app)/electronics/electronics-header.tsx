@@ -1,6 +1,7 @@
 "use client";
 
 import { HeaderActions, PageTitle } from "@/components/app-shell/header-slots";
+import { TileStyleToggle } from "@/components/tile-style";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ export function ElectronicsHeader() {
 		<>
 			<PageTitle>Electronics</PageTitle>
 			<HeaderActions>
+				<TileStyleToggle />
 				<BulkAddElectronicsDialog />
 				<Suspense fallback={<Skeleton className="h-8 w-24 rounded-(--control-radius)" />}>
 					<CreateElectronicDialog />

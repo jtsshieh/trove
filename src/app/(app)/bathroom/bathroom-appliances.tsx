@@ -51,7 +51,7 @@ function ApplianceUnitRow({ unit }: { unit: BathroomUnitWithProduct }) {
 	const checkIn = useCheckInBathroomUnit();
 	const end = useEndBathroomUnit();
 	const inUse = unit.state === "InUse";
-	const { label, volume } = variantName(unit.variant.label, unit.variant.capacityMl);
+	const { label, volume } = variantName(unit.variant);
 
 	return (
 		<li className="animate-rise flex items-center justify-between gap-3 rounded-[10px] px-1.5 py-1 transition-colors hover:bg-black/[0.025]">

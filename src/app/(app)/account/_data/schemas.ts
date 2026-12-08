@@ -1,11 +1,10 @@
 import { z } from "zod";
 
-import { DisplayMode, PieceSize, ProvisionView, VolumeUnit } from "@/generated/prisma/enums";
+import { ProvisionView, TileStyle, VolumeUnit } from "@/generated/prisma/enums";
 
 export const updateUserSettingsSchema = z.object({
-	displayMode: z.nativeEnum(DisplayMode).optional(),
 	defaultProvisionView: z.nativeEnum(ProvisionView).optional(),
-	pieceSize: z.nativeEnum(PieceSize).optional(),
+	tileStyle: z.nativeEnum(TileStyle).optional(),
 	volumeUnit: z.nativeEnum(VolumeUnit).optional(),
 });
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ImageOff, ImagePlus, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
-import { FormEvent, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { ImagePlus, Loader2, Plus, Trash, X } from "lucide-react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
 
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
+import { PhotosField, type PhotoScan } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -19,6 +20,8 @@ import { Segmented } from "@/components/segmented";
 import { brandsQueryOptions } from "@/app/(app)/closet/clothing/brands/_data/queries";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
+import type { ItemImageInput } from "@/lib/item-images";
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
 import { formatVolume, parseVolumeInput, type VolumeUnitKey } from "@/lib/units";
 
 import type { BathroomProductWithVariants, BathroomVariantWithStock } from "./_data/api";
@@ -38,8 +41,16 @@ import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/
 interface VariantDraft {
 	label: string;
 	capacityMl: number | null;
+	weightG?: number | null;
+	count?: number | null;
 	imageKey: string | null;
 }
+
+/** "Scan a photo" in the create dialog: the LLM reads the name, nature, form, type and brand. */
+const BATHROOM_SCAN: PhotoScan = { run: scanBathroomImage, fields: ["name", "line", "scent", "nature", "form", "type", "brand"] };
+
+/** A product's photos as the form edits them. */
+const productImages = (product: BathroomProductWithVariants): ItemImageInput[] => product.images.map(({ key, label }) => ({ key, label }));
 
 /**
  * Add a product. A stock tab passes its own nature, so the dialog opens already
@@ -54,12 +65,14 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 		schema: createBathroomProductSchema,
 		defaultValues: {
 			name: "",
+			line: "",
+			scent: "",
 			nature: (nature ?? null) as BathroomNature | null,
 			form: null as BathroomForm | null,
 			notes: "",
 			type: "",
 			brand: "",
-			imageKey: null,
+			images: [] as ItemImageInput[],
 			variants: [],
 		},
 	});
@@ -82,19 +95,23 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 			.map((v) => ({
 				label: v.label.trim() || null,
 				capacityMl: hasVolume ? v.capacityMl : null,
+				weightG: hasVolume ? (v.weightG ?? null) : null,
+				count: v.count ?? null,
 				imageKey: v.imageKey,
 			}))
 			// A product needs at least one variant; drop fully-empty trailing rows.
-			.filter((v, i) => i === 0 || v.label || v.capacityMl != null || v.imageKey);
+			.filter((v, i) => i === 0 || v.label || v.capacityMl != null || v.weightG != null || v.count != null || v.imageKey);
 		try {
 			await createProduct.mutateAsync({
 				name: values.name,
+				line: values.line || null,
+				scent: values.scent || null,
 				nature: values.nature,
 				form: values.nature === "Consumable" ? values.form : null,
 				notes: values.notes || null,
 				type: values.type || null,
 				brand: values.brand || null,
-				imageKey: values.imageKey,
+				images: values.images,
 				variants: cleaned,
 			});
 			reset();
@@ -135,80 +152,90 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 	);
 }
 
-export function EditBathroomProductDialog({ product }: { product: BathroomProductWithVariants }) {
-	const [open, setOpen] = useState(false);
+/**
+ * Edit a product. One controlled dialog serves the whole catalog: clicking a tile
+ * opens it, as in the wardrobe. Delete lives here (bottom-left) rather than on
+ * every tile.
+ */
+export function EditBathroomProductDialog({
+	product,
+	open,
+	onOpenChange,
+}: {
+	product: BathroomProductWithVariants | null;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	return (
+		<Dialog open={open && !!product} onOpenChange={onOpenChange}>
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+				{product && <EditProductForm key={product.id} product={product} onDone={() => onOpenChange(false)} />}
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function EditProductForm({ product, onDone }: { product: BathroomProductWithVariants; onDone: () => void }) {
 	const editProduct = useEditBathroomProduct();
 	const isPending = editProduct.isPending;
-	const form = useAppForm({
-		schema: editBathroomProductSchema,
-		defaultValues: {
-			name: product.name,
-			nature: product.nature as BathroomNature | null,
-			form: product.form as BathroomForm | null,
-			notes: product.notes ?? "",
-			type: product.typeName ?? "",
-			brand: product.brandName ?? "",
-			imageKey: product.imageKey,
-		},
+	const values = () => ({
+		name: product.name,
+		line: product.line ?? "",
+		scent: product.scent ?? "",
+		nature: product.nature as BathroomNature | null,
+		form: product.form as BathroomForm | null,
+		notes: product.notes ?? "",
+		type: product.typeName ?? "",
+		brand: product.brandName ?? "",
+		images: productImages(product),
 	});
+	const form = useAppForm({ schema: editBathroomProductSchema, defaultValues: values() });
 
 	useEffect(() => {
-		form.reset({
-			name: product.name,
-			nature: product.nature,
-			form: product.form,
-			notes: product.notes ?? "",
-			type: product.typeName ?? "",
-			brand: product.brandName ?? "",
-			imageKey: product.imageKey,
-		});
+		form.reset(values());
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [product.name, product.nature, product.form, product.notes, product.typeName, product.brandName, product.imageKey]);
+	}, [product.name, product.line, product.scent, product.nature, product.form, product.notes, product.typeName, product.brandName, product.images]);
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		const values = form.getValues();
+		const v = form.getValues();
 		try {
 			await editProduct.mutateAsync({
 				id: product.id,
 				input: {
-					name: values.name,
-					nature: values.nature ?? undefined,
-					form: values.nature === "Consumable" ? values.form : null,
-					notes: values.notes || null,
-					type: values.type || null,
-					brand: values.brand || null,
-					imageKey: values.imageKey,
+					name: v.name,
+					line: v.line || null,
+					scent: v.scent || null,
+					nature: v.nature ?? undefined,
+					form: v.nature === "Consumable" ? v.form : null,
+					notes: v.notes || null,
+					type: v.type || null,
+					brand: v.brand || null,
+					images: v.images,
 				},
 			});
-			setOpen(false);
+			onDone();
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
 		}
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${product.name}`} title="Edit" />}>
-				<Pencil />
-			</DialogTrigger>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-5">
-						<DialogHeader>
-							<DialogTitle>Edit {product.name}</DialogTitle>
-						</DialogHeader>
-						<ProductBody form={form} disabled={isPending} />
-						<VariantManager product={product} disabled={isPending} />
-						<DialogFooter>
-							<Button type="submit" loading={isPending}>
-								Save
-							</Button>
-						</DialogFooter>
-					</form>
-				</Form>
-			</DialogContent>
-		</Dialog>
+		<Form {...form}>
+			<form onSubmit={onSubmit} className="space-y-5">
+				<DialogHeader>
+					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
+				</DialogHeader>
+				<ProductBody form={form} disabled={isPending} />
+				<VariantManager product={product} disabled={isPending} />
+				<DialogFooter className="sm:justify-between">
+					<DeleteBathroomProductDialog product={product} onDeleted={onDone} />
+					<Button type="submit" loading={isPending}>
+						Save
+					</Button>
+				</DialogFooter>
+			</form>
+		</Form>
 	);
 }
 
@@ -228,7 +255,7 @@ function ProductBody({
 	const nature = form.watch("nature") as BathroomNature | null;
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
-			<PhotoField form={form} disabled={disabled} scan={scan} />
+			<PhotosField form={form} disabled={disabled} scan={scan ? BATHROOM_SCAN : undefined} />
 			<div className="flex min-w-0 flex-1 flex-col gap-4">
 				<NatureField form={form} disabled={disabled} />
 				<FormField
@@ -236,12 +263,37 @@ function ProductBody({
 					name="name"
 					render={({ field }) => (
 						<FormItem className="flex flex-col">
-							<FormLabel>Name</FormLabel>
-							<Input disabled={disabled} placeholder="e.g. Daily shampoo" {...field} />
+							<FormLabel>What it is</FormLabel>
+							<Input disabled={disabled} placeholder="e.g. Face Moisturizer" {...field} />
 							<FormMessage />
 						</FormItem>
 					)}
 				/>
+				<BrandField form={form} disabled={disabled} />
+				<div className="grid gap-4 sm:grid-cols-2">
+					<FormField
+						control={form.control}
+						name="line"
+						render={({ field }) => (
+							<FormItem className="flex flex-col">
+								<FormLabel>Product line</FormLabel>
+								<Input disabled={disabled} placeholder="e.g. Toleriane Double Repair" {...field} value={field.value ?? ""} />
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={form.control}
+						name="scent"
+						render={({ field }) => (
+							<FormItem className="flex flex-col">
+								<FormLabel>Scent or formula</FormLabel>
+								<Input disabled={disabled} placeholder="e.g. Sea Salt & Cedar" {...field} value={field.value ?? ""} />
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</div>
 				{nature === "Consumable" && (
 					<FormField
 						control={form.control}
@@ -277,7 +329,6 @@ function ProductBody({
 					/>
 				)}
 				<TypeField form={form} disabled={disabled} />
-				<BrandField form={form} disabled={disabled} />
 				<FormField
 					control={form.control}
 					name="notes"
@@ -415,6 +466,10 @@ function VariantEditor({
 							/>
 						</div>
 						{showVolume && <VolumeField value={variant.capacityMl} disabled={disabled} onChange={(ml) => update(index, { capacityMl: ml })} />}
+						{showVolume && (
+							<NumberField label="Weight (g)" value={variant.weightG ?? null} disabled={disabled} onCommit={(n) => update(index, { weightG: n })} />
+						)}
+						<NumberField label="Count" integer value={variant.count ?? null} disabled={disabled} onCommit={(n) => update(index, { count: n })} />
 						{variants.length > 1 && (
 							<Button
 								type="button"
@@ -579,7 +634,8 @@ function VariantManagerRow({
 	const editVariant = useEditBathroomVariant();
 	const [label, setLabel] = useState(variant.label ?? "");
 
-	const save = (input: { label?: string | null; capacityMl?: number | null; imageKey?: string | null }) => editVariant.mutate({ id: variant.id, input });
+	const save = (input: { label?: string | null; capacityMl?: number | null; weightG?: number | null; count?: number | null; imageKey?: string | null }) =>
+		editVariant.mutate({ id: variant.id, input });
 
 	return (
 		<li className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
@@ -607,8 +663,54 @@ function VariantManagerRow({
 					}}
 				/>
 			)}
-			{product.variants.length > 1 && <DeleteBathroomVariantDialog variant={variant} label={[product.name, variant.label].filter(Boolean).join(" · ")} />}
+			{showVolume && (
+				<NumberField label="Weight (g)" value={variant.weightG} disabled={disabled} onCommit={(n) => n !== variant.weightG && save({ weightG: n })} />
+			)}
+			<NumberField label="Count" integer value={variant.count} disabled={disabled} onCommit={(n) => n !== variant.count && save({ count: n })} />
+			{product.variants.length > 1 && (
+				<DeleteBathroomVariantDialog variant={variant} label={[generateBathroomName(product), variant.label].filter(Boolean).join(" · ")} />
+			)}
 		</li>
+	);
+}
+
+/** A small number input (net weight in grams, pieces in a pack), committed on blur. */
+function NumberField({
+	label,
+	value,
+	disabled,
+	integer,
+	onCommit,
+}: {
+	label: string;
+	value: number | null;
+	disabled: boolean;
+	integer?: boolean;
+	onCommit: (n: number | null) => void;
+}) {
+	const [raw, setRaw] = useState(value == null ? "" : String(value));
+	const [shown, setShown] = useState(value);
+	if (shown !== value) {
+		setShown(value);
+		setRaw(value == null ? "" : String(value));
+	}
+	const parse = (text: string) => {
+		const n = integer ? parseInt(text, 10) : parseFloat(text);
+		return Number.isFinite(n) && n > 0 ? n : null;
+	};
+	return (
+		<div className="flex w-24 flex-col gap-1">
+			<Label className="text-meta text-muted-foreground">{label}</Label>
+			<Input
+				type="number"
+				min={0}
+				step={integer ? 1 : "any"}
+				disabled={disabled}
+				value={raw}
+				onChange={(event) => setRaw(event.target.value)}
+				onBlur={() => onCommit(parse(raw))}
+			/>
+		</div>
 	);
 }
 
@@ -681,177 +783,18 @@ function VolumeField({
 	);
 }
 
-/**
- * Large photo upload field. Uploads immediately; the "Edit" step opens the image
- * editor (crop, erase, remove background). Mirrors the essentials PhotoField.
- */
-function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: boolean; scan?: boolean }) {
-	const inputRef = useRef<HTMLInputElement>(null);
-	const [file, setFile] = useState<File | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [editing, setEditing] = useState(false);
-	const [scanning, setScanning] = useState(false);
-	const imageKey = form.watch("imageKey") as string | null | undefined;
-
-	async function uploadFile(toUpload: File, onSet: (key: string) => void) {
-		setBusy(true);
-		try {
-			onSet(await uploadImageFile(toUpload));
-		} catch {
-			toast.error("Upload failed");
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	// Read the current photo via the LLM and prefill the form. Setting `nature`
-	// reactively reveals the Form + Volume fields (handled by ProductBody's watch).
-	async function onScan() {
-		if (!imageKey) return;
-		setScanning(true);
-		try {
-			const res = await scanBathroomImage(imageKey);
-			const suggestion = res.suggestion as Record<string, unknown> | null | undefined;
-			if (!suggestion) {
-				toast.error("Couldn't read that photo. Fill it in manually.");
-				return;
-			}
-			const set = (name: string, value: unknown) => {
-				if (value !== undefined && value !== null && value !== "") {
-					form.setValue(name as never, value as never);
-				}
-			};
-			set("name", suggestion.name);
-			set("nature", suggestion.nature);
-			set("form", suggestion.form);
-			set("type", suggestion.type);
-			set("brand", suggestion.brand);
-			toast.success("Scanned. Check the details.");
-		} catch {
-			toast.error("Scan failed");
-		} finally {
-			setScanning(false);
-		}
-	}
-
-	return (
-		<FormField
-			control={form.control}
-			name="imageKey"
-			render={({ field }) => {
-				function onSelect(event: ChangeEvent<HTMLInputElement>) {
-					const selected = event.target.files?.[0];
-					if (!selected) return;
-					setFile(selected);
-					void uploadFile(selected, (key) => field.onChange(key));
-					event.target.value = "";
-				}
-
-				const canEdit = !!file || !!field.value;
-
-				return (
-					<FormItem className="flex flex-col gap-2 sm:w-56 sm:shrink-0">
-						<FormLabel>Photo</FormLabel>
-						<FormControl>
-							<div className="flex flex-col gap-3">
-								<div className="app-glyph text-brand relative aspect-square w-full overflow-hidden rounded-[14px] max-sm:w-36">
-									<button
-										type="button"
-										onClick={() => canEdit && setEditing(true)}
-										disabled={!canEdit || busy || disabled}
-										aria-label={canEdit ? "Edit photo" : undefined}
-										className="group block size-full"
-									>
-										{field.value ? (
-											// eslint-disable-next-line @next/next/no-img-element
-											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
-										) : (
-											<div className="flex size-full flex-col items-center justify-center gap-2">
-												<ImageOff className="size-8 opacity-60" />
-												<span className="text-meta text-brand-ink">No photo yet</span>
-											</div>
-										)}
-									</button>
-									{busy && (
-										<div className="bg-background/60 absolute inset-0 grid place-content-center">
-											<Loader2 className="size-6 animate-spin" />
-										</div>
-									)}
-									{field.value && !busy && (
-										<Button
-											type="button"
-											size="icon-sm"
-											variant="secondary"
-											className="absolute top-2 right-2 z-10"
-											onClick={() => {
-												field.onChange(null);
-												setFile(null);
-											}}
-											disabled={disabled}
-											aria-label="Remove photo"
-										>
-											<X />
-										</Button>
-									)}
-								</div>
-								<input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onSelect} />
-								<div className="flex flex-wrap gap-1.5">
-									<Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy || disabled}>
-										<Upload /> {field.value ? "Replace" : "Add photo"}
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="ghost"
-										onClick={() => setEditing(true)}
-										disabled={!canEdit || busy || disabled}
-										title="Crop, erase, or remove the background"
-									>
-										<Pencil /> Edit
-									</Button>
-								</div>
-								{scan && (
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										className="w-full"
-										loading={scanning}
-										disabled={!field.value || disabled || busy}
-										onClick={onScan}
-									>
-										<ScanLine /> Scan a photo
-									</Button>
-								)}
-								<ImageEditorDialog
-									open={editing}
-									onOpenChange={setEditing}
-									file={file}
-									src={!file && field.value ? imageSrc(field.value) : null}
-									onApply={(edited) => {
-										setFile(edited);
-										void uploadFile(edited, (key) => field.onChange(key));
-									}}
-								/>
-							</div>
-						</FormControl>
-						<FormMessage />
-					</FormItem>
-				);
-			}}
-		/>
-	);
-}
-
-export function DeleteBathroomProductDialog({ product }: { product: BathroomProductWithVariants }) {
+export function DeleteBathroomProductDialog({ product, onDeleted }: { product: BathroomProductWithVariants; onDeleted?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const deleteProduct = useDeleteBathroomProduct();
 	const isPending = deleteProduct.isPending;
 	const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		// The dialog sits inside the edit form: keep its submit from saving that too.
+		e.stopPropagation();
 		try {
 			await deleteProduct.mutateAsync(product.id);
 			setOpen(false);
+			onDeleted?.();
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
 		}
@@ -859,22 +802,12 @@ export function DeleteBathroomProductDialog({ product }: { product: BathroomProd
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger
-				render={
-					<Button
-						size="icon-sm"
-						variant="ghost"
-						className="hover:text-destructive hover:bg-destructive/10"
-						aria-label={`Delete ${product.name}`}
-						title="Delete"
-					/>
-				}
-			>
-				<Trash />
+			<DialogTrigger render={<Button type="button" variant="destructive" />}>
+				<Trash /> Delete
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete {product.name}?</DialogTitle>
+					<DialogTitle>Delete {generateBathroomName(product)}?</DialogTitle>
 					<DialogDescription>Its variants and stock history go with it. This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>

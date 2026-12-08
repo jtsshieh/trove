@@ -2,7 +2,7 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { DisplayToggle } from "@/components/display-mode";
+import { TileStyleToggle } from "@/components/tile-style";
 
 import { ContainerBoard } from "./container-board";
 import { AddContainerDialog } from "./_components/add-container-dialog";
@@ -18,7 +18,7 @@ export function ContainerBoardActions({ tripId }: { tripId: string }) {
 
 	return (
 		<>
-			<DisplayToggle />
+			<TileStyleToggle />
 			<AddContainerDialog tripId={tripId} containers={data.available} />
 		</>
 	);

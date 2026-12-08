@@ -3,20 +3,33 @@
 // matching its `kind`. These helpers centralise the include shape, display
 // resolution, and the create-data FK so every trips consumer agrees.
 
+import type { ReactNode } from "react";
+
+import type { TileContent } from "@/components/tile";
 import type { EssentialKind } from "@/generated/prisma/enums";
+import { brandLogoSrc } from "@/lib/brand-logos";
+import { generateBathroomName, variantLabel } from "@/lib/generate-bathroom-name";
+import { itemImagesInclude, primaryImageKey } from "@/lib/item-images";
 
 // Prisma `include` for resolving a provision/group-item's polymorphic item.
+const brandLogo = { brand: { select: { logoKey: true } } } as const;
 export const essentialItemInclude = {
-	bathroomVariant: { include: { product: true } },
-	electronic: true,
+	bathroomVariant: { include: { product: { include: { ...brandLogo, ...itemImagesInclude } } } },
+	electronic: { include: { ...brandLogo, ...itemImagesInclude } },
 	document: true,
 } as const;
 
 export interface ResolvedEssentialItem {
 	kind: EssentialKind;
 	itemId: string; // the polymorphic FK value
+	/** The full name ("Body Wash · Travel size"). */
 	name: string;
 	imageKey: string | null;
+	/** A tile's two lines: the product, then the variant or type. */
+	title: string;
+	subtitle: string | null;
+	brandName: string | null;
+	brandLogoKey: string | null;
 }
 
 // Structural shape produced by `essentialItemInclude` (works for both
@@ -25,20 +38,46 @@ export interface PolymorphicItemRow {
 	bathroomVariant: {
 		id: string;
 		label: string | null;
-		product: { name: string; imageKey: string | null };
+		capacityMl?: number | null;
+		weightG?: number | null;
+		count?: number | null;
+		product: {
+			name: string;
+			line?: string | null;
+			scent?: string | null;
+			images: readonly { key: string }[];
+			typeName?: string | null;
+			brandName?: string | null;
+			brand?: { logoKey: string | null } | null;
+		};
 	} | null;
-	electronic: { id: string; name: string; imageKey: string | null } | null;
+	electronic: {
+		id: string;
+		name: string;
+		images: readonly { key: string }[];
+		model?: string | null;
+		brandName?: string | null;
+		brand?: { logoKey: string | null } | null;
+	} | null;
 	document: { id: string; name: string } | null;
 }
 
 export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssentialItem {
 	if (row.bathroomVariant) {
 		const v = row.bathroomVariant;
+		const { line, name, scent } = v.product;
+		const fullName = generateBathroomName({ brandName: v.product.brandName ?? null, line: line ?? null, name, scent: scent ?? null });
+		const size = variantLabel({ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null });
 		return {
 			kind: "Bathroom",
 			itemId: v.id,
-			name: v.label ? `${v.product.name} · ${v.label}` : v.product.name,
-			imageKey: v.product.imageKey,
+			name: size ? `${fullName} · ${size}` : fullName,
+			imageKey: primaryImageKey(v.product),
+			// Like the catalog tile: the line or what it is, then the rest.
+			title: line || name,
+			subtitle: [line ? name : null, scent, size].filter(Boolean).join(" · ") || v.product.typeName || null,
+			brandName: v.product.brandName ?? null,
+			brandLogoKey: v.product.brand?.logoKey ?? null,
 		};
 	}
 	if (row.electronic) {
@@ -46,7 +85,11 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 			kind: "Electronic",
 			itemId: row.electronic.id,
 			name: row.electronic.name,
-			imageKey: row.electronic.imageKey,
+			imageKey: primaryImageKey(row.electronic),
+			title: row.electronic.name,
+			subtitle: row.electronic.model ?? row.electronic.brandName ?? null,
+			brandName: row.electronic.brandName ?? null,
+			brandLogoKey: row.electronic.brand?.logoKey ?? null,
 		};
 	}
 	if (row.document) {
@@ -55,6 +98,10 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 			itemId: row.document.id,
 			name: row.document.name,
 			imageKey: null,
+			title: row.document.name,
+			subtitle: null,
+			brandName: null,
+			brandLogoKey: null,
 		};
 	}
 	throw new Error("Essential provision has no item");
@@ -67,5 +114,18 @@ export function essentialItemFk(kind: EssentialKind, itemId: string) {
 		bathroomVariantId: kind === "Bathroom" ? itemId : null,
 		electronicId: kind === "Electronic" ? itemId : null,
 		documentId: kind === "Document" ? itemId : null,
+	};
+}
+
+/** An essential as a tile (see Tile); `icon` stands in for a missing photo. */
+export function essentialTileContent(item: ResolvedEssentialItem, icon: ReactNode): TileContent {
+	return {
+		title: item.title,
+		subtitle: item.subtitle ?? undefined,
+		label: item.name,
+		imageKey: item.imageKey,
+		fallbackIcon: icon,
+		brandLogo: brandLogoSrc({ name: item.brandName, logoKey: item.brandLogoKey }),
+		brandName: item.brandName,
 	};
 }

@@ -1,25 +1,24 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarDays, LayoutGrid, List as ListIcon, Rows3, Shirt, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, List as ListIcon, Shirt } from "lucide-react";
 
-import { DisplayToggle } from "@/components/display-mode";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { PieceSize, ProvisionView } from "@/generated/prisma/enums";
+import { TileStyleToggle } from "@/components/tile-style";
+import { ProvisionView } from "@/generated/prisma/enums";
 
 import { useClothingBoardControls } from "./board-controls";
 import { ClothingBoard } from "./clothing-board";
 import { clothingBoardQueryOptions } from "./_data/queries";
 
 /**
- * The clothing board header actions: the closet toggle, list/calendar, and a View
- * popover holding the rarer piece-size and text/picture settings. They drive the
- * same view-level state the board reads (via ClothingBoardControlsProvider).
+ * The clothing board header actions: the closet toggle, list/calendar, and the
+ * Cards/Rows tile style. They drive the same view-level state the board reads
+ * (via ClothingBoardControlsProvider).
  */
 export function ClothingBoardActions() {
-	const { view, changeView, pieceSize, changePieceSize, closetOpen, toggleCloset } = useClothingBoardControls();
+	const { view, changeView, closetOpen, toggleCloset } = useClothingBoardControls();
 
 	return (
 		<>
@@ -35,28 +34,7 @@ export function ClothingBoardActions() {
 					{ value: ProvisionView.Calendar, icon: <CalendarDays />, title: "Calendar" },
 				]}
 			/>
-			<Popover>
-				<PopoverTrigger render={<Button variant="outline" size="icon-sm" aria-label="View options" title="View options" />}>
-					<SlidersHorizontal />
-				</PopoverTrigger>
-				<PopoverContent align="end" className="w-auto gap-3 p-3">
-					<div className="flex items-center justify-between gap-6">
-						<span className="text-label text-muted-foreground">Pieces</span>
-						<Segmented
-							value={pieceSize}
-							onValueChange={changePieceSize}
-							options={[
-								{ value: PieceSize.Compact, icon: <Rows3 />, title: "Compact pieces" },
-								{ value: PieceSize.Large, icon: <LayoutGrid />, title: "Large pieces" },
-							]}
-						/>
-					</div>
-					<div className="flex items-center justify-between gap-6">
-						<span className="text-label text-muted-foreground">Show</span>
-						<DisplayToggle />
-					</div>
-				</PopoverContent>
-			</Popover>
+			<TileStyleToggle />
 		</>
 	);
 }

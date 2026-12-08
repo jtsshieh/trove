@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 
@@ -42,7 +43,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 		include: {
 			clothingProvisions: {
 				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
-				include: { clothing: true },
+				include: { clothing: { include: itemImagesInclude } },
 			},
 			essentialProvisions: {
 				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
@@ -51,7 +52,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 			containerProvisions: {
 				orderBy: { container: { order: "asc" } },
 				include: {
-					container: { select: { name: true, type: true, imageKey: true } },
+					container: { select: { name: true, type: true, ...itemImagesInclude } },
 					clothingProvisions: { select: { packed: true } },
 					essentialProvisions: { select: { packed: true } },
 				},
@@ -59,7 +60,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 			luggageProvisions: {
 				orderBy: { luggage: { order: "asc" } },
 				include: {
-					luggage: { select: { name: true, imageKey: true } },
+					luggage: { select: { name: true, ...itemImagesInclude } },
 					containerProvisions: { select: { packed: true } },
 				},
 			},
@@ -78,11 +79,11 @@ export const getFullTrip = cache(async (tripId: string) => {
 		include: {
 			clothingProvisions: {
 				include: {
-					clothing: true,
+					clothing: { include: itemImagesInclude },
 					containerProvision: {
 						include: {
-							container: true,
-							luggageProvision: { include: { luggage: true } },
+							container: { include: itemImagesInclude },
+							luggageProvision: { include: { luggage: { include: itemImagesInclude } } },
 						},
 					},
 				},
@@ -92,30 +93,30 @@ export const getFullTrip = cache(async (tripId: string) => {
 					...essentialItemInclude,
 					containerProvision: {
 						include: {
-							container: true,
-							luggageProvision: { include: { luggage: true } },
+							container: { include: itemImagesInclude },
+							luggageProvision: { include: { luggage: { include: itemImagesInclude } } },
 						},
 					},
 				},
 			},
 			containerProvisions: {
 				include: {
-					container: true,
-					luggageProvision: { include: { luggage: true } },
+					container: { include: itemImagesInclude },
+					luggageProvision: { include: { luggage: { include: itemImagesInclude } } },
 
 					essentialProvisions: { include: essentialItemInclude },
-					clothingProvisions: { include: { clothing: true } },
+					clothingProvisions: { include: { clothing: { include: itemImagesInclude } } },
 				},
 			},
 			luggageProvisions: {
 				include: {
-					luggage: true,
+					luggage: { include: itemImagesInclude },
 
 					containerProvisions: {
 						include: {
-							container: true,
+							container: { include: itemImagesInclude },
 							essentialProvisions: { include: essentialItemInclude },
-							clothingProvisions: { include: { clothing: true } },
+							clothingProvisions: { include: { clothing: { include: itemImagesInclude } } },
 						},
 					},
 				},

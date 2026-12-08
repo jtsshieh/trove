@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { DropZone } from "@/components/dnd";
+import { TileList } from "@/components/tile";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,7 @@ export function OutfitGroup({
 	outfit,
 	zone,
 	count,
-	grid,
+	columns,
 	dragRef,
 	handleRef,
 	isDragging,
@@ -35,8 +36,8 @@ export function OutfitGroup({
 	outfit: BoardOutfit;
 	zone: Zone;
 	count: number;
-	/** Calendar view: flow pieces as image-forward tiles instead of a stack. */
-	grid?: boolean;
+	/** Rows lay out in columns (the list view) instead of one stack (a calendar cell). */
+	columns?: boolean;
 	/** dnd refs from the wrapping Sortable: the card drags to reorder/move the outfit. */
 	dragRef?: (node: HTMLElement | null) => void;
 	handleRef?: (node: Element | null) => void;
@@ -90,13 +91,9 @@ export function OutfitGroup({
 					)}
 				>
 					<div className="min-h-0 overflow-hidden">
-						<div className={cn("pt-1.5", grid ? "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5" : "flex flex-wrap gap-1.5")}>
-							{count === 0 ? (
-								<p className={cn("text-meta text-brand-ink/70 w-full px-1 py-2 text-center", grid && "col-span-full")}>Drop pieces here</p>
-							) : (
-								children
-							)}
-						</div>
+						<TileList columns={columns} className="pt-1.5">
+							{count === 0 ? <p className="text-meta text-brand-ink/70 col-span-full w-full px-1 py-2 text-center">Drop pieces here</p> : children}
+						</TileList>
 					</div>
 				</div>
 			</DropZone>

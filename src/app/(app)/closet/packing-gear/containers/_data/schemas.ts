@@ -1,18 +1,20 @@
 import { ContainerType } from "@/generated/prisma/enums";
 import { z } from "zod";
 
+import { itemImagesSchema } from "@/lib/item-images";
+
 export const createContainerSchema = z.object({
 	name: z.string(),
 	type: z.enum([ContainerType.Clothes, ContainerType.Essentials]),
 	quantity: z.number().int().min(1).max(999).optional(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 });
 
 export const editContainerSchema = z.object({
 	name: z.string().optional(),
 	type: z.enum([ContainerType.Clothes, ContainerType.Essentials]).optional(),
 	quantity: z.number().int().min(1).max(999).optional(),
-	imageKey: z.string().nullish(),
+	images: itemImagesSchema.optional(),
 });
 
 export const scanContainerImageSchema = z.object({

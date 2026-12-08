@@ -1,15 +1,25 @@
 "use client";
 
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { Plus, Ruler, X } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import type { PickerType } from "@/components/clothing-type-picker";
-import { ClothingCategory } from "@/generated/prisma/enums";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuGroup,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ClothingCategory, SizeSystem } from "@/generated/prisma/enums";
 import { ApiError } from "@/lib/api/errors";
 import { GLIDE, INSTANT } from "@/lib/motion";
+import { SIZE_SYSTEM_LABEL } from "@/lib/sizes";
 import { cn } from "@/lib/utils";
 
 import { clothingTypesQueryOptions, wardrobeKeys } from "../_data/queries";
@@ -18,6 +28,7 @@ import * as api from "./_data/api";
 const CATEGORY_LABEL: Record<ClothingCategory, string> = {
 	Top: "Tops",
 	Bottom: "Bottoms",
+	Shoes: "Shoes",
 	Accessory: "Accessories",
 };
 
@@ -43,6 +54,7 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 		setMine(data.map((t) => ({ name: t.name, category: t.category })));
 	}
 	const usage = useMemo(() => new Map(data.map((t) => [t.name, t.clothes.length])), [data]);
+	const scales = useMemo(() => new Map(data.map((t) => [t.name, t.sizeSystem])), [data]);
 
 	const suggestions = catalog.filter((c) => !mine.some((m) => same(m.name, c.name)));
 	const sync = () => queryClient.invalidateQueries({ queryKey: wardrobeKeys.clothingTypes });
@@ -60,6 +72,16 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 			setMine((m) => m.filter((t) => t.name !== type.name));
 			toast.error(e instanceof ApiError ? e.message : "Could not add type");
 			return false;
+		} finally {
+			void sync();
+		}
+	}
+
+	async function rescale(name: string, sizeSystem: SizeSystem) {
+		try {
+			await api.updateClothingType(name, { sizeSystem });
+		} catch (e) {
+			toast.error(e instanceof ApiError ? e.message : "Could not change sizing");
 		} finally {
 			void sync();
 		}
@@ -103,6 +125,12 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 											className="raised inline-flex h-8 items-center gap-1.5 rounded-full pr-1 pl-3 text-label"
 										>
 											{type.name}
+											<SizingMenu
+												type={type.name}
+												value={scales.get(type.name) ?? SizeSystem.Letter}
+												disabled={!scales.has(type.name)}
+												onChange={(next) => void rescale(type.name, next)}
+											/>
 											{pieces > 0 ? (
 												<span
 													title={`${pieces} ${pieces === 1 ? "piece uses" : "pieces use"} this type`}
@@ -153,6 +181,48 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 				})}
 			</LayoutGroup>
 		</div>
+	);
+}
+
+/** A type's sizing scale, behind a small ruler on its chip (named when it isn't letters). */
+function SizingMenu({ type, value, disabled, onChange }: { type: string; value: SizeSystem; disabled?: boolean; onChange: (next: SizeSystem) => void }) {
+	const [current, setCurrent] = useState(value);
+	const [synced, setSynced] = useState(value);
+	if (synced !== value) {
+		setSynced(value);
+		setCurrent(value);
+	}
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				disabled={disabled}
+				aria-label={`How ${type} is sized: ${SIZE_SYSTEM_LABEL[current]}`}
+				title={`Sized by ${SIZE_SYSTEM_LABEL[current]}`}
+				className="text-meta text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:shadow-[var(--focus-ring)] data-popup-open:bg-accent inline-flex h-6 items-center gap-1 rounded-full px-1.5 outline-none transition-colors duration-(--dur-fast) disabled:opacity-50"
+			>
+				<Ruler aria-hidden className="size-3.5" />
+				{/* Letters are the usual scale; only the exceptions are spelled out. */}
+				{current !== SizeSystem.Letter && SIZE_SYSTEM_LABEL[current]}
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start">
+				<DropdownMenuGroup>
+					<DropdownMenuLabel>Sized by</DropdownMenuLabel>
+					<DropdownMenuRadioGroup
+						value={current}
+						onValueChange={(next) => {
+							setCurrent(next as SizeSystem);
+							onChange(next as SizeSystem);
+						}}
+					>
+						{Object.values(SizeSystem).map((system) => (
+							<DropdownMenuRadioItem key={system} value={system}>
+								{SIZE_SYSTEM_LABEL[system]}
+							</DropdownMenuRadioItem>
+						))}
+					</DropdownMenuRadioGroup>
+				</DropdownMenuGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 

@@ -1,9 +1,13 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
+import { Tile, useTileListClass } from "@/components/tile";
+import { bathroomTileContent } from "@/lib/bathroom-tile";
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
+import { useVolumeUnit } from "@/components/volume-unit";
 import { toast } from "sonner";
 
 import { BathroomNature } from "@/generated/prisma/enums";
@@ -14,14 +18,13 @@ import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type ItemType, type Zone } from "@/lib/dnd/zone";
-import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
 import type { BathroomProductWithVariants } from "./_data/api";
 import { reorderBathroomProduct } from "./_data/api";
 import { bathroomKeys } from "./_data/queries";
-import { NATURE, ProductGlyph, ShelfEmpty, variantName } from "./_components/stock-ui";
-import { DeleteBathroomProductDialog, EditBathroomProductDialog } from "./bathroom-product-dialogs";
+import { NATURE, ShelfEmpty } from "./_components/stock-ui";
+import { EditBathroomProductDialog } from "./bathroom-product-dialogs";
 
 // The shared dnd vocabulary (zone.ts) doesn't yet declare a bathroom item/zone, so
 // we tag drags with these casts. The orchestrator adds them to the union; the casts
@@ -91,6 +94,17 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 
 	const natures = useMemo(() => Object.values(BathroomNature), []);
 
+	const tileList = useTileListClass(true);
+	// One editor for the whole catalog, opened by clicking a tile (as in the wardrobe).
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
+	// Read the live row so the open editor follows saves and re-syncs.
+	const editing = useMemo(() => products.find((p) => p.id === editingId) ?? null, [products, editingId]);
+	const openEditor = useCallback((product: BathroomProductWithVariants) => {
+		setEditingId(product.id);
+		setEditOpen(true);
+	}, []);
+
 	if (products.length === 0) return <ShelfEmpty nature="Consumable" title="Nothing in the bathroom yet" />;
 
 	return (
@@ -133,10 +147,10 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 								<DropZone
 									zone={zone}
 									accepts={acceptSameZone(zone)}
-									className="data-[drop-target]:bg-brand/[0.06] -m-1 grid grid-cols-1 gap-3 rounded-[18px] p-1 transition-colors sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+									className={cn(tileList, "data-[drop-target]:bg-brand/[0.06] -m-1 rounded-[18px] p-1 transition-colors duration-(--dur-fast)")}
 								>
 									{items.map((product, i) => (
-										<BathroomProductCard key={product.id} product={product} index={all.indexOf(product)} order={i} zone={zone} />
+										<BathroomProductCard key={product.id} product={product} index={all.indexOf(product)} order={i} zone={zone} onOpen={openEditor} />
 									))}
 								</DropZone>
 							</section>
@@ -144,120 +158,56 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 					})}
 				</div>
 			</DragBoard>
+			<EditBathroomProductDialog product={editing} open={editOpen} onOpenChange={setEditOpen} />
 		</div>
 	);
 }
 
-function BathroomProductCard({ product, index, order, zone }: { product: BathroomProductWithVariants; index: number; order: number; zone: Zone }) {
-	const showVolume = product.nature === "Consumable";
+/**
+ * One product as the shared Tile, read like a clothing tile (see
+ * bathroomTileContent). The tile is both the drag source and the button that
+ * opens its editor.
+ */
+function BathroomProductCard({
+	product,
+	index,
+	order,
+	zone,
+	onOpen,
+}: {
+	product: BathroomProductWithVariants;
+	index: number;
+	order: number;
+	zone: Zone;
+	onOpen: (product: BathroomProductWithVariants) => void;
+}) {
+	const unit = useVolumeUnit();
+	const name = generateBathroomName(product);
 
 	return (
 		<Sortable id={product.id} index={index} type={BATHROOM_ITEM} zone={zone} accept={acceptSameZone(zone)}>
 			{({ ref, handleRef, isDragging, isDropTarget }) => (
-				<div
+				<Tile
 					ref={(node) => {
 						ref(node);
 						handleRef(node);
 					}}
+					content={bathroomTileContent(product, unit)}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
+					role="button"
+					tabIndex={0}
 					data-testid="bathroom-product-card"
-					data-name={product.name}
-					aria-label={`Drag ${product.name}`}
-					className="animate-rise h-full cursor-grab select-none active:cursor-grabbing"
+					data-name={name}
+					aria-label={`Edit ${name}`}
+					onClick={() => onOpen(product)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") onOpen(product);
+					}}
+					className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
 					style={{ animationDelay: `${Math.min(order, 10) * 30}ms` }}
-				>
-					<div
-						className={cn(
-							"card-surface group/product relative flex h-full flex-col gap-3 rounded-[16px] p-3 transition-[box-shadow,opacity,transform] duration-(--dur-fast) hover:shadow-(--shadow-card-hover)",
-							isDragging && "drag-lift",
-							isDropTarget && "ring-brand/40 ring-2",
-						)}
-					>
-						<div className="flex items-start gap-3">
-							<VariantImageCarousel product={product} />
-							<div className="flex min-w-0 flex-1 flex-col pt-0.5">
-								<p className="text-heading truncate">{product.name}</p>
-								<p className="text-meta text-muted-foreground truncate">
-									{[product.brandName, product.typeName].filter(Boolean).join(" · ") || product.nature}
-								</p>
-							</div>
-							<div
-								className="-mt-1 -mr-1 flex shrink-0 items-center opacity-100 transition-opacity duration-(--dur-fast) sm:opacity-0 sm:group-hover/product:opacity-100 sm:has-[:focus-visible]:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100"
-								onPointerDown={(e) => e.stopPropagation()}
-							>
-								<EditBathroomProductDialog product={product} />
-								<DeleteBathroomProductDialog product={product} />
-							</div>
-						</div>
-						{/* Variants are display-only here; manage them in the Edit dialog. */}
-						<ul className="mt-auto flex flex-wrap gap-1.5">
-							{product.variants.map((variant) => {
-								const { label, volume } = variantName(variant.label, variant.capacityMl, showVolume);
-								return (
-									<li key={variant.id} className="recessed text-meta inline-flex h-6.5 max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-1">
-										{variant.imageKey ? (
-											// eslint-disable-next-line @next/next/no-img-element
-											<img src={imageSrc(variant.imageKey)} alt="" loading="lazy" className="size-4.5 shrink-0 rounded-full object-cover" />
-										) : (
-											<span className="bg-brand/70 ml-1 size-1.5 shrink-0 rounded-full" />
-										)}
-										<span className="truncate">
-											{label}
-											{volume && <span className="text-muted-foreground"> · {volume}</span>}
-										</span>
-									</li>
-								);
-							})}
-						</ul>
-					</div>
-				</div>
+				/>
 			)}
 		</Sortable>
-	);
-}
-/**
- * Image carousel for a product card: cycles through the variant photos (falling back
- * to the product photo, then a placeholder). Pointer events are isolated so the prev/
- * next controls don't start a card drag.
- */
-function VariantImageCarousel({ product }: { product: BathroomProductWithVariants }) {
-	const images = useMemo(() => {
-		const variantImages = product.variants.map((v) => v.imageKey).filter((k): k is string => !!k);
-		if (variantImages.length > 0) return variantImages;
-		return product.imageKey ? [product.imageKey] : [];
-	}, [product]);
-
-	const [raw, setRaw] = useState(0);
-	const count = images.length;
-	const i = count > 0 ? ((raw % count) + count) % count : 0;
-
-	return (
-		<div className="group/photo relative size-14 shrink-0" onPointerDown={(e) => count > 1 && e.stopPropagation()}>
-			<ProductGlyph nature={product.nature} imageKey={count > 0 ? images[i] : null} name={product.name} className="size-14 rounded-[13px]" />
-			{count > 1 && (
-				<>
-					<button
-						type="button"
-						aria-label="Previous photo"
-						onClick={() => setRaw(i - 1)}
-						className="absolute top-1/2 left-0.5 grid size-5 -translate-y-1/2 place-content-center rounded-full bg-white/85 opacity-0 shadow-sm transition-opacity group-hover/photo:opacity-100 hover:bg-white"
-					>
-						<ChevronLeft className="size-3.5" />
-					</button>
-					<button
-						type="button"
-						aria-label="Next photo"
-						onClick={() => setRaw(i + 1)}
-						className="absolute top-1/2 right-0.5 grid size-5 -translate-y-1/2 place-content-center rounded-full bg-white/85 opacity-0 shadow-sm transition-opacity group-hover/photo:opacity-100 hover:bg-white"
-					>
-						<ChevronRight className="size-3.5" />
-					</button>
-					<div className="absolute inset-x-0 bottom-1 flex justify-center gap-1">
-						{images.map((key, k) => (
-							<span key={key} className={cn("size-1 rounded-full", k === i ? "bg-background" : "bg-background/50")} />
-						))}
-					</div>
-				</>
-			)}
-		</div>
 	);
 }

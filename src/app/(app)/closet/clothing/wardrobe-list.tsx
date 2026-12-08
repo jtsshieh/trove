@@ -1,32 +1,38 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { GripVertical, Shirt } from "lucide-react";
+import { Shirt } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import type { Brand, Clothing, ClothingType } from "@/generated/prisma/client";
+import type { Brand, ClothingType } from "@/generated/prisma/client";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
+import { FilterChips } from "@/components/filter-chips";
+import { Tile, TileBadge, useTileListClass } from "@/components/tile";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
-import { generateClothingName } from "@/lib/generate-clothing-name";
+import { clothingTileContent } from "@/lib/clothing-tile";
 import { cn } from "@/lib/utils";
 
 import { CreateClothingDialog, EditClothingDialog } from "./clothing-dialogs";
-import { PieceThumb } from "./_components/piece-thumb";
-import { WARDROBE_GRID } from "./_components/wardrobe-grid";
 import { reorderClothing } from "./_data/api";
 import { wardrobeKeys } from "./_data/queries";
+import type { ClothingWithImages } from "@/lib/item-images";
+
+/** A wardrobe piece: its photos and its brand's mark, for the tile. */
+type WardrobePiece = ClothingWithImages & { brand?: { logoKey: string | null } | null };
 
 interface WardrobeListProps {
 	brands: Brand[];
-	types: (ClothingType & { clothes: Clothing[] })[];
+	types: (ClothingType & { clothes: ClothingWithImages[] })[];
 }
+
+const ALL_TYPES = "__all";
 
 const wardrobeZone = (typeName: string): Zone => ({
 	kind: "wardrobe",
@@ -34,8 +40,8 @@ const wardrobeZone = (typeName: string): Zone => ({
 });
 
 /** One controlled group per non-empty type; array order = display order. */
-function buildGroups(types: (ClothingType & { clothes: Clothing[] })[]): Record<string, Clothing[]> {
-	const groups: Record<string, Clothing[]> = {};
+function buildGroups(types: (ClothingType & { clothes: ClothingWithImages[] })[]): Record<string, ClothingWithImages[]> {
+	const groups: Record<string, ClothingWithImages[]> = {};
 	for (const type of types) {
 		if (type.clothes.length === 0) continue;
 		groups[encodeZone(wardrobeZone(type.name))] = sortByRank(type.clothes, (c) => c.order);
@@ -57,7 +63,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 	// so a drop never crosses type groups). Compute the rank from the piece's final
 	// neighbours, persist, then re-sync.
 	const onSortableDrop = useCallback(
-		(drop: SortableDrop<Clothing>) => {
+		(drop: SortableDrop<ClothingWithImages>) => {
 			if (!drop.sameZone) return;
 			const order = rankForNeighbors(drop.destItems, drop.index, (c) => c.order);
 			void (async () => {
@@ -73,7 +79,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		[invalidateBoard],
 	);
 
-	const { groups, props } = useDragBoard<Clothing>({
+	const { groups, props } = useDragBoard<ClothingWithImages>({
 		groups: () => buildGroups(types),
 		deps: [types],
 		onSortableDrop,
@@ -90,11 +96,24 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		[types, groups],
 	);
 
-	const [editing, setEditing] = useState<Clothing | null>(null);
+	// Filter to one clothing type; the chips offer only the types you have pieces of.
+	const [typeFilter, setTypeFilter] = useState(ALL_TYPES);
+	const typeChips = useMemo(
+		() => [
+			{ value: ALL_TYPES, label: "All", count: orderedGroups.reduce((n, g) => n + g.clothes.length, 0) },
+			...orderedGroups.map((g) => ({ value: g.name, label: g.name, count: g.clothes.length })),
+		],
+		[orderedGroups],
+	);
+	const activeType = typeChips.some((c) => c.value === typeFilter) ? typeFilter : ALL_TYPES;
+	const shownGroups = activeType === ALL_TYPES ? orderedGroups : orderedGroups.filter((g) => g.name === activeType);
+
+	const tileList = useTileListClass(true);
+	const [editing, setEditing] = useState<ClothingWithImages | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	// Keep the open piece fresh after a save re-syncs the board.
 	const editingLive = useMemo(() => (editing ? (types.flatMap((t) => t.clothes).find((c) => c.id === editing.id) ?? editing) : null), [editing, types]);
-	const openEditor = useCallback((clothing: Clothing) => {
+	const openEditor = useCallback((clothing: ClothingWithImages) => {
 		setEditing(clothing);
 		setEditOpen(true);
 	}, []);
@@ -111,12 +130,15 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		);
 
 	// Cards rise in one after another across the whole closet, capped so a big closet doesn't crawl.
-	const firstTile = orderedGroups.map((_, i) => orderedGroups.slice(0, i).reduce((n, g) => n + g.clothes.length, 0));
+	const firstTile = shownGroups.map((_, i) => shownGroups.slice(0, i).reduce((n, g) => n + g.clothes.length, 0));
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
 			<div className="flex flex-1 flex-col gap-8">
-				{orderedGroups.map((group, groupIndex) => {
+				{orderedGroups.length > 1 && (
+					<FilterChips label="Clothing type" value={activeType} onValueChange={setTypeFilter} options={typeChips} className="-mb-4" />
+				)}
+				{shownGroups.map((group, groupIndex) => {
 					const zone = wardrobeZone(group.name);
 					const count = group.clothes.length;
 					return (
@@ -129,7 +151,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 								zone={zone}
 								accepts={acceptSameZone(zone)}
 								className={cn(
-									WARDROBE_GRID,
+									tileList,
 									"-m-1.5 rounded-2xl p-1.5 transition-colors duration-(--dur-fast) ease-(--ease-out) data-[drop-target]:bg-brand-subtle/70",
 								)}
 							>
@@ -153,6 +175,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 	);
 }
 
+/** One piece as the shared Tile: drag to reorder, click (or Enter) to edit. */
 function WardrobeCard({
 	clothing,
 	index,
@@ -160,50 +183,48 @@ function WardrobeCard({
 	delay,
 	onOpen,
 }: {
-	clothing: Clothing;
+	clothing: WardrobePiece;
 	index: number;
 	zone: Zone;
 	delay: number;
-	onOpen: (clothing: Clothing) => void;
+	onOpen: (clothing: ClothingWithImages) => void;
 }) {
-	const stacked = clothing.quantity > 1;
-	const name = generateClothingName(clothing);
-
+	const content = clothingTileContent(clothing);
+	const name = content.label ?? content.title;
 	return (
 		<Sortable id={clothing.id} index={index} type="clothing" zone={zone} accept={acceptSameZone(zone)}>
 			{({ ref, isDragging, isDropTarget }) => (
-				<button
-					type="button"
+				<Tile
 					ref={ref}
+					content={content}
+					isDragging={isDragging}
+					isDropTarget={isDropTarget}
+					role="button"
+					tabIndex={0}
 					data-testid="wardrobe-card"
 					data-name={name}
 					aria-label={`Edit ${name}`}
 					onClick={() => onOpen(clothing)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter") onOpen(clothing);
+					}}
 					style={{ animationDelay: `${delay}ms` }}
-					className={cn(
-						"group/wardrobe card-surface relative flex animate-rise cursor-pointer flex-col overflow-hidden rounded-xl text-left outline-none select-none",
-						"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-0.5 hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.98]",
-						isDragging && "drag-lift",
-						isDropTarget && "ring-2 ring-brand/40",
-					)}
-				>
-					<div className="relative">
-						<PieceThumb imageKey={clothing.imageKey} color={clothing.color} className="aspect-square w-full" />
-						<GripVertical
-							aria-hidden
-							className="absolute top-1.5 left-1 size-4 text-foreground/45 opacity-0 transition-opacity duration-(--dur-fast) hover-hover:group-hover/wardrobe:opacity-100"
-						/>
-						{stacked && (
-							<span
-								data-testid="quantity-badge"
-								className="raised-accent absolute top-2 right-2 rounded-full px-1.5 py-px text-meta font-semibold text-primary-foreground tabular-nums"
-							>
-								×{clothing.quantity}
-							</span>
-						)}
-					</div>
-					<span className="line-clamp-2 px-2.5 pt-2 pb-2.5 text-label">{name}</span>
-				</button>
+					className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
+					badges={
+						<>
+							{clothing.inStorage && (
+								<TileBadge tone="muted" title="In long-term storage: kept, but left out of trips">
+									Stored
+								</TileBadge>
+							)}
+							{clothing.quantity > 1 && (
+								<TileBadge data-testid="quantity-badge" tone="brand">
+									×{clothing.quantity}
+								</TileBadge>
+							)}
+						</>
+					}
+				/>
 			)}
 		</Sortable>
 	);

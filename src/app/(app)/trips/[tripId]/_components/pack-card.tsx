@@ -40,7 +40,7 @@ export function PackCard({
 			style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
 		>
 			<header className="flex items-center gap-3">
-				<ItemDisplay size="panel" mode="PictureOnly" name={name} imageKey={imageKey} fallbackIcon={icon} />
+				<ItemDisplay size="panel" show="image" name={name} imageKey={imageKey} fallbackIcon={icon} />
 				<div className="min-w-0 flex-1">
 					<p className="text-heading truncate">{name}</p>
 					<p className="text-meta text-muted-foreground tabular-nums">{meta}</p>

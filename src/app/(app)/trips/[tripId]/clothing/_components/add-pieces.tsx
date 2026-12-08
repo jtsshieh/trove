@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { MultiSelectCommand, type MultiSelectGroup } from "@/components/ui/multi-select-command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { OutfitWithItems } from "@/app/(app)/closet/outfits/_data/fetchers";
-import type { Clothing } from "@/generated/prisma/client";
 import { ProvisionSection } from "@/generated/prisma/enums";
 import { sortByRank } from "@/lib/dnd/lexorank";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 import { cn } from "@/lib/utils";
+import { firstPieceImageKey, primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
 
-type ClosetClothing = Clothing & { type: { name: string; category: string } };
+type ClosetClothing = ClothingWithImages & { type: { name: string; category: string } };
 
 /** Where an add lands: a day, or one of the day-agnostic lanes. */
 export type AddTarget = { section: typeof ProvisionSection.Day; day: Date } | { section: typeof ProvisionSection.Universal | typeof ProvisionSection.Backup };
@@ -21,10 +21,14 @@ export type AddTarget = { section: typeof ProvisionSection.Day; day: Date } | { 
 interface AddPiecesValue {
 	closet: ClosetClothing[];
 	outfits: OutfitWithItems[];
-	add: (target: AddTarget, clothingIds: string[], outfitIds: string[]) => Promise<void>;
+	add: (targets: AddTarget[], clothingIds: string[], outfitIds: string[]) => Promise<void>;
 }
 
 const AddPiecesContext = createContext<AddPiecesValue | null>(null);
+
+export function useAddPieces() {
+	return useContext(AddPiecesContext);
+}
 
 /** The board provides the wardrobe + outfit templates and how to add them. */
 export function AddPiecesProvider({ value, children }: { value: AddPiecesValue; children: ReactNode }) {
@@ -52,7 +56,7 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([heading, items]) => ({
 				heading,
-				items: sortByRank(items, (i) => i.order).map((c) => ({ key: `c:${c.id}`, name: generateClothingName(c), imageKey: c.imageKey })),
+				items: sortByRank(items, (i) => i.order).map((c) => ({ key: `c:${c.id}`, name: generateClothingName(c), imageKey: primaryImageKey(c) })),
 			}));
 		if (target.section !== ProvisionSection.Day || ctx.outfits.length === 0) return clothes;
 		const outfits = {
@@ -60,7 +64,7 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 			items: ctx.outfits.map((o) => ({
 				key: `o:${o.id}`,
 				name: o.name,
-				imageKey: o.imageKey ?? o.items.find((i) => i.clothing.imageKey)?.clothing.imageKey ?? null,
+				imageKey: o.imageKey ?? firstPieceImageKey(o.items),
 			})),
 		};
 		return [outfits, ...clothes];
@@ -79,7 +83,7 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 		const outfitIds = selected.filter((k) => k.startsWith("o:")).map((k) => k.slice(2));
 		setPending(true);
 		try {
-			await ctx.add(target, clothingIds, outfitIds);
+			await ctx.add([target], clothingIds, outfitIds);
 			onOpenChange(false);
 		} finally {
 			setPending(false);

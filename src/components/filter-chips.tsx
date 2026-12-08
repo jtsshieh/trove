@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Glider, useGlide, useHoverTarget } from "@/components/glider";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ export function FilterChips<T extends string>({
 }) {
 	const [group, setGroup] = useState<HTMLDivElement | null>(null);
 	const pill = useGlide(group, pickChecked);
-	const hover = useHoverTarget("[role=radio]", useCallback(isChecked, []));
+	const hover = useHoverTarget("[role=radio]", isChecked);
 	const hoverBox = useGlide(group, hover.pick);
 
 	return (

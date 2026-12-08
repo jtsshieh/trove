@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { BathroomNature } from "@/generated/prisma/enums";
 
-import { Glider, useGlide } from "@/components/glider";
+import { FilterChips } from "@/components/filter-chips";
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
@@ -96,7 +96,17 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 
 	return (
 		<div className="flex flex-col gap-6">
-			{typeNames.length > 1 && <TypeChips value={typeFilter} onChange={setTypeFilter} types={typeNames} />}
+			{typeNames.length > 1 && (
+				<FilterChips
+					label="Filter by type"
+					value={typeFilter}
+					onValueChange={setTypeFilter}
+					options={[
+						{ value: "all", label: "All", count: products.length },
+						...typeNames.map((t) => ({ value: t, label: t, count: products.filter((p) => p.typeName === t).length })),
+					]}
+				/>
+			)}
 			<DragBoard {...props}>
 				<DragAnnouncer />
 				<div className="flex flex-col gap-8">
@@ -138,38 +148,6 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 		</div>
 	);
 }
-
-/** Filter by type: a row of chips with one pill that slides to the chosen one. */
-function TypeChips({ value, onChange, types }: { value: string; onChange: (value: string) => void; types: string[] }) {
-	const [el, setEl] = useState<HTMLElement | null>(null);
-	const pill = useGlide(el, pickChecked);
-	const options = [{ value: "all", label: "All" }, ...types.map((t) => ({ value: t, label: t }))];
-	return (
-		<div ref={setEl} role="radiogroup" aria-label="Filter by type" className="relative -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-			<Glider state={pill} className="pill rounded-full" />
-			{options.map((option) => {
-				const active = option.value === value;
-				return (
-					<button
-						key={option.value}
-						type="button"
-						role="radio"
-						aria-checked={active}
-						onClick={() => onChange(option.value)}
-						className={cn(
-							"text-label relative h-7.5 shrink-0 rounded-full px-3 outline-none focus-visible:shadow-[var(--focus-ring)]",
-							active ? "text-brand-ink" : "text-muted-foreground hover:text-foreground",
-						)}
-					>
-						{option.label}
-					</button>
-				);
-			})}
-		</div>
-	);
-}
-
-const pickChecked = (c: HTMLElement) => c.querySelector('[aria-checked="true"]');
 
 function BathroomProductCard({ product, index, order, zone }: { product: BathroomProductWithVariants; index: number; order: number; zone: Zone }) {
 	const showVolume = product.nature === "Consumable";

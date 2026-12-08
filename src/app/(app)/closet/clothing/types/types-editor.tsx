@@ -1,15 +1,12 @@
 "use client";
 
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Check, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import type { PickerType } from "@/components/clothing-type-picker";
-import { Segmented } from "@/components/segmented";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ClothingCategory } from "@/generated/prisma/enums";
 import { ApiError } from "@/lib/api/errors";
 import { GLIDE, INSTANT } from "@/lib/motion";
@@ -28,9 +25,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 
 /**
  * The closet's clothing types, by category. Your types are solid chips (with how
- * many pieces use them); suggestions from the catalog sit beside them as dashed
- * chips. Tap a suggestion to add it, tap the × on an unused type to drop it; the
- * chip glides between the two.
+ * many pieces use them), ending in an Add chip that opens in place to name a new
+ * one in that category; suggestions from the catalog sit below as dashed chips.
+ * Tap a suggestion to add it, tap the × on an unused type to drop it; the chip
+ * glides between the two.
  */
 export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 	const queryClient = useQueryClient();
@@ -81,7 +79,6 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 
 	return (
 		<div className="flex w-full max-w-3xl flex-col gap-7">
-			<AddType onAdd={add} />
 			<LayoutGroup>
 				{Object.values(ClothingCategory).map((category) => {
 					const yours = mine.filter((t) => t.category === category).sort((a, b) => a.name.localeCompare(b.name));
@@ -103,9 +100,8 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 											transition={reduce ? INSTANT : GLIDE}
 											data-testid="type-chip"
 											data-name={type.name}
-											className="raised inline-flex h-8 items-center gap-1.5 rounded-full pr-1 pl-2.5 text-label"
+											className="raised inline-flex h-8 items-center gap-1.5 rounded-full pr-1 pl-3 text-label"
 										>
-											<Check aria-hidden className="size-3.5 text-brand" />
 											{type.name}
 											{pieces > 0 ? (
 												<span
@@ -127,7 +123,7 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 										</motion.span>
 									);
 								})}
-								{yours.length === 0 && <span className="text-meta text-muted-foreground">None yet</span>}
+								<AddChip category={category} label={CATEGORY_LABEL[category]} onAdd={add} />
 							</div>
 							{offered.length > 0 && (
 								<div className="flex flex-wrap items-center gap-2">
@@ -160,32 +156,49 @@ export function TypesEditor({ catalog }: { catalog: PickerType[] }) {
 	);
 }
 
-function AddType({ onAdd }: { onAdd: (type: PickerType) => Promise<boolean> }) {
+/** "+ Add" at the end of a category's chips; opens in place into a name field. */
+function AddChip({ category, label, onAdd }: { category: ClothingCategory; label: string; onAdd: (type: PickerType) => Promise<boolean> }) {
+	const [open, setOpen] = useState(false);
 	const [name, setName] = useState("");
-	const [category, setCategory] = useState<ClothingCategory>(ClothingCategory.Top);
 
 	async function onSubmit(event: FormEvent) {
 		event.preventDefault();
 		const trimmed = name.trim();
-		if (!trimmed) return;
+		if (!trimmed) return setOpen(false);
+		// Stays open after adding, ready for the next one.
 		if (await onAdd({ name: trimmed, category })) setName("");
 	}
 
+	if (!open) {
+		return (
+			<button
+				type="button"
+				onClick={() => setOpen(true)}
+				aria-label={`Add a type to ${label}`}
+				className="text-label text-brand-ink hover:bg-accent focus-visible:shadow-[var(--focus-ring)] inline-flex h-8 items-center gap-1 rounded-full px-3 outline-none transition-colors duration-(--dur-fast) active:scale-[0.97]"
+			>
+				<Plus aria-hidden className="size-3.5" />
+				Add
+			</button>
+		);
+	}
 	return (
-		<form onSubmit={onSubmit} className="flex w-full max-w-xl flex-wrap gap-2">
-			<Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a type" aria-label="New type name" className="h-9 min-w-48 flex-1" />
-			<div className="flex gap-2">
-				<Segmented
-					label="Category"
-					value={category}
-					onValueChange={setCategory}
-					className="h-9"
-					options={Object.values(ClothingCategory).map((c) => ({ value: c, label: c }))}
-				/>
-				<Button type="submit" size="lg" disabled={!name.trim()}>
-					<Plus /> Add
-				</Button>
-			</div>
+		<form onSubmit={onSubmit} className="animate-rise">
+			<input
+				ref={(el) => el?.focus()}
+				value={name}
+				onChange={(e) => setName(e.target.value)}
+				onBlur={() => !name.trim() && setOpen(false)}
+				onKeyDown={(e) => {
+					if (e.key === "Escape") {
+						setName("");
+						setOpen(false);
+					}
+				}}
+				placeholder="Name"
+				aria-label={`New type in ${label}`}
+				className="recessed text-label text-foreground placeholder:text-muted-foreground h-8 w-36 rounded-full px-3 outline-none focus-visible:shadow-[var(--focus-ring)]"
+			/>
 		</form>
 	);
 }

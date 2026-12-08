@@ -1,0 +1,58 @@
+# Builds the app image on every push to main and publishes it to
+# ghcr.io/jtsshieh/trove (:latest and :<sha>). The NAS's updater container
+# (deploy/synology/update.sh) pulls :latest within 5 minutes.
+#
+# Tuned for speed and Actions minutes: one platform (the NAS is x86_64, so no
+# QEMU), layer cache in the GitHub Actions cache (the npm ci layer only rebuilds
+# when the lockfile changes), no typecheck/tests/provenance/SBOM in the build, and
+# a newer push cancels an in-flight build.
+name: image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "deploy/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - ".github/**"
+      - "!.github/workflows/image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            SKIP_TYPECHECK=1
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

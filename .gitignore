@@ -1,22 +1,10 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-# Monorepo root: patterns without a leading/internal slash match at any depth
-# (so they apply to the app, apps/updater, deploy, etc.).
-
 # dependencies
-node_modules/
-.pnp
-.pnp.js
-.yarn/install-state.gz
-
-# testing
-coverage/
+/node_modules
 
 # next.js
-.next/
-out/
-
-# production
-build/
+/.next/
+/out/
+/build
 
 # misc
 .DS_Store
@@ -24,50 +12,42 @@ build/
 
 # debug
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# env files — matches .env, deploy/.env, etc.
+# env files (dev .env and deploy/synology/.env)
 .env
 .env*.local
-
-# local-only compose override for testing the prod stack on a dev machine
-deploy/compose.local.yaml
-
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-# prisma (generated client)
+# prisma generated client
 /src/generated/
 
-# production TLS cert/key (mkcert) + updater deploy state — live only on the NAS
-deploy/certs/
-.deploy-state.json
+# personal data stays out of git: the SQLite database and images (dev and NAS)
+/data/
+/deploy/synology/data/
 
-# e2e test artifacts
+# downloaded model weights (LaMa inpainting, etc.)
+/.cache/
+
+# tests
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
 /e2e/*.png
 /e2e/.auth/
 
-# Playwright
-test-results/
-playwright-report/
-blob-report/
-
-# downloaded model weights (LaMa inpainting, etc.)
-.cache/
-
-# JetBrains local datasource config (connection settings, not project code)
+# JetBrains local datasource config
 /.idea/dataSources/
 /.idea/dataSources.xml
 /.idea/dataSources.local.xml
 /.idea/inspectionProfiles/
 
-# local agent tooling
+# local agent tooling and settings
 /.agents/
-
-# local SQLite database
-/data/
+/.claude/settings.local.json
+/.claude/worktrees/
+/.claude/scheduled_tasks.lock
+**/.impeccable/hook.cache.json

@@ -3,6 +3,9 @@ import { NextConfig } from "next";
 const nextConfig: NextConfig = {
 	output: "standalone",
 	typedRoutes: true,
+	// The CI image build skips the typecheck for speed (SKIP_TYPECHECK=1); run
+	// `npx tsc --noEmit` locally instead.
+	typescript: { ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1" },
 	serverExternalPackages: [
 		"argon2",
 		"@prisma/adapter-better-sqlite3",

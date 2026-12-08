@@ -1,24 +1,33 @@
 Dockerfile
 .dockerignore
+.git
+.github
 node_modules
 npm-debug.log
 .next
 
-# secrets / local config — never bake into an image layer
+# secrets / local config: never bake into an image layer
 .env
 .env.*
 *.pem
-.deploy-state.json
+
+# not part of the app image
+deploy
+design
+e2e
+playwright.config.ts
+test-results
+playwright-report
+blob-report
+.impeccable
+.claude
+.agents
+.idea
+*.md
 
 # generated at build time (prisma generate during `npm run build`)
 /src/generated
 
-# downloaded model weights
+# local data and downloaded model weights
+/data
 /.cache
-
-# test artifacts
-/e2e/.auth
-/e2e/*.png
-/test-results
-/playwright-report
-/blob-report

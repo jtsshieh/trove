@@ -1,91 +1,39 @@
 # trove
 
 A self-hosted whole-house inventory manager (closet, bathroom, electronics,
-documents & trip-packing), deployed to a Synology NAS.
+documents and trip packing), running on a Synology NAS.
 
-## Repository layout
-
-This is a directory monorepo — one git repo, multiple self-contained deployables,
-orchestrated by docker-compose. There is no JS monorepo tool; each app builds from
-its own directory with its own Dockerfile.
-
-```
-apps/
-  web/        Next.js app (the product). Own package.json, Prisma, Dockerfile.
-  updater/    Zero-dependency Docker-socket supervisor that drives one-click
-              in-app updates (git pull → compose build → migrate → restart).
-  ml/         (future) Python image-processing service.
-deploy/       All infra, separated from app code:
-  compose.dev.yaml      dev data services (Postgres, Redis, MinIO)
-  compose.prod.yaml     full prod stack (app, migrate, updater, edge, data)
-  Caddyfile  edge/      LAN edge: TLS for trove.local + mDNS
-  bootstrap.sh          first-time / manual deploy on the NAS
-  .env.production.example
-  certs/                NAS-only TLS cert/key (git-ignored)
-Makefile      convenience targets (see `make help`)
-```
+Next.js app with Prisma on **SQLite**. All data is one database file plus an
+images folder under `data/`; there are no database or storage services to run.
 
 ## Local development
 
-The app runs locally (repo root); its data services run in Docker. Dev uses a
-single env file at `.env` — the app reads it directly, and the dev compose
-file is pointed at the same file.
-
 ```bash
-cp .env.example .env   # then fill in secrets:
-#   POSTGRES_PASSWORD -> openssl rand -hex 24   (also set it inside DATABASE_URL)
-#   JWT_SECRET        -> openssl rand -base64 48
-
-make install        # npm ci
-make db-up          # start Postgres + Redis + MinIO
-make migrate        # apply Prisma migrations
-make dev            # data services + Next.js dev server
+npm install
+cp .env.example .env    # fill in JWT_SECRET (openssl rand -base64 48)
+npm run db:migrate      # creates data/trove.db
+npm run db:seed         # optional: demo data + the dev admin user
+npm run dev             # http://localhost:3000
 ```
 
-Open <http://localhost:3000/sign-in>. Stop data services with `make db-down`
-(`make db-down ARGS=-v` also wipes the volumes). Run `make help` for all targets.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run db:migrate` | Create/apply migrations (`prisma migrate dev`) |
+| `npm run db:seed` / `db:reset` | Seed / drop + re-migrate + seed |
+| `npm run lint` / `format` | oxlint / oxfmt |
+| `npm run test:e2e` | Playwright suite (resets and reseeds the dev database) |
+| `npm run test:unit` | Vitest |
 
-Equivalent raw commands (no make):
+Data lives in `data/` (git-ignored): `data/trove.db` and `data/images/`.
 
-```bash
-docker compose --env-file .env -f deploy/compose.dev.yaml up -d
-npm run db:migrate
-npm run dev
-```
+## Deployment
 
-## Production (Synology NAS)
+Every push to `main` builds the image in GitHub Actions
+(`.github/workflows/image.yml`) and publishes it to `ghcr.io/jtsshieh/trove`. The
+NAS pulls it within 5 minutes and the app applies migrations when it starts.
 
-The prod stack lives in `deploy/compose.prod.yaml`. `edge` (Caddy + Avahi) is the
-only LAN-facing container; everything else is on an internal network. The `updater`
-holds the Docker socket and a bind-mount of the repo so it can self-update.
+- Anywhere (Tailscale): **https://trove.<your-tailnet>.ts.net**
+- Home network: **http://<nas-ip>:8784**
 
-First-time / manual deploy on the NAS:
-
-```bash
-cd "$REPO_DIR"
-git pull --ff-only
-cp deploy/.env.production.example deploy/.env   # fill in, place TLS pair in deploy/certs/
-deploy/bootstrap.sh        # build + start the whole stack (or: make deploy)
-```
-
-Thereafter, update from **Admin → System → Check for updates** in the app.
-
-### Remote access (Tailscale)
-
-A `tailscale` sidecar joins your tailnet as `trove` and serves the app at
-**https://trove.<tailnet>.ts.net** to any device signed in to Tailscale (no port
-forwarding; HTTPS comes from Tailscale). Setup, once:
-
-1. login.tailscale.com → **Settings → Keys → Generate auth key**; MagicDNS and
-   HTTPS certificates must be on (DNS page).
-2. In `deploy/.env` set `TS_AUTHKEY=tskey-auth-…`.
-3. `deploy/bootstrap.sh` (or `docker compose … up -d`).
-
-Passkeys are bound to `trove.local`, so on the ts.net address sign in with your
-password.
-
-> **Note:** changes that move `deploy/` or the updater itself cannot ship via the
-> in-app updater (it never recreates its own container). Apply those once with
-> `deploy/bootstrap.sh` on the NAS; in-app updates resume afterward. The compose
-> project name (`trove`) is fixed so named volumes — and your data —
-> survive across deploys.
+Setup, updating, backups and logs: [deploy/synology/README.md](deploy/synology/README.md).

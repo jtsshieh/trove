@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Bathroom: Pump bottle. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="bathroom-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="bathroom-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#56add4"/><stop offset=".55" stop-color="#2a92bb"/><stop offset="1" stop-color="#077fa8"/>
+		</linearGradient>
+		<linearGradient id="bathroom-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="bathroom-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#005077" flood-opacity=".45"/>
+		</filter>
+		<linearGradient id="bathroom-bottle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#b0d4e7"/></linearGradient>
+	</defs>
+	<g clip-path="url(#bathroom-clip)">
+		<rect width="48" height="48" fill="url(#bathroom-tile)"/>
+		<rect width="48" height="48" fill="url(#bathroom-gloss)"/>
+	</g>
+	<g filter="url(#bathroom-drop)">
+		<rect x="21" y="13" width="6" height="6" fill="#b0d4e7"/>
+		<rect x="17.5" y="8.5" width="13" height="5.5" rx="2" fill="#ffffff"/>
+		<rect x="11" y="8.5" width="9" height="3.25" rx="1.6" fill="#ffffff"/>
+		<rect x="14" y="18" width="20" height="22" rx="6" fill="url(#bathroom-bottle)"/>
+		<rect x="17.5" y="24" width="13" height="10" rx="2.5" fill="#2a92bb" opacity=".9"/>
+		<rect x="20" y="26.75" width="8" height="1.75" rx=".875" fill="#dceff9"/>
+		<rect x="20" y="30" width="5" height="1.75" rx=".875" fill="#dceff9"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

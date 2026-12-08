@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Closet: T-shirt. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="closet-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="closet-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#617cdb"/><stop offset=".55" stop-color="#465ec4"/><stop offset="1" stop-color="#374cb0"/>
+		</linearGradient>
+		<linearGradient id="closet-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="closet-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#15197c" flood-opacity=".45"/>
+		</filter>
+		
+	</defs>
+	<g clip-path="url(#closet-clip)">
+		<rect width="48" height="48" fill="url(#closet-tile)"/>
+		<rect width="48" height="48" fill="url(#closet-gloss)"/>
+	</g>
+	<g filter="url(#closet-drop)" transform="translate(0 -2.5)">
+		<path fill="#bcccfb" d="M18 16.5L11.5 18.5L7.5 26L14.5 29L15 28V40.5H33V28L33.5 29L40.5 26L36.5 18.5L30 16.5Q27.5 20.5 24 20.5Q20.5 20.5 18 16.5Z"/>
+		<path fill="#ffffff" d="M18 14L11.5 16L7.5 23.5L14.5 26.5L15 25.5V36.5A1.5 1.5 0 0 0 16.5 38H31.5A1.5 1.5 0 0 0 33 36.5V25.5L33.5 26.5L40.5 23.5L36.5 16L30 14Q27.5 18 24 18Q20.5 18 18 14Z"/>
+		<path fill="#e2ebff" d="M24 18Q27.5 18 30 14L36.5 16L40.5 23.5L33.5 26.5L33 25.5V36.5A1.5 1.5 0 0 1 31.5 38H24Z"/>
+		<path fill="#465ec4" d="M18 14Q20.5 18 24 18Q27.5 18 30 14L28 13.4Q26.5 15.5 24 15.5Q21.5 15.5 20 13.4Z" opacity=".55"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

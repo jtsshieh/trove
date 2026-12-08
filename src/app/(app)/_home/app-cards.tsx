@@ -3,6 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import React from "react";
 
+import { AppChip } from "@/components/app-chip";
 import { accentStyle, getApp, type AppDef } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +88,7 @@ function InventoryAppCard({ card, index }: { card: InventoryCard; index: number 
 		<li className="animate-rise relative" style={{ ...accentStyle(app.accent), animationDelay: `${80 + index * 45}ms` }}>
 			<div className="app-card group relative flex h-full flex-col rounded-[18px] p-4">
 				<div className="flex items-start justify-between">
-					<AppGlyph icon={app.icon} className="size-11 rounded-[13px]" />
+					<AppChip app={app} className="size-11" />
 					<ArrowUpRight
 						aria-hidden
 						className="text-muted-foreground size-4 -translate-x-1 translate-y-1 opacity-0 transition duration-(--dur-fast) group-hover:translate-0 group-hover:opacity-100"
@@ -155,7 +156,7 @@ export function MoreLinks({ upcoming, isAdmin }: { upcoming: number; isAdmin: bo
 			{rows.map((r, i) => (
 				<li key={r.key} className="animate-rise" style={{ ...accentStyle(r.app.accent), animationDelay: `${280 + i * 40}ms` }}>
 					<Link href={r.href} className="app-row group flex items-center gap-3 rounded-[14px] p-2.5 pr-3 outline-none focus-visible:shadow-[var(--focus-ring)]">
-						<AppGlyph icon={r.icon ?? r.app.icon} className="size-9 rounded-[11px]" />
+						{r.icon ? <AppGlyph icon={r.icon} className="size-9 rounded-[11px]" /> : <AppChip app={r.app} className="size-9" />}
 						<span className="min-w-0 flex-1">
 							<span className="block truncate text-[13.5px] font-semibold">{r.name}</span>
 							<span className="text-muted-foreground block truncate text-[12px]">{r.detail}</span>

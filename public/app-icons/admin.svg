@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Admin: Shield with a keyhole. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="admin-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="admin-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#df9547"/><stop offset=".55" stop-color="#c5770f"/><stop offset="1" stop-color="#b16500"/>
+		</linearGradient>
+		<linearGradient id="admin-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="admin-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#7e3600" flood-opacity=".45"/>
+		</filter>
+		
+	</defs>
+	<g clip-path="url(#admin-clip)">
+		<rect width="48" height="48" fill="url(#admin-tile)"/>
+		<rect width="48" height="48" fill="url(#admin-gloss)"/>
+	</g>
+	<g filter="url(#admin-drop)">
+		<path fill="#ffffff" d="M24 8.5L36.5 13V23C36.5 31 31 36.5 24 39.5C17 36.5 11.5 31 11.5 23V13Z"/>
+		<path fill="#fae8d6" d="M24 8.5L36.5 13V23C36.5 31 31 36.5 24 39.5Z"/>
+		<circle cx="24" cy="20.5" r="3.5" fill="#b86b00"/>
+		<path fill="#b86b00" d="M22.25 22H25.75L26.5 30H21.5Z"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import React, { useState, useTransition } from "react";
 
+import { AppChip } from "@/components/app-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,9 +50,7 @@ export function SetupWizard() {
 						className="animate-rise flex items-center gap-3 rounded-[14px] bg-white/70 p-2.5 shadow-[0_0_0_0.5px_rgb(0_0_0/0.07)]"
 						style={{ ...accentStyle(app.accent), animationDelay: `${120 + i * 45}ms` }}
 					>
-						<span className="app-glyph text-brand inline-flex size-10 shrink-0 items-center justify-center rounded-[12px]">
-							<app.icon className="size-5" strokeWidth={1.9} />
-						</span>
+						<AppChip app={app} className="size-10" />
 						<div className="min-w-0">
 							<p className="text-heading">{app.name}</p>
 							<p className="text-meta text-muted-foreground">{app.description}</p>

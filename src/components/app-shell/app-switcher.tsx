@@ -8,24 +8,9 @@ import React, { useState } from "react";
 
 import { tripsQueryOptions } from "@/app/(app)/trips/[tripId]/_data/queries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AppChip } from "@/components/app-chip";
 import { accentStyle, type AppDef, LAUNCHER_APPS } from "@/lib/apps";
 import { cn } from "@/lib/utils";
-
-/** The app's colour chip: its icon on a filled square in the app's accent. */
-export function AppChip({ app, className }: { app: AppDef; className?: string }) {
-	const Icon = app.icon;
-	return (
-		<span
-			style={accentStyle(app.accent)}
-			className={cn(
-				"bg-brand text-brand-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.15)] [&_svg]:size-4",
-				className,
-			)}
-		>
-			<Icon />
-		</span>
-	);
-}
 
 const ROW = "flex items-center gap-2.5 rounded-lg px-2 py-1.5 outline-none hover:bg-black/[0.05] focus-visible:bg-black/[0.05]";
 
@@ -38,7 +23,7 @@ function AppRow({ app, current, onNavigate }: { app: AppDef; current: boolean; o
 			style={accentStyle(app.accent)}
 			className={cn(ROW, current && "bg-brand text-brand-foreground hover:bg-brand focus-visible:bg-brand")}
 		>
-			<AppChip app={app} className={cn("size-6.5", current && "shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35)]")} />
+			<AppChip app={app} className={cn("size-6.5", current && "shadow-[0_0_0_1.5px_rgb(255_255_255/0.55)]")} />
 			<span className="flex min-w-0 flex-col leading-tight">
 				<span className="font-semibold">{app.name}</span>
 				<span className={cn("truncate text-xs", current ? "text-brand-foreground/80" : "text-muted-foreground")}>{app.description}</span>

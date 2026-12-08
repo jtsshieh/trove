@@ -45,7 +45,7 @@
 		"jose": "^6.3.0",
 		"lexorank": "^1.0.5",
 		"lucide-react": "^1.89.0",
-		"motion": "^12.43.0",
+		"motion": "^15.0.1",
 		"next": "16.5.1",
 		"onnxruntime-node": "1.31.1",
 		"piscina": "^5.4.0",

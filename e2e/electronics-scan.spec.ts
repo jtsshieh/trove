@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // LLM scan-to-fill bulk add for electronics. Like the wardrobe bulk add, we never
-// exercise the real LLM scan or MinIO: /api/upload and /api/remove-background are
+// exercise the real LLM scan or image storage: /api/upload and /api/remove-background are
 // stubbed so the pipeline is deterministic, the scan route gracefully yields empty
 // drafts (no live model), and we drive the draft-row UI + the real create route by
 // hand. Each test starts from the clean seeded baseline so they're order-independent.
@@ -19,7 +19,7 @@ const pants = path.join(process.cwd(), "e2e/fixtures/pants.png");
 // 1x1 transparent PNG — the body /api/remove-background would return.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
-// Stub the two binary endpoints the bulk pipeline calls so no MinIO/model is hit.
+// Stub the two binary endpoints the bulk pipeline calls so no storage or model is hit.
 async function stubPipeline(page: Page): Promise<void> {
 	let n = 0;
 	await page.route("**/api/upload", async (route) => {

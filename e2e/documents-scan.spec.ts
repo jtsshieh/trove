@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Bulk scan-to-name for documents. Like the wardrobe bulk add, we never hit a real
-// model or MinIO: /api/upload is stubbed so the pipeline is deterministic, and the
+// model or image storage: /api/upload is stubbed so the pipeline is deterministic, and the
 // scan route yields no name (no live model) — so each row reaches a terminal scan
 // state with an empty name we fill by hand, then create persists name-only documents.
 test.beforeEach(async ({ page }) => {
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 const shirt = path.join(process.cwd(), "e2e/fixtures/shirt.png");
 const pants = path.join(process.cwd(), "e2e/fixtures/pants.png");
 
-// Stub the upload endpoint so no MinIO is hit. The scan route is NOT stubbed: with
+// Stub the upload endpoint so nothing is written to image storage. The scan route is NOT stubbed: with
 // no live model it returns no suggestion, so rows reach data-scan=done|error and
 // leave an empty name to fill in by hand.
 async function stubPipeline(page: Page): Promise<void> {

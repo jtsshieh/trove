@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 // Bulk add for packing gear (containers + luggage). Like the wardrobe bulk add, we
-// never hit a real model or MinIO: /api/upload, /api/remove-background, and the two
+// never hit a real model or image storage: /api/upload, /api/remove-background, and the two
 // gear /scan routes are stubbed so the pipeline is deterministic, and we drive the
 // draft rows + the real create routes by hand.
 test.beforeEach(async ({ page }) => {
@@ -18,7 +18,7 @@ const pants = path.join(process.cwd(), "e2e/fixtures/pants.png");
 // 1x1 transparent PNG — the body /api/remove-background would return.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
-// Stub uploads, background removal, and the gear scan routes so no MinIO/model is hit.
+// Stub uploads, background removal, and the gear scan routes so no storage or model is hit.
 async function stubPipeline(page: Page): Promise<void> {
 	let n = 0;
 	await page.route("**/api/upload", async (route) => {

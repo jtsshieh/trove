@@ -14,8 +14,7 @@ const prisma = createPrismaClient();
 
 async function main() {
 	const tables = await prisma.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-	// Foreign keys off while wiping so delete order doesn't matter (SQLite's
-	// equivalent of Postgres' TRUNCATE … CASCADE over everything but KEEP).
+	// Foreign keys off while wiping so delete order doesn't matter (everything but KEEP).
 	await prisma.$executeRawUnsafe("PRAGMA foreign_keys = OFF");
 	for (const { name } of tables) {
 		if (!KEEP.has(name)) await prisma.$executeRawUnsafe(`DELETE FROM "${name}"`);

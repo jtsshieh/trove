@@ -12,7 +12,7 @@ const BENIGN = [
 	/hydration-mismatch is deprecated/i,
 	/Fast Refresh/i,
 	/\[Fast Refresh\]/i,
-	// next/image optimization warnings for the MinIO-proxied images are not bugs.
+	// next/image optimization warnings for the proxied item images are not bugs.
 	/Image with src .* has either width or height modified/i,
 ];
 

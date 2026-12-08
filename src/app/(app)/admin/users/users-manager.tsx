@@ -1,13 +1,13 @@
 "use client";
 
-import { MoreHorizontal, UserPlus } from "lucide-react";
+import { KeyRound, MoreHorizontal, Trash, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { HeaderActions, HeaderMeta, PageTitle } from "@/components/app-shell/header-slots";
+import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -38,63 +38,69 @@ export function UsersManager({ users, currentUserId }: { users: AdminUserDTO[]; 
 
 	return (
 		<>
-			<Card>
-				<CardHeader className="flex flex-row items-center justify-between">
-					<div>
-						<CardTitle>Users</CardTitle>
-						<CardDescription>Create accounts and manage roles. New users sign in with the initial password you set.</CardDescription>
-					</div>
-					<CreateUserDialog pending={pending} onCreate={(input) => run(() => api.createUser(input), "User created")} />
-				</CardHeader>
-				<CardContent className="flex flex-col gap-1">
-					{users.map((u) => {
-						const isSelf = u.id === currentUserId;
-						const isAdminRole = u.role === UserRole.ADMIN;
-						return (
-							<div key={u.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-neutral-50">
-								<div className="flex items-center gap-3">
-									<Avatar className="size-8">
-										<AvatarFallback className="text-xs">{u.username.slice(0, 2).toUpperCase()}</AvatarFallback>
-									</Avatar>
-									<div className="flex items-center gap-2">
-										<span className="font-medium">{u.username}</span>
-										{isSelf && <span className="text-xs text-neutral-400">you</span>}
-									</div>
-								</div>
-								<div className="flex items-center gap-2">
-									<span
-										className={
-											isAdminRole
-												? "bg-brand-subtle text-brand rounded-full px-2 py-0.5 text-xs font-medium"
-												: "rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600"
-										}
-									>
-										{isAdminRole ? "Admin" : "User"}
-									</span>
-									<DropdownMenu>
-										<DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Actions" />}>
-											<MoreHorizontal />
-										</DropdownMenuTrigger>
-										<DropdownMenuContent align="end">
-											<DropdownMenuItem
-												disabled={pending || isSelf}
-												onClick={() => run(() => api.setUserRole(u.id, isAdminRole ? UserRole.USER : UserRole.ADMIN), "Role updated")}
-											>
-												{isAdminRole ? "Make user" : "Make admin"}
-											</DropdownMenuItem>
-											<DropdownMenuItem onClick={() => setResetTarget(u)}>Reset password</DropdownMenuItem>
-											<DropdownMenuSeparator />
-											<DropdownMenuItem variant="destructive" disabled={isSelf} onClick={() => setDeleteTarget(u)}>
-												Delete
-											</DropdownMenuItem>
-										</DropdownMenuContent>
-									</DropdownMenu>
+			<PageTitle>Users</PageTitle>
+			<HeaderMeta>
+				{users.length} {users.length === 1 ? "user" : "users"}
+			</HeaderMeta>
+			<HeaderActions>
+				<CreateUserDialog pending={pending} onCreate={(input) => run(() => api.createUser(input), "User added")} />
+			</HeaderActions>
+			<ul className="card-surface flex flex-col overflow-hidden rounded-[16px] p-1.5">
+				{users.map((u, index) => {
+					const isSelf = u.id === currentUserId;
+					const isAdminRole = u.role === UserRole.ADMIN;
+					return (
+						<li
+							key={u.id}
+							className="animate-rise flex items-center justify-between gap-3 rounded-[11px] px-2.5 py-2 transition-colors hover:bg-accent/60"
+							style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
+						>
+							<div className="flex min-w-0 items-center gap-3">
+								<span
+									aria-hidden
+									className="app-glyph text-brand-ink text-label inline-flex size-9 shrink-0 items-center justify-center rounded-full font-semibold uppercase"
+								>
+									{u.username.slice(0, 2)}
+								</span>
+								<div className="flex min-w-0 items-baseline gap-2">
+									<span className="text-body truncate font-medium">{u.username}</span>
+									{isSelf && <span className="text-meta text-muted-foreground shrink-0">you</span>}
 								</div>
 							</div>
-						);
-					})}
-				</CardContent>
-			</Card>
+							<div className="flex shrink-0 items-center gap-1.5">
+								{isSelf ? (
+									<span className="bg-brand/10 text-brand-ink text-label rounded-full px-2.5 py-1">{isAdminRole ? "Admin" : "User"}</span>
+								) : (
+									<Segmented<UserRole>
+										label={`Role for ${u.username}`}
+										value={u.role}
+										onValueChange={(role) => role !== u.role && !pending && run(() => api.setUserRole(u.id, role), "Role updated")}
+										className="h-7 [&_button]:px-2"
+										options={[
+											{ value: UserRole.USER, label: "User" },
+											{ value: UserRole.ADMIN, label: "Admin" },
+										]}
+									/>
+								)}
+								<DropdownMenu>
+									<DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`More for ${u.username}`} />}>
+										<MoreHorizontal />
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="end">
+										<DropdownMenuItem onClick={() => setResetTarget(u)}>
+											<KeyRound /> Reset password
+										</DropdownMenuItem>
+										<DropdownMenuSeparator />
+										<DropdownMenuItem variant="destructive" disabled={isSelf} onClick={() => setDeleteTarget(u)}>
+											<Trash /> Delete
+										</DropdownMenuItem>
+									</DropdownMenuContent>
+								</DropdownMenu>
+							</div>
+						</li>
+					);
+				})}
+			</ul>
 
 			<ResetPasswordDialog
 				target={resetTarget}
@@ -131,22 +137,37 @@ function CreateUserDialog({ pending, onCreate }: { pending: boolean; onCreate: (
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Create user</DialogTitle>
-					<DialogDescription>Set a username and an initial password. They can change it after signing in.</DialogDescription>
+					<DialogTitle>Add user</DialogTitle>
+					<DialogDescription>They can change the password after signing in.</DialogDescription>
 				</DialogHeader>
 				<div className="flex flex-col gap-3">
 					<div className="flex flex-col gap-2">
 						<Label htmlFor="new-username">Username</Label>
-						<Input id="new-username" value={username} onChange={(e) => setUsername(e.target.value)} />
+						<Input id="new-username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
 					</div>
 					<div className="flex flex-col gap-2">
 						<Label htmlFor="new-password">Initial password</Label>
-						<Input id="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+						<Input
+							id="new-password"
+							type="password"
+							placeholder="At least 8 characters"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
+							autoComplete="new-password"
+						/>
 					</div>
-					<label className="flex items-center gap-2 text-sm">
-						<input type="checkbox" checked={role === UserRole.ADMIN} onChange={(e) => setRole(e.target.checked ? UserRole.ADMIN : UserRole.USER)} />
-						Admin
-					</label>
+					<div className="flex flex-col gap-2">
+						<Label>Role</Label>
+						<Segmented<UserRole>
+							label="Role"
+							value={role}
+							onValueChange={setRole}
+							options={[
+								{ value: UserRole.USER, label: "User" },
+								{ value: UserRole.ADMIN, label: "Admin" },
+							]}
+						/>
+					</div>
 				</div>
 				<DialogFooter>
 					<Button
@@ -160,7 +181,7 @@ function CreateUserDialog({ pending, onCreate }: { pending: boolean; onCreate: (
 							setRole(UserRole.USER);
 						}}
 					>
-						Create
+						Add user
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -194,11 +215,18 @@ function ResetPasswordDialog({
 				</DialogHeader>
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="reset-password">New password</Label>
-					<Input id="reset-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+					<Input
+						id="reset-password"
+						type="password"
+						placeholder="At least 8 characters"
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+						autoComplete="new-password"
+					/>
 				</div>
 				<DialogFooter>
 					<Button loading={pending} disabled={password.length < 8} onClick={() => onReset(password)}>
-						Reset
+						Reset password
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -212,7 +240,7 @@ function DeleteUserDialog({ target, onDelete, onOpenChange }: { target: AdminUse
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Delete {target?.username}?</DialogTitle>
-					<DialogDescription>This permanently deletes the account and all of its data. This cannot be undone.</DialogDescription>
+					<DialogDescription>Their account and everything in it are deleted. This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => onOpenChange(false)}>

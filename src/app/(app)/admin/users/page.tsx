@@ -7,7 +7,7 @@ export default async function AdminUsersPage() {
 	const me = await getCurrentUserSafe();
 	const users = await getAllUsers();
 	return (
-		<div className="mx-auto w-full max-w-screen-md">
+		<div className="mx-auto w-full max-w-2xl">
 			<UsersManager users={users} currentUserId={me.id} />
 		</div>
 	);

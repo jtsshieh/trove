@@ -153,7 +153,7 @@ function PasskeyForm({
 			await doPasskeyAuth(options);
 		});
 	return (
-		<AuthFrame title="Sign in" description={error ? undefined : "Waiting for your passkey…"} step="passkey" shake={shake} done={done}>
+		<AuthFrame title="Sign in" description={error ? undefined : "Waiting for your passkey…"} step="passkey" gathered shake={shake} done={done}>
 			<AuthUser username={username} />
 			{error !== "" && <AuthError>{error}</AuthError>}
 			<div className="flex items-center justify-between gap-3">
@@ -194,7 +194,7 @@ function PasswordForm({ username }: { username: string }) {
 	);
 
 	return (
-		<AuthFrame title="Enter your password" step="password" shake={misses} done={done}>
+		<AuthFrame title="Enter your password" step="password" gathered shake={misses} done={done}>
 			<AuthUser username={username} />
 			<Form {...form}>
 				<form onSubmit={onSubmit} className="flex flex-col gap-4">

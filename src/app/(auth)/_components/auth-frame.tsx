@@ -6,8 +6,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils";
 
-/** How long the signed-in bloom plays before the app takes over. */
-const FINISH_MS = 700;
+import { TroveScene, useSceneContinues, type SceneHandle } from "./trove-scene";
+
+/** How long the packing-up plays before the app takes over. */
+const FINISH_MS = 1320;
 
 /**
  * Ends a sign-in: flips the frame into its signed-in animation, then moves to
@@ -26,10 +28,12 @@ export function useFinishSignIn() {
 }
 
 /**
- * The frame for screens outside the app shell (sign-in, first-run setup): the
- * home page's soft backdrop with drifting orbs, the Trove mark, and a frosted
- * card. `step` keys the card's content so each step rises in; bump `shake` to
- * shake the card on a wrong answer; `done` plays the signed-in bloom.
+ * The frame for screens outside the app shell (sign-in, first-run setup). On a
+ * wide screen it splits: the trove scene on one side, the form on the other;
+ * on a phone the scene is a band above the form. `step` keys the form so each
+ * step rises in; `gathered` draws the scene's things in over the case (you've
+ * said who you are); bump `shake` on a wrong answer; `done` packs the case and
+ * blooms into the app. Typing in the form makes the things hop.
  */
 export function AuthFrame({
 	title,
@@ -37,6 +41,7 @@ export function AuthFrame({
 	children,
 	step,
 	wide,
+	gathered,
 	shake = 0,
 	done,
 }: {
@@ -45,40 +50,50 @@ export function AuthFrame({
 	children: ReactNode;
 	step?: string;
 	wide?: boolean;
+	gathered?: boolean;
 	shake?: number;
 	done?: boolean;
 }) {
-	const card = useRef<HTMLDivElement>(null);
+	const form = useRef<HTMLDivElement>(null);
+	const scene = useRef<SceneHandle>(null);
+	const continued = useSceneContinues();
 	useEffect(() => {
 		if (!shake || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		card.current?.animate([{ translate: "0" }, { translate: "-7px" }, { translate: "6px" }, { translate: "-4px" }, { translate: "2px" }, { translate: "0" }], {
+		scene.current?.flinch();
+		form.current?.animate([{ translate: "0" }, { translate: "-7px" }, { translate: "6px" }, { translate: "-4px" }, { translate: "2px" }, { translate: "0" }], {
 			duration: 380,
 			easing: "ease-out",
 		});
 	}, [shake]);
 
 	return (
-		<div data-done={done || undefined} className="home-backdrop relative flex min-h-svh w-full flex-col items-center justify-center overflow-hidden px-4 py-10">
-			<span aria-hidden className="auth-orb auth-orb-a" />
-			<span aria-hidden className="auth-orb auth-orb-b" />
-			<div className={cn("relative flex w-full flex-col items-center gap-6", wide ? "max-w-lg" : "max-w-sm")}>
-				<div className="flex items-center gap-2">
-					<span aria-hidden className="relative">
-						<span className="trove-mark auth-mark block" />
-						<span className="auth-bloom" />
-					</span>
-					<span className="text-heading auth-word">Trove</span>
-				</div>
-				<div ref={card} className="glass-strong auth-card w-full rounded-[22px] p-6 sm:p-7">
-					<div key={step} className="animate-rise flex flex-col gap-5">
-						<div className="flex flex-col gap-1">
-							<h1 className="text-title">{title}</h1>
+		<div
+			data-done={done || undefined}
+			data-continued={continued || undefined}
+			className="home-backdrop relative grid min-h-svh w-full grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-rows-1"
+		>
+			<TroveScene
+				ref={scene}
+				continued={continued}
+				stage={done ? "pack" : gathered ? "gather" : "scatter"}
+				className="m-2.5 h-[clamp(200px,32svh,270px)] lg:m-3 lg:h-auto"
+			/>
+			<div className="flex flex-col items-center px-5 pt-7 pb-12 sm:pt-12 lg:justify-center lg:px-12 lg:py-12">
+				<div ref={form} onInput={() => scene.current?.nudge()} className={cn("auth-form flex w-full flex-col gap-8", wide ? "max-w-md" : "max-w-sm")}>
+					<div className="flex items-center gap-2">
+						<span aria-hidden className="trove-mark auth-mark block" />
+						<span className="text-heading auth-word">Trove</span>
+					</div>
+					<div key={step} className="animate-rise flex flex-col gap-6">
+						<div className="flex flex-col gap-1.5">
+							<h1 className="text-display">{title}</h1>
 							{description && <p className="text-body text-muted-foreground">{description}</p>}
 						</div>
 						{children}
 					</div>
 				</div>
 			</div>
+			<span aria-hidden className="auth-veil home-backdrop" />
 		</div>
 	);
 }

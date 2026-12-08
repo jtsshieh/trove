@@ -538,55 +538,317 @@
 	}
 }
 
-/* Sign-in stage. On arrival the mark spins in and its colours whirl into
-   place, the wordmark slides out from behind it, and the glass card sharpens
-   as it rises; two soft orbs drift behind. Once signed in ([data-done]) the
-   card folds away and the mark spins up and blooms into the home page, which
-   shares this backdrop. */
-.auth-orb {
+/* Sign-in stage. The trove scene: a little of everything you own floats over
+   an open case, in each app's colour, drifting with the pointer. Once you've
+   said who you are ([data-stage=gather]) the things draw into a ring over the
+   case; signed in ([data-stage=pack]) they drop inside one by one, the lid
+   shuts, the latch clicks and the scene blooms into the home page, which
+   shares the veil's backdrop. Transforms and opacity only. */
+.scene {
+	--cw: clamp(84px, 30cqmin, 230px);
+	--case-y: 23cqh;
+	--spring: cubic-bezier(0.3, 1.25, 0.4, 1);
+	position: relative;
+	container-type: size;
+	overflow: hidden;
+	isolation: isolate;
+	border-radius: 26px;
+	background:
+		radial-gradient(55% 45% at 50% 34%, rgb(255 255 255 / 0.9), transparent 70%),
+		radial-gradient(45% 40% at 8% 10%, oklch(0.92 0.05 270 / 0.75), transparent 70%),
+		radial-gradient(40% 38% at 94% 14%, oklch(0.92 0.05 195 / 0.75), transparent 70%),
+		radial-gradient(45% 40% at 92% 96%, oklch(0.93 0.045 25 / 0.6), transparent 70%),
+		radial-gradient(45% 40% at 6% 94%, oklch(0.93 0.045 145 / 0.55), transparent 70%), linear-gradient(180deg, oklch(0.975 0.01 250), oklch(0.955 0.014 262));
+	box-shadow:
+		inset 0 0 0 0.5px rgb(0 0 0 / 0.07),
+		inset 0 1px 0 white,
+		0 1px 2px rgb(0 0 0 / 0.04);
+	animation: scene-in 900ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes scene-in {
+	from {
+		opacity: 0;
+		scale: 0.985;
+	}
+}
+.scene-floor {
 	position: absolute;
-	width: 46vmax;
-	aspect-ratio: 1;
+	inset: auto 0 0;
+	height: 30%;
+	background: linear-gradient(180deg, transparent, oklch(0.93 0.016 262 / 0.7));
+}
+.scene-slot {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 0;
+	height: 0;
+}
+
+/* The case: a back part (shadow, open mouth, lid) under the things and a front
+   (body, latch, bloom) over them, so they can drop inside. */
+.scene-case {
+	position: absolute;
+	top: calc(var(--case-y) - var(--cw) * 0.43);
+	left: calc(var(--cw) / -2);
+	width: var(--cw);
+	height: calc(var(--cw) * 0.86);
+	transform-origin: 50% 100%;
+	animation: case-in 900ms 120ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+}
+@keyframes case-in {
+	from {
+		opacity: 0;
+		translate: 0 22px;
+		scale: 0.94;
+	}
+}
+.scene-shadow {
+	position: absolute;
+	right: 6%;
+	bottom: calc(var(--cw) * -0.05);
+	left: 6%;
+	height: calc(var(--cw) * 0.11);
 	border-radius: 50%;
-	filter: blur(70px);
-	opacity: 0.5;
-	pointer-events: none;
-	animation: orb-drift 22s ease-in-out infinite alternate;
+	background: radial-gradient(closest-side, oklch(0.35 0.06 265 / 0.24), transparent);
 }
-.auth-orb-a {
-	top: -22vmax;
-	left: -14vmax;
-	background: oklch(0.84 0.09 225);
+.scene-body,
+.scene-lid {
+	position: absolute;
+	right: 0;
+	left: 0;
+	background: linear-gradient(180deg, white, oklch(0.955 0.011 262));
+	box-shadow:
+		inset 0 0 0 0.5px rgb(0 0 0 / 0.1),
+		inset 0 1px 0 white,
+		0 1px 2px rgb(0 0 0 / 0.06);
 }
-.auth-orb-b {
-	right: -16vmax;
-	bottom: -24vmax;
-	background: oklch(0.86 0.08 300);
-	animation-duration: 28s;
-	animation-direction: alternate-reverse;
+.scene-body {
+	bottom: 0;
+	height: calc(var(--cw) * 0.62);
+	border-radius: calc(var(--cw) * 0.1);
+	box-shadow:
+		inset 0 0 0 0.5px rgb(0 0 0 / 0.1),
+		inset 0 1px 0 white,
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 26px 40px -26px oklch(0.4 0.09 265 / 0.5);
 }
-@keyframes orb-drift {
+/* Two soft straps. */
+.scene-body::before,
+.scene-body::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 7%;
+	background: linear-gradient(180deg, oklch(0.9 0.012 262), oklch(0.86 0.016 262));
+	box-shadow:
+		inset 0.5px 0 0 rgb(0 0 0 / 0.06),
+		inset -0.5px 0 0 rgb(0 0 0 / 0.06);
+}
+.scene-body::before {
+	left: 22%;
+}
+.scene-body::after {
+	right: 22%;
+}
+.scene-latch {
+	position: absolute;
+	top: calc(var(--cw) * -0.025);
+	left: 50%;
+	width: calc(var(--cw) * 0.12);
+	height: calc(var(--cw) * 0.07);
+	margin-left: calc(var(--cw) * -0.06);
+	border-radius: calc(var(--cw) * 0.02);
+	background: linear-gradient(180deg, oklch(0.5 0.03 262), oklch(0.38 0.03 262));
+	box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.4);
+}
+/* Inside the open case: the Trove mark's box seen from the front, its back
+   wall teal and its side walls green and indigo. */
+.scene-mouth {
+	position: absolute;
+	right: 4%;
+	bottom: calc(var(--cw) * 0.6);
+	left: 4%;
+	height: calc(var(--cw) * 0.1);
+	border-radius: calc(var(--cw) * 0.05) calc(var(--cw) * 0.05) 0 0;
+	background: linear-gradient(90deg, #1e7a2a, #4fa456 9%, transparent 9.1%, transparent 90.9%, #6a82dc 91%, #3a50b4), linear-gradient(180deg, #4cbcbc, #008c8c);
+	box-shadow: inset 0 calc(var(--cw) * -0.03) calc(var(--cw) * 0.03) rgb(0 0 0 / 0.18);
+}
+/* The front wall's rim, red like the mark's. */
+.scene-body {
+	border-top: calc(var(--cw) * 0.022) solid #c24c48;
+}
+.scene-lid {
+	bottom: calc(var(--cw) * 0.6);
+	height: calc(var(--cw) * 0.17);
+	border-radius: calc(var(--cw) * 0.09) calc(var(--cw) * 0.09) calc(var(--cw) * 0.03) calc(var(--cw) * 0.03);
+	transform-origin: 3% 100%;
+	rotate: -20deg;
+	transition: rotate 800ms var(--spring);
+	animation: lid-open 900ms 520ms var(--spring) backwards;
+}
+.scene-lid::before {
+	content: "";
+	position: absolute;
+	top: calc(var(--cw) * -0.075);
+	left: 39%;
+	width: 22%;
+	height: calc(var(--cw) * 0.1);
+	border: calc(var(--cw) * 0.024) solid oklch(0.45 0.03 262);
+	border-bottom: 0;
+	border-radius: calc(var(--cw) * 0.05) calc(var(--cw) * 0.05) 0 0;
+}
+@keyframes lid-open {
+	from {
+		rotate: 0deg;
+	}
+}
+.scene[data-stage="gather"] .scene-lid {
+	rotate: -31deg;
+}
+
+/* The things. Each is a slot (pointer depth) > item (its place on the stage)
+   > tile (its bob, arrival and hop), so the moves never fight. */
+.scene-item {
+	--s: calc(clamp(30px, 9.5cqmin, 72px) * var(--size));
+	position: absolute;
+	top: calc(var(--s) / -2);
+	left: calc(var(--s) / -2);
+	width: var(--s);
+	height: var(--s);
+	translate: var(--sx) var(--sy);
+	rotate: var(--sr);
+	transition:
+		translate 1000ms var(--spring) calc(var(--i) * 28ms),
+		rotate 1000ms var(--spring) calc(var(--i) * 28ms),
+		scale 1000ms var(--spring) calc(var(--i) * 28ms);
+}
+.scene-item[data-far] {
+	opacity: 0.8;
+}
+/* Gathered, they line up square and all one size, like a packing list. */
+.scene[data-stage="gather"] .scene-item {
+	translate: var(--gx) var(--gy);
+	rotate: 0deg;
+	scale: calc(1 / var(--size));
+	opacity: 1;
+}
+.scene-tile {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	border-radius: 30%;
+	color: var(--brand);
+	background: linear-gradient(180deg, white, var(--brand-subtle) 92%);
+	box-shadow:
+		inset 0 0 0 0.5px color-mix(in oklch, var(--brand) 30%, transparent),
+		inset 0 1px 0 white,
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 14px 26px -14px color-mix(in oklch, var(--brand) 60%, rgb(0 0 0 / 0.3));
+	animation:
+		tile-in 800ms calc(220ms + var(--i) * 45ms) cubic-bezier(0.2, 1.2, 0.3, 1) backwards,
+		bob var(--bob) var(--bob-delay) ease-in-out infinite alternate;
+}
+.scene-icon {
+	width: 46%;
+	height: 46%;
+}
+@keyframes tile-in {
+	from {
+		opacity: 0;
+		scale: 0.4;
+	}
+}
+@keyframes bob {
+	from {
+		translate: 0 -6%;
+	}
 	to {
-		translate: 9vmax 7vmax;
-		scale: 1.14;
+		translate: 0 6%;
+	}
+}
+
+/* Packing: in they go, the lid shuts, the latch clicks, the case settles. */
+.scene[data-stage="pack"] .scene-item {
+	translate: var(--kx) calc(var(--case-y) - var(--cw) * 0.12);
+	rotate: 0deg;
+	scale: 0.3;
+	opacity: 0;
+	transition:
+		translate 520ms cubic-bezier(0.5, 0, 0.3, 1) calc(var(--i) * 26ms),
+		rotate 520ms ease-out calc(var(--i) * 26ms),
+		scale 520ms cubic-bezier(0.6, 0, 0.8, 0.4) calc(var(--i) * 26ms),
+		opacity 140ms ease-in calc(var(--i) * 26ms + 400ms);
+}
+.scene[data-stage="pack"] .scene-lid {
+	rotate: 0deg;
+	transition: rotate 320ms cubic-bezier(0.55, 0, 0.35, 1) 600ms;
+}
+.scene[data-stage="pack"] .scene-case {
+	animation: case-settle 380ms 880ms ease-out both;
+}
+@keyframes case-settle {
+	35% {
+		scale: 1.05 0.95;
+	}
+}
+.scene[data-stage="pack"] .scene-latch {
+	animation: latch 320ms 900ms ease-out both;
+}
+@keyframes latch {
+	45% {
+		scale: 1.45;
+	}
+}
+.scene-bloom {
+	position: absolute;
+	top: 45%;
+	left: 50%;
+	width: var(--cw);
+	aspect-ratio: 1;
+	margin: calc(var(--cw) / -2) 0 0 calc(var(--cw) / -2);
+	border-radius: 50%;
+	/* The mark's four walls, whirling out from the shut case. */
+	background: conic-gradient(from 0deg, #4cbcbc, #6a82dc, #d2605a, #4fa456, #4cbcbc);
+	mask-image: radial-gradient(closest-side, black 20%, transparent);
+	opacity: 0;
+	pointer-events: none;
+}
+.scene[data-stage="pack"] .scene-bloom {
+	animation: scene-bloom 700ms 840ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes scene-bloom {
+	30% {
+		opacity: 0.55;
+	}
+	to {
+		opacity: 0;
+		scale: 12;
+		rotate: 160deg;
+	}
+}
+
+/* The form side: the mark spins in, the wordmark slides out from behind it,
+   the form rises. */
+.auth-form {
+	animation: form-in 700ms 140ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes form-in {
+	from {
+		opacity: 0;
+		translate: 0 14px;
 	}
 }
 .auth-mark {
-	animation:
-		mark-in 900ms cubic-bezier(0.2, 1.25, 0.3, 1) both,
-		mark-whirl-in 1500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	animation: mark-in 900ms cubic-bezier(0.2, 1.25, 0.3, 1) both;
 }
 @keyframes mark-in {
 	from {
 		opacity: 0;
 		scale: 0.3;
 		rotate: -120deg;
-		filter: blur(6px);
-	}
-}
-@keyframes mark-whirl-in {
-	from {
-		--mark-angle: -200deg;
 	}
 }
 .auth-word {
@@ -596,86 +858,53 @@
 	from {
 		opacity: 0;
 		translate: -10px 0;
-		filter: blur(4px);
 	}
 }
-.auth-card {
-	animation: card-in 700ms 140ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+[data-done] .auth-form {
+	animation: form-out 380ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-@keyframes card-in {
-	from {
-		opacity: 0;
-		translate: 0 18px;
-		scale: 0.96;
-		filter: blur(10px);
-	}
-}
-.auth-bloom {
-	position: absolute;
-	inset: 0;
-	border-radius: 7px;
-	background: conic-gradient(from 200deg, oklch(0.6 0.12 195), oklch(0.52 0.16 270), oklch(0.58 0.16 25), oklch(0.55 0.15 145), oklch(0.6 0.12 195));
-	filter: blur(3px) saturate(1.3);
-	opacity: 0;
-	pointer-events: none;
-}
-[data-done] .auth-card {
-	animation: card-out 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-@keyframes card-out {
+@keyframes form-out {
 	to {
 		opacity: 0;
 		translate: 0 -10px;
-		scale: 0.94;
-		filter: blur(8px);
 	}
 }
-[data-done] .auth-word {
-	animation: word-out 300ms ease-in both;
+/* The next step of the same sign-in: nothing arrives again, the scene just
+   carries on (its things still bob). */
+:where([data-continued]) .scene,
+:where([data-continued]) .scene-case,
+:where([data-continued]) .scene-lid,
+:where([data-continued]) .auth-form,
+:where([data-continued]) .auth-mark,
+:where([data-continued]) .auth-word {
+	animation: none;
 }
-@keyframes word-out {
+:where([data-continued]) .scene-tile {
+	animation: bob var(--bob) var(--bob-delay) ease-in-out infinite alternate;
+}
+.auth-veil {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	opacity: 0;
+	pointer-events: none;
+}
+[data-done] .auth-veil {
+	animation: veil-in 300ms 1040ms ease-in both;
+}
+@keyframes veil-in {
 	to {
-		opacity: 0;
-		filter: blur(4px);
-	}
-}
-[data-done] .auth-mark {
-	animation:
-		mark-pulse 760ms cubic-bezier(0.3, 0, 0.2, 1) both,
-		mark-whirl-out 760ms cubic-bezier(0.5, 0, 0.3, 1) both;
-}
-@keyframes mark-pulse {
-	40% {
-		scale: 1.4;
-	}
-	to {
-		scale: 1.1;
-	}
-}
-@keyframes mark-whirl-out {
-	to {
-		--mark-angle: 920deg;
-	}
-}
-[data-done] .auth-bloom {
-	animation: bloom 860ms 120ms cubic-bezier(0.3, 0, 0.2, 1) both;
-}
-@keyframes bloom {
-	25% {
-		opacity: 0.4;
-	}
-	to {
-		opacity: 0;
-		scale: 46;
-		rotate: 140deg;
+		opacity: 1;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.auth-orb,
+	.scene,
+	.scene *,
+	.auth-form,
 	.auth-mark,
 	.auth-word,
-	.auth-card,
-	.auth-bloom {
+	.auth-veil {
 		animation: none !important;
+		transition: none !important;
 	}
 }

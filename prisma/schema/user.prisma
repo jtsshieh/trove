@@ -19,6 +19,7 @@ model User {
   bathroomTypes    BathroomType[]
 
   electronics Electronic[]
+  gear        Gear[]
   documents   Document[]
 
   luggage    Luggage[]

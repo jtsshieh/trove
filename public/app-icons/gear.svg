@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Gear: Water bottle. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="gear-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="gear-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#e0974f"/><stop offset=".55" stop-color="#c8742a"/><stop offset="1" stop-color="#b15f14"/>
+		</linearGradient>
+		<linearGradient id="gear-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="gear-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#5a2800" flood-opacity=".45"/>
+		</filter>
+	</defs>
+	<g clip-path="url(#gear-clip)">
+		<rect width="48" height="48" fill="url(#gear-tile)"/>
+		<rect width="48" height="48" fill="url(#gear-gloss)"/>
+	</g>
+	<g filter="url(#gear-drop)">
+		<path d="M20 13.5V11a4 4 0 0 1 8 0v2.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+		<rect x="18" y="12.5" width="12" height="5.5" rx="1.8" fill="#ffffff"/>
+		<rect x="18.8" y="17.6" width="10.4" height="2.2" fill="#f3d9bf"/>
+		<rect x="15.5" y="19.5" width="17" height="21" rx="5" fill="#ffffff"/>
+		<rect x="15.5" y="19.5" width="5" height="21" rx="2.5" fill="#fbecdc"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

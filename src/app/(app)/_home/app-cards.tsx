@@ -57,6 +57,12 @@ function inventoryCards(counts: HomeSummary["counts"]): InventoryCard[] {
 			attention: [],
 		},
 		{
+			app: getApp("gear")!,
+			figure: counts.gearItems,
+			unit: counts.gearItems === 1 ? "item" : "items",
+			attention: [],
+		},
+		{
 			app: getApp("documents")!,
 			figure: counts.documents,
 			unit: counts.documents === 1 ? "document" : "documents",

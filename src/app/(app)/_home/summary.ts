@@ -16,7 +16,7 @@ export async function getHomeSummary() {
 	const userId = user.id;
 	const today = startOfToday();
 
-	const [nextTrip, upcomingTrips, pieces, outfits, gear, products, outOfStock, toWash, electronics, documents] = await Promise.all([
+	const [nextTrip, upcomingTrips, pieces, outfits, gear, products, outOfStock, toWash, electronics, gearItems, documents] = await Promise.all([
 		prisma.trip.findFirst({
 			where: { userId, end: { gte: today } },
 			orderBy: { start: "asc" },
@@ -36,6 +36,7 @@ export async function getHomeSummary() {
 		}),
 		prisma.bathroomUnit.count({ where: { userId, state: BathroomUnitState.Dirty } }),
 		prisma.electronic.count({ where: { userId } }),
+		prisma.gear.count({ where: { userId } }),
 		prisma.document.count({ where: { userId } }),
 	]);
 
@@ -48,6 +49,7 @@ export async function getHomeSummary() {
 			closet: { pieces: pieces._sum.quantity ?? pieces._count, outfits, gear: gear[0] + gear[1] },
 			bathroom: { products, outOfStock, toWash },
 			electronics,
+			gearItems,
 			documents,
 			trips: upcomingTrips,
 		},

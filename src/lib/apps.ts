@@ -1,4 +1,4 @@
-import { Bath, Cpu, FileText, Map, Settings, Shield, Shirt, type LucideIcon } from "lucide-react";
+import { Backpack, Bath, Cpu, FileText, Map, Settings, Shield, Shirt, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import type { CSSProperties } from "react";
 
@@ -53,6 +53,15 @@ export const APPS: AppDef[] = [
 		icon: Cpu,
 		href: "/electronics",
 		accent: { base: "oklch(0.55 0.15 145)", subtle: "oklch(0.95 0.03 145)" },
+	},
+	{
+		id: "gear",
+		group: "inventory",
+		name: "Gear",
+		description: "Water bottles, sunglasses, umbrellas, and other everyday things.",
+		icon: Backpack,
+		href: "/gear",
+		accent: { base: "oklch(0.6 0.13 55)", subtle: "oklch(0.95 0.035 60)" },
 	},
 	{
 		id: "documents",

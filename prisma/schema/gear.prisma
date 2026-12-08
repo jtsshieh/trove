@@ -1,0 +1,69 @@
+// Gear = everyday things that aren't clothing, toiletries or electronics: water
+// bottles, sunglasses, umbrellas, travel locks. Flat items with a `kind`, a brand,
+// a size ("20 oz"), the orders they came from, and photos, like an electronic.
+
+enum GearKind {
+  Drinkware // water bottles, tumblers, travel mugs
+  Eyewear // sunglasses, glasses cases
+  Travel // locks, neck pillows, packing aids
+  Outdoor // umbrellas, headlamps, trekking poles
+  Other
+}
+
+model Gear {
+  id String @id @default(cuid())
+
+  // What it is, without the brand ("Wide Mouth Water Bottle"); `line` is the
+  // maker's product line ("Flex Lid"), which names the item on its tile when set.
+  name String
+  line String?
+  kind GearKind @default(Other)
+
+  // The brand as typed; its logo is looked up by name.
+  brandName String? @map("brand_name")
+
+  model String?
+  color String?
+  // Free-form, since gear is sized many ways: "20 oz", "Large", "62 mm".
+  size  String?
+
+  // When it was bought or received: from a receipt where there is one.
+  acquiredAt DateTime? @map("acquired_at")
+  // Kept but not used day to day (long-term storage).
+  inStorage  Boolean   @default(false) @map("in_storage")
+
+  orders GearOrder[]
+
+  images   ItemImage[] // ordered photos; the first is the primary
+  quantity Int         @default(1)
+  notes    String?
+
+  order String @default("")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("gear")
+}
+
+// One order an item's units came from. Mirrors ElectronicOrder.
+model GearOrder {
+  id String @id @default(cuid())
+
+  gearId String @map("gear_id")
+  gear   Gear   @relation(fields: [gearId], references: [id], onDelete: Cascade)
+
+  retailer       String
+  orderNumber    String?   @map("order_number")
+  orderedAt      DateTime? @map("ordered_at")
+  quantity       Int       @default(1)
+  // What one unit cost, in cents of `currency`, after discounts.
+  unitPriceCents Int?      @map("unit_price_cents")
+  // The same unit's price before any sale or discount, when the receipt shows it.
+  listPriceCents Int?      @map("list_price_cents")
+  currency       String    @default("USD")
+
+  @@index([gearId])
+  @@map("gear_orders")
+}

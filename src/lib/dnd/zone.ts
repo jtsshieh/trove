@@ -15,7 +15,8 @@ export type ItemType =
 	| "trip-outfit" // a placed TripOutfit grouping (day → day moves it whole)
 	| "document" // a personal Document, reorderable in the documents list
 	| "bathroomProduct" // a bathroom product card, reorderable in the catalog
-	| "electronic"; // an electronic card, reorderable in the electronics list
+	| "electronic" // an electronic card, reorderable in the electronics list
+	| "gear"; // a gear card, reorderable in the gear list
 
 export type ZoneKind =
 	| "day" // clothing on a calendar/list day            owner = isoDay
@@ -34,7 +35,8 @@ export type ZoneKind =
 	| "closet" // wardrobe panel (drag source only)          owner = tripId
 	| "documents" // the reorderable personal documents list owner = userId
 	| "bathroomNature" // bathroom catalog grouped by nature  owner = BathroomNature
-	| "electronicKind"; // electronics list grouped by kind   owner = ElectronicKind
+	| "electronicKind" // electronics list grouped by kind   owner = ElectronicKind
+	| "gearKind"; // gear list grouped by kind               owner = GearKind
 
 export interface Zone {
 	kind: ZoneKind;

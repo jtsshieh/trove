@@ -22,11 +22,14 @@ model ItemImage {
   electronic        Electronic?      @relation(fields: [electronicId], references: [id], onDelete: Cascade)
   bathroomProductId String?          @map("bathroom_product_id")
   bathroomProduct   BathroomProduct? @relation(fields: [bathroomProductId], references: [id], onDelete: Cascade)
+  gearId            String?          @map("gear_id")
+  gear              Gear?            @relation(fields: [gearId], references: [id], onDelete: Cascade)
 
   @@index([clothingId, position])
   @@index([luggageId, position])
   @@index([containerId, position])
   @@index([electronicId, position])
   @@index([bathroomProductId, position])
+  @@index([gearId, position])
   @@map("item_images")
 }

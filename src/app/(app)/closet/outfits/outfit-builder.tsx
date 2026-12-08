@@ -20,7 +20,6 @@ import { cn } from "@/lib/utils";
 import { reorderOutfit } from "./_data/api";
 import type { OutfitWithItems } from "./_data/fetchers";
 import { outfitsQueryOptions } from "./_data/queries";
-import { AfterHydration } from "../_components/after-hydration";
 import { useRegisterOutfitCreate } from "./outfit-actions-context";
 import { AssignToDaysDialog } from "./_components/assign-to-days-dialog";
 import { DeleteOutfitDialog } from "./_components/delete-outfit-dialog";
@@ -90,11 +89,9 @@ export function OutfitBuilder({ wardrobe, trips }: { wardrobe: ClothingTypeWithC
 	return (
 		<>
 			{ordered.length > 0 && (
-				<AfterHydration>
-					<HeaderMeta>
-						{ordered.length} {ordered.length === 1 ? "outfit" : "outfits"}
-					</HeaderMeta>
-				</AfterHydration>
+				<HeaderMeta>
+					{ordered.length} {ordered.length === 1 ? "outfit" : "outfits"}
+				</HeaderMeta>
 			)}
 			{ordered.length === 0 ? (
 				<EmptyState

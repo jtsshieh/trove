@@ -4,7 +4,6 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 
 import { HeaderActions, HeaderMeta } from "@/components/app-shell/header-slots";
 
-import { AfterHydration } from "../../_components/after-hydration";
 import { BulkAddDialog } from "../bulk-add-dialog";
 import { CreateClothingDialog } from "../clothing-dialogs";
 import { brandsQueryOptions, clothingTypesQueryOptions } from "../_data/queries";
@@ -16,7 +15,7 @@ export function ClothesHeader() {
 	const pieces = types.reduce((sum, t) => sum + t.clothes.length, 0);
 
 	return (
-		<AfterHydration>
+		<>
 			{pieces > 0 && (
 				<HeaderMeta>
 					{pieces} {pieces === 1 ? "piece" : "pieces"}
@@ -26,6 +25,6 @@ export function ClothesHeader() {
 				<BulkAddDialog brands={brands} types={types} />
 				<CreateClothingDialog brands={brands} types={types} />
 			</HeaderActions>
-		</AfterHydration>
+		</>
 	);
 }

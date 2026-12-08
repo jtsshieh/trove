@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -16,9 +16,21 @@ export interface HeaderSlotTargets {
 
 export const HeaderSlotsContext = createContext<HeaderSlotTargets>({ meta: null, actions: null });
 
+const subscribe = () => () => {};
+
+/**
+ * Portals into the header, but only once the page has hydrated: the server
+ * renders no slot content, and a slot inside a streamed Suspense boundary
+ * would otherwise try to hydrate a portal the server never sent.
+ */
 function Slot({ target, children }: { target: keyof HeaderSlotTargets; children: React.ReactNode }) {
 	const el = useContext(HeaderSlotsContext)[target];
-	return el ? createPortal(children, el) : null;
+	const hydrated = useSyncExternalStore(
+		subscribe,
+		() => true,
+		() => false,
+	);
+	return hydrated && el ? createPortal(children, el) : null;
 }
 
 /** The page's buttons, shown on the right of the header's second row. */

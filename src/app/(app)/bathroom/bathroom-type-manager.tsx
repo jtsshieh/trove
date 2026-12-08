@@ -40,28 +40,28 @@ export function BathroomTypeManagerDialog() {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="outline" size="icon" />}>
+			<DialogTrigger render={<Button variant="outline" size="icon" aria-label="Product types" title="Product types" />}>
 				<Tags />
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Bathroom types</DialogTitle>
-					<DialogDescription>Your personal catalog of product types. Removing a type in use is blocked.</DialogDescription>
+					<DialogTitle>Product types</DialogTitle>
+					<DialogDescription>A type still in use can’t be removed.</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={onAdd} className="flex items-end gap-2">
 					<div className="flex flex-1 flex-col gap-1">
-						<Label>New type</Label>
-						<Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Conditioner" />
+						<Label className="sr-only">New type</Label>
+						<Input value={name} onChange={(event) => setName(event.target.value)} placeholder="New type, e.g. Conditioner" />
 					</div>
-					<Button type="submit" size="icon" loading={createType.isPending}>
-						<Plus />
+					<Button type="submit" loading={createType.isPending} disabled={!name.trim()}>
+						<Plus /> Add
 					</Button>
 				</form>
-				<div className="flex flex-col gap-1">
+				<div className="-mx-1 flex max-h-72 flex-col overflow-y-auto">
 					{(types ?? []).map((type) => (
 						<TypeRow key={type.id} type={type} onDelete={(value) => deleteType.mutate(value)} busy={deleteType.isPending} />
 					))}
-					{types && types.length === 0 && <p className="text-muted-foreground text-sm">No types yet.</p>}
+					{types && types.length === 0 && <p className="text-body text-muted-foreground px-1">No types yet.</p>}
 				</div>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => setOpen(false)}>
@@ -75,9 +75,16 @@ export function BathroomTypeManagerDialog() {
 
 function TypeRow({ type, onDelete, busy }: { type: BathroomType; onDelete: (name: string) => void; busy: boolean }) {
 	return (
-		<div className="flex items-center justify-between gap-2 rounded-md border px-3 py-1.5">
-			<span className="truncate text-sm">{type.name}</span>
-			<Button size="icon-sm" variant="ghost" disabled={busy} onClick={() => onDelete(type.name)} aria-label={`Delete ${type.name}`}>
+		<div className="group/type flex items-center justify-between gap-2 rounded-[9px] py-1 pr-1 pl-2.5 transition-colors hover:bg-accent">
+			<span className="text-body truncate">{type.name}</span>
+			<Button
+				size="icon-sm"
+				variant="ghost"
+				className="hover:text-destructive hover:bg-destructive/10"
+				disabled={busy}
+				onClick={() => onDelete(type.name)}
+				aria-label={`Delete ${type.name}`}
+			>
 				<Trash />
 			</Button>
 		</div>

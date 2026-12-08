@@ -50,7 +50,7 @@ export function ProvisionTile({
 					className={cn(
 						"group/tile raised relative flex cursor-grab items-center gap-1 rounded-xl p-1 pr-2 active:cursor-grabbing active:scale-[0.98]",
 						"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
-						isDragging && "opacity-40",
+						isDragging && "drag-lift",
 						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 					)}
 				>

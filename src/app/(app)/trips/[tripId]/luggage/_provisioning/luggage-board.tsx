@@ -197,10 +197,10 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 	// move and reconciles the optimistic order). `invalidate` runs whether the call
 	// succeeds or fails, so a failure rolls the optimistic UI back to server truth.
 	const persist = React.useCallback(
-		async (call: () => Promise<unknown>, ok: string, fail: string) => {
+		async (call: () => Promise<unknown>, ok: string | null, fail: string) => {
 			try {
 				await call();
-				toast.success(ok);
+				if (ok) toast.success(ok);
 			} catch {
 				toast.error(fail);
 			} finally {
@@ -218,7 +218,7 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 			if (type === "suitcase") {
 				if (!sameZone) return;
 				const rank = rankForNeighbors(destItems as CardEntry[], index, (c) => c.tripOrder ?? "");
-				void persist(() => changeLuggageProvisionTripOrder(id, rank), "Reordered", "Could not reorder suitcase");
+				void persist(() => changeLuggageProvisionTripOrder(id, rank), null, "Could not reorder suitcase");
 				return;
 			}
 
@@ -233,7 +233,7 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 								luggageProvisionId: null,
 								luggageOrder: null,
 							}),
-						"Moved",
+						null,
 						"Could not remove from suitcase",
 					);
 				} else {
@@ -243,7 +243,7 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 								luggageProvisionId: null,
 								luggageOrder: null,
 							}),
-						"Moved",
+						null,
 						"Could not remove from suitcase",
 					);
 				}
@@ -307,7 +307,7 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 							luggageProvisionId: null,
 							luggageOrder: null,
 						}),
-					"Moved",
+					null,
 					"Could not remove from suitcase",
 				);
 			} else {
@@ -317,7 +317,7 @@ export function LuggageBoard({ tripId, board }: { tripId: string; board: Luggage
 							luggageProvisionId: null,
 							luggageOrder: null,
 						}),
-					"Moved",
+					null,
 					"Could not remove from suitcase",
 				);
 			}
@@ -532,7 +532,7 @@ function SuitcaseCard({
 			ref={dragRef}
 			data-testid="suitcase-card"
 			data-name={suitcase.luggage.name}
-			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "opacity-40")}
+			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "drag-lift")}
 		>
 			<header className="flex items-center gap-2">
 				<span

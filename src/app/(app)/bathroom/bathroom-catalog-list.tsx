@@ -73,7 +73,6 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 			void (async () => {
 				try {
 					await reorderBathroomProduct(drop.id, order);
-					toast.success("Reordered");
 				} catch {
 					toast.error("Could not reorder");
 				} finally {
@@ -169,7 +168,7 @@ function BathroomProductCard({ product, index, order, zone }: { product: Bathroo
 					<div
 						className={cn(
 							"card-surface group/product relative flex h-full flex-col gap-3 rounded-[16px] p-3 transition-[box-shadow,opacity,transform] duration-(--dur-fast) hover:shadow-(--shadow-card-hover)",
-							isDragging && "opacity-50",
+							isDragging && "drag-lift",
 							isDropTarget && "ring-brand/40 ring-2",
 						)}
 					>

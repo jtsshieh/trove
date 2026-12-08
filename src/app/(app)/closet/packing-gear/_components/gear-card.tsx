@@ -44,7 +44,7 @@ export function GearCard({
 			className={cn(
 				"group/gear card-surface relative flex animate-rise cursor-pointer flex-col overflow-hidden rounded-xl text-left outline-none select-none",
 				"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-0.5 hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.98]",
-				isDragging && "opacity-40",
+				isDragging && "drag-lift",
 			)}
 		>
 			<div className="relative aspect-square w-full overflow-hidden bg-[linear-gradient(160deg,var(--brand-subtle),color-mix(in_oklch,var(--brand)_12%,white))]">

@@ -63,7 +63,6 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 			void (async () => {
 				try {
 					await reorderClothing(drop.id, order);
-					toast.success("Reordered");
 				} catch {
 					toast.error("Could not reorder");
 				} finally {
@@ -184,7 +183,7 @@ function WardrobeCard({
 					className={cn(
 						"group/wardrobe card-surface relative flex animate-rise cursor-pointer flex-col overflow-hidden rounded-xl text-left outline-none select-none",
 						"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-0.5 hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.98]",
-						isDragging && "opacity-40",
+						isDragging && "drag-lift",
 						isDropTarget && "ring-2 ring-brand/40",
 					)}
 				>

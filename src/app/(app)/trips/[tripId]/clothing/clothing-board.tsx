@@ -179,11 +179,11 @@ export function ClothingBoard({
 	// call succeeds or fails, so a rejected move rolls the optimistic UI back to
 	// server truth. A soft `{ type: 'error' }` result (e.g. exclusivity) is surfaced.
 	const persist = useCallback(
-		async (call: () => Promise<unknown>, ok: string, fail: string) => {
+		async (call: () => Promise<unknown>, ok: string | null, fail: string) => {
 			try {
 				const res = (await call()) as { type?: string; message?: string } | undefined;
 				if (res?.type === "error") toast.error(res.message ?? fail);
-				else toast.success(res?.message ?? ok);
+				else if (ok) toast.success(res?.message ?? ok);
 			} catch {
 				toast.error(fail);
 			} finally {
@@ -248,12 +248,12 @@ export function ClothingBoard({
 			if (drop.type === "trip-outfit") {
 				const rank = rankForNeighbors(drop.destItems, drop.index, entryRank);
 				if (drop.sameZone) {
-					void persist(() => changeTripOutfitOrder(drop.id, rank), "Reordered", "Could not reorder outfit");
+					void persist(() => changeTripOutfitOrder(drop.id, rank), null, "Could not reorder outfit");
 					return;
 				}
 				const day = dayOf(drop.toZone);
 				if (!day) return;
-				void persist(() => moveTripOutfitToDay(drop.id, { day, order: rank }), "Moved outfit", "Could not move outfit");
+				void persist(() => moveTripOutfitToDay(drop.id, { day, order: rank }), null, "Could not move outfit");
 				return;
 			}
 
@@ -263,7 +263,7 @@ export function ClothingBoard({
 			if (!placement) return;
 			const rank = rankForNeighbors(drop.destItems, drop.index, entryRank);
 			if (drop.sameZone) {
-				void persist(() => changeClothingProvisionDayOrder(drop.id, rank), "Reordered", "Could not reorder");
+				void persist(() => changeClothingProvisionDayOrder(drop.id, rank), null, "Could not reorder");
 			} else {
 				void persist(
 					() =>
@@ -273,7 +273,7 @@ export function ClothingBoard({
 							tripOutfitId: placement.tripOutfitId ?? undefined,
 							dayOrder: rank,
 						}),
-					"Moved",
+					null,
 					"Could not move piece",
 				);
 			}

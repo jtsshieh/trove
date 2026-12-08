@@ -48,7 +48,7 @@ export function OutfitGroup({
 	const [expanded, setExpanded] = useState(true);
 
 	return (
-		<div ref={dragRef} data-testid="outfit-group" data-outfit-id={outfit.id} className={cn(isDragging && "opacity-50", className)}>
+		<div ref={dragRef} data-testid="outfit-group" data-outfit-id={outfit.id} className={cn(isDragging && "drag-lift", className)}>
 			<DropZone
 				zone={zone}
 				accepts={["clothing"]}

@@ -125,10 +125,10 @@ export function EssentialsBoard({
 	// move and reconciles the optimistic order). `invalidate` runs whether the call
 	// succeeds or fails, so a failure rolls the optimistic UI back to server truth.
 	const persist = React.useCallback(
-		async (call: () => Promise<unknown>, ok: string, fail: string) => {
+		async (call: () => Promise<unknown>, ok: string | null, fail: string) => {
 			try {
 				await call();
-				toast.success(ok);
+				if (ok) toast.success(ok);
 			} catch {
 				toast.error(fail);
 			} finally {
@@ -250,7 +250,7 @@ export function EssentialsBoard({
 			const { id, toZone, destItems, index, sameZone } = drop;
 			const rank = rankForNeighbors(destItems, index, (p) => p.dayOrder);
 			if (sameZone) {
-				void persist(() => changeEssentialProvisionDayOrder(id, rank), "Reordered", "Could not reorder essential");
+				void persist(() => changeEssentialProvisionDayOrder(id, rank), null, "Could not reorder essential");
 				return;
 			}
 			// Cross-app / cross-subgroup are blocked at the accept level, so the
@@ -262,7 +262,7 @@ export function EssentialsBoard({
 						tripEssentialGroupId: destGroupId,
 						dayOrder: rank,
 					}),
-				"Moved",
+				null,
 				"Could not move essential",
 			);
 		},
@@ -446,7 +446,7 @@ function StackTile({
 					className={cn(
 						"raised flex cursor-grab items-center gap-1 rounded-xl p-1 active:cursor-grabbing",
 						"transition-[box-shadow,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
-						isDragging && "opacity-40",
+						isDragging && "drag-lift",
 						isPending && "opacity-60",
 						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 					)}

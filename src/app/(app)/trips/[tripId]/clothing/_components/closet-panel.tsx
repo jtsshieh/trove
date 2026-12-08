@@ -215,7 +215,7 @@ function ClosetOutfit({ outfit, zone }: { outfit: OutfitWithItems; zone: Zone })
 					aria-label={`Drag ${outfit.name} onto a day`}
 					className={cn(
 						"group/outfit raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex cursor-grab touch-none items-center gap-2 rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) active:scale-[0.98] active:cursor-grabbing",
-						isDragging && "opacity-50",
+						isDragging && "drag-lift",
 					)}
 				>
 					<div className="bg-muted text-muted-foreground relative size-10 shrink-0 overflow-hidden rounded-lg">
@@ -332,7 +332,7 @@ function ClosetPiece({
 						aria-label={`Drag ${name} onto the board`}
 						className={cn(
 							"group/closet raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex cursor-grab touch-none items-center gap-1 rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) active:scale-[0.98] active:cursor-grabbing",
-							isDragging && "opacity-50",
+							isDragging && "drag-lift",
 							fullyUsed && "opacity-60",
 						)}
 					>

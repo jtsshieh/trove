@@ -4,7 +4,7 @@ import { CollisionPriority } from "@dnd-kit/abstract";
 import { pointerIntersection } from "@dnd-kit/collision";
 import { DragDropProvider, useDragDropMonitor, useDraggable, useDroppable, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { encodeZone, type AcceptPredicate, type ItemData, type ItemType, type Zone, type ZoneData } from "@/lib/dnd/zone";
 
@@ -160,8 +160,18 @@ export function DragBoard({
 	onDragOver?: (event: DragOverEvent) => void;
 	children: ReactNode;
 }) {
+	// Arrival animations stop once this board has been dragged on (see
+	// globals.css), and resume on the next page.
+	useEffect(() => () => void delete document.documentElement.dataset.dndActive, []);
+	const handleDragStart = useCallback(
+		(event: DragStartEvent) => {
+			document.documentElement.dataset.dndActive = "";
+			onDragStart?.(event);
+		},
+		[onDragStart],
+	);
 	return (
-		<DragDropProvider onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
+		<DragDropProvider onDragStart={handleDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
 			{children}
 		</DragDropProvider>
 	);

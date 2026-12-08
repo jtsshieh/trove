@@ -229,10 +229,10 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 	// move and reconciles the optimistic order). `invalidate` runs whether the call
 	// succeeds or fails, so a failure rolls the optimistic UI back to server truth.
 	const persist = React.useCallback(
-		async (call: () => Promise<unknown>, ok: string, fail: string) => {
+		async (call: () => Promise<unknown>, ok: string | null, fail: string) => {
 			try {
 				await call();
-				toast.success(ok);
+				if (ok) toast.success(ok);
 			} catch {
 				toast.error(fail);
 			} finally {
@@ -250,7 +250,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 			if (type === "container") {
 				if (!sameZone) return;
 				const rank = rankForNeighbors(destItems as CardItem[], index, (c) => c.tripOrder ?? "");
-				void persist(() => changeContainerProvisionTripOrder(id, rank), "Reordered", "Could not reorder container");
+				void persist(() => changeContainerProvisionTripOrder(id, rank), null, "Could not reorder container");
 				return;
 			}
 
@@ -261,7 +261,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 				if (fromZone.kind === "closet") return; // pool reorder isn't persisted
 				void persist(
 					() => (kind === "clothing" ? deleteClothingProvisionFromContainer : deleteEssentialProvisionFromContainer)(id),
-					"Moved",
+					null,
 					"Could not unpack item",
 				);
 				return;
@@ -270,11 +270,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 			// Dropped into the Containerless card → mark direct-to-luggage.
 			if (toZone.kind === "containerless") {
 				if (fromZone.kind === "containerless") return; // within-card order not kept
-				void persist(
-					() => (kind === "clothing" ? setClothingProvisionContainerless : setEssentialProvisionContainerless)(id),
-					"Moved to direct-to-luggage",
-					"Could not move item",
-				);
+				void persist(() => (kind === "clothing" ? setClothingProvisionContainerless : setEssentialProvisionContainerless)(id), null, "Could not move item");
 				return;
 			}
 
@@ -284,7 +280,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 			if (sameZone) {
 				void persist(
 					() => (kind === "clothing" ? changeClothingProvisionContainerOrder : changeEssentialProvisionContainerOrder)(id, rank),
-					"Reordered",
+					null,
 					"Could not reorder",
 				);
 			} else {
@@ -294,7 +290,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 							containerProvisionId,
 							containerOrder: rank,
 						}),
-					"Moved",
+					null,
 					"Could not move item",
 				);
 			}
@@ -339,7 +335,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 			});
 			void persist(
 				() => (item.type === "clothing" ? deleteClothingProvisionFromContainer : deleteEssentialProvisionFromContainer)(item.id),
-				"Moved",
+				null,
 				"Could not unpack item",
 			);
 		},
@@ -578,7 +574,7 @@ function ContainerCard({
 			ref={dragRef}
 			data-testid="container-card"
 			data-name={name}
-			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "opacity-40")}
+			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "drag-lift")}
 		>
 			<div className="flex items-center gap-2">
 				<span

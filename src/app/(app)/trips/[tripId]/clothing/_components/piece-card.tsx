@@ -80,7 +80,7 @@ export function PieceCard({
 						aria-label={`Drag ${name}`}
 						className={cn(
 							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] relative cursor-grab rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
-							isDragging && "opacity-40",
+							isDragging && "drag-lift",
 							// Dropping onto an occupied day targets a piece (insert-before) —
 							// show the same brand droptarget ring as the empty drop zone.
 							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
@@ -127,7 +127,7 @@ export function PieceCard({
 						aria-label={`Drag ${name}`}
 						className={cn(
 							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex max-w-full min-w-0 cursor-grab items-center gap-1 rounded-xl py-1 pr-0.5 pl-1 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
-							isDragging && "opacity-40",
+							isDragging && "drag-lift",
 							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 						)}
 					>

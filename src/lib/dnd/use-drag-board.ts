@@ -178,6 +178,9 @@ export function useDragBoard<T extends { id: string }>(opts: {
 				// Origin captured at drag start — `data.zone` and dnd-kit's `initialGroup`
 				// both report the post-move destination here.
 				const fromKey = originKey.current ?? toKey;
+				// Dropped back where it started: nothing to save.
+				const before = snapshot.current[toKey];
+				if (fromKey === toKey && before?.length === destItems.length && before.every((it, i) => it.id === destItems[i].id)) return;
 				onSortableDrop?.(
 					{
 						id,

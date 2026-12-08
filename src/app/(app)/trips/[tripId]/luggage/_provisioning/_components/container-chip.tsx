@@ -40,7 +40,7 @@ export function ContainerChip({
 			ref={dragRef}
 			className={cn(
 				"group/chip raised flex items-center gap-1 rounded-xl p-1.5 transition-[box-shadow,transform] duration-(--dur-fast) ease-(--ease-out)",
-				isDragging && "opacity-50",
+				isDragging && "drag-lift",
 			)}
 		>
 			<button

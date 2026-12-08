@@ -72,7 +72,6 @@ export function ElectronicsList({ electronics }: ElectronicsListProps) {
 			void (async () => {
 				try {
 					await reorderElectronic(drop.id, order);
-					toast.success("Reordered");
 				} catch {
 					toast.error("Could not reorder");
 				} finally {
@@ -166,7 +165,7 @@ function ElectronicCard({ electronic, index, zone }: { electronic: ElectronicWit
 					<div
 						className={cn(
 							"card-surface group/electronic relative flex h-full flex-col gap-2.5 rounded-[16px] p-3 transition-[box-shadow,opacity] duration-(--dur-fast) hover:shadow-(--shadow-card-hover)",
-							isDragging && "opacity-50",
+							isDragging && "drag-lift",
 							isDropTarget && "ring-brand/40 ring-2",
 						)}
 					>

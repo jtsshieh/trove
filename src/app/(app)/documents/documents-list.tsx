@@ -49,7 +49,6 @@ export function DocumentsList({ documents }: DocumentsListProps) {
 			void (async () => {
 				try {
 					await reorderDocument(drop.id, order);
-					toast.success("Reordered");
 				} catch {
 					toast.error("Could not reorder");
 				} finally {
@@ -151,7 +150,7 @@ function DocumentRow({ document, index, zone }: { document: Document; index: num
 					<div
 						className={cn(
 							"group/document flex items-center gap-3 rounded-[11px] px-1.5 py-1.5 transition-[background,opacity] duration-(--dur-fast) hover:bg-accent/70",
-							isDragging && "opacity-50",
+							isDragging && "drag-lift",
 							isDropTarget && "bg-accent",
 						)}
 					>

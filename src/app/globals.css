@@ -344,6 +344,22 @@
 	animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* Drag and drop. The held tile is what's under your hand, so it stays at full
+   strength and lifts instead of fading. Once a board has been dragged on,
+   arrival animations are off: a tile React remounts mid-drag would otherwise
+   replay its rise and flash. */
+@utility drag-lift {
+	box-shadow:
+		0 16px 32px -12px color-mix(in oklab, var(--brand) 30%, rgb(0 0 0 / 0.35)),
+		0 0 0 1px color-mix(in oklab, var(--brand) 35%, transparent);
+}
+[data-dnd-dragging] {
+	cursor: grabbing;
+}
+:root[data-dnd-active] .animate-rise {
+	animation: none;
+}
+
 /* A progress bar filling from empty to its value (set --fill on the bar). */
 @keyframes fill {
 	from {

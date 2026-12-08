@@ -1,54 +1,38 @@
 "use client";
 
-import { Shirt } from "lucide-react";
-
+import { PieceThumb } from "@/app/(app)/closet/clothing/_components/piece-thumb";
 import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
-import type { OutfitWithItems } from "../_data/fetchers";
+/** The bits of a piece a cover needs. */
+export interface MontagePiece {
+	id: string;
+	imageKey: string | null;
+	color: string | null;
+}
 
 /**
- * Picture-forward cover for an outfit. Uses the explicit cover photo when set,
- * otherwise stitches a montage from the pieces' photos so the library stays
- * visual even before a cover is chosen.
+ * Picture-forward cover for an outfit: its cover photo when it has one,
+ * otherwise a tiled montage of the pieces (photos, or paint chips of their
+ * colours), so every outfit reads at a glance.
  */
-export function OutfitMontage({ outfit, className }: { outfit: OutfitWithItems; className?: string }) {
-	if (outfit.imageKey) {
+export function OutfitMontage({ imageKey, pieces, className }: { imageKey?: string | null; pieces: MontagePiece[]; className?: string }) {
+	if (imageKey) {
 		return (
-			<div className={cn("relative overflow-hidden bg-muted", className)} aria-hidden>
+			<div className={cn("relative overflow-hidden bg-white", className)} aria-hidden>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img src={imageSrc(outfit.imageKey)} alt="" loading="lazy" className="size-full object-cover" />
+				<img src={imageSrc(imageKey)} alt="" loading="lazy" draggable={false} className="size-full object-contain" />
 			</div>
 		);
 	}
 
-	const photos = outfit.items
-		.map((item) => item.clothing.imageKey)
-		.filter((key): key is string => Boolean(key))
-		.slice(0, 4);
-
-	if (photos.length === 0) {
-		return (
-			<div className={cn("flex items-center justify-center bg-muted text-muted-foreground", className)} aria-hidden>
-				<Shirt className="size-1/4 opacity-30" />
-			</div>
-		);
-	}
+	const shown = pieces.slice(0, 4);
+	if (shown.length === 0) return <PieceThumb className={className} />;
 
 	return (
-		<div className={cn("grid gap-px overflow-hidden bg-border", photos.length === 1 ? "grid-cols-1" : "grid-cols-2", className)} aria-hidden>
-			{photos.map((key, i) => (
-				<div
-					key={key}
-					className={cn(
-						"relative bg-muted",
-						// a lone third photo spans the full bottom row
-						photos.length === 3 && i === 2 && "col-span-2",
-					)}
-				>
-					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img src={imageSrc(key)} alt="" loading="lazy" className="size-full object-cover" />
-				</div>
+		<div className={cn("grid gap-px overflow-hidden bg-white", shown.length === 1 ? "grid-cols-1" : "grid-cols-2", className)} aria-hidden>
+			{shown.map((piece, i) => (
+				<PieceThumb key={piece.id} imageKey={piece.imageKey} color={piece.color} className={cn("size-full", shown.length === 3 && i === 2 && "col-span-2")} />
 			))}
 		</div>
 	);

@@ -1,70 +1,80 @@
 "use client";
 
 import type { Clothing } from "@/generated/prisma/client";
-import { ImageDown, Plus, Shirt, X } from "lucide-react";
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { Check, GripVertical, ImageUp, RotateCcw, Search, Shirt, Trash2, X } from "lucide-react";
+import { AnimatePresence, motion, Reorder, useReducedMotion } from "motion/react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
+import { PieceThumb } from "@/app/(app)/closet/clothing/_components/piece-thumb";
+import type { ClothingTypeWithClothes } from "@/app/(app)/closet/clothing/_data/api";
+import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ImageUpload } from "@/components/image-upload";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ItemDisplay } from "@/components/ui/item-display";
-import type { MultiSelectGroup } from "@/components/ui/multi-select-command";
-import { MultiSelectGallery } from "@/components/ui/multi-select-gallery";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
-import { cn, focusOnMount } from "@/lib/utils";
-
-/** Per-piece placement on the cover canvas — center (0–1) + width fraction. */
-interface CoverSpot {
-	x: number;
-	y: number;
-	scale: number;
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-/** Checkerboard fill to signal a transparent cover background. */
-const CHECKER = "repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 50% / 16px 16px";
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-	return new Promise((resolve, reject) => {
-		const img = new Image();
-		img.onload = () => resolve(img);
-		img.onerror = reject;
-		img.src = src;
-	});
-}
+import { GLIDE, INSTANT, POP } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 import type { OutfitWithItems } from "../_data/fetchers";
 import { useAddOutfitItem, useCreateOutfit, useEditOutfit, useRemoveOutfitItem } from "../_data/mutations";
+import { CoverComposer, useCoverArrangement } from "./cover-composer";
+import { OutfitMontage } from "./outfit-montage";
+
+type Category = "all" | "Top" | "Bottom" | "Accessory";
+
+const CATEGORIES: { value: Category; label: string }[] = [
+	{ value: "all", label: "All" },
+	{ value: "Top", label: "Tops" },
+	{ value: "Bottom", label: "Bottoms" },
+	{ value: "Accessory", label: "Accessories" },
+];
+
+/** "Hoodie, Chinos & Sneakers": a name from the pieces' types, for when the user doesn't give one. */
+export function autoOutfitName(pieces: Clothing[]): string {
+	const types = [...new Set(pieces.map((p) => p.typeName))];
+	if (types.length === 0) return "Outfit";
+	const shown = types.slice(0, 3);
+	if (types.length > 3) return `${shown.join(", ")} +${types.length - 3}`;
+	return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} & ${shown.at(-1)}`;
+}
 
 interface OutfitEditorDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** Omit for "create"; pass to edit an existing template. */
+	/** Omit to create; pass to edit an existing outfit. */
 	outfit?: OutfitWithItems;
-	wardrobe: Clothing[];
+	wardrobe: ClothingTypeWithClothes[];
+	/** Edit mode: ask to delete this outfit (the parent owns the confirmation). */
+	onDelete?: (outfit: OutfitWithItems) => void;
 }
 
-/** Compose or refine a reusable outfit template — cover, name, and its pieces. */
-export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: OutfitEditorDialogProps) {
+/**
+ * Build an outfit: tap pieces in the wardrobe on the left (search, filter by
+ * Tops / Bottoms / Accessories) and watch the look assemble on the right, where
+ * pieces can be dragged into order or removed. The name is optional: leave it
+ * and the outfit is named after its pieces. A cover is composed from the pieces'
+ * photos automatically; arrange it or upload one if you like.
+ */
+export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDelete }: OutfitEditorDialogProps) {
 	const isEdit = Boolean(outfit);
+	const reduce = useReducedMotion();
 	const createOutfit = useCreateOutfit();
 	const editOutfit = useEditOutfit();
 	const addOutfitItem = useAddOutfitItem();
 	const removeOutfitItem = useRemoveOutfitItem();
-	// `saving` spans the whole save flow (auto-compose + the writes) so the form
-	// stays disabled across the async cover composition too, not just the mutation.
 	const [saving, setSaving] = useState(false);
-	const pending = saving || createOutfit.isPending || editOutfit.isPending || addOutfitItem.isPending || removeOutfitItem.isPending;
+	const pending = saving || createOutfit.isPending || editOutfit.isPending;
 
 	const [name, setName] = useState("");
 	const [imageKey, setImageKey] = useState<string | null>(null);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
+	const [query, setQuery] = useState("");
+	const [category, setCategory] = useState<Category>("all");
+	const [uploading, setUploading] = useState(false);
+	const uploadRef = useRef<HTMLInputElement>(null);
 
 	// Seed the form whenever the dialog opens (or its target outfit changes).
 	const [seededFor, setSeededFor] = useState<{ open: boolean; outfit: typeof outfit } | null>(null);
@@ -74,155 +84,48 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 			setName(outfit?.name ?? "");
 			setImageKey(outfit?.imageKey ?? null);
 			setSelectedIds(outfit?.items.map((item) => item.clothingId) ?? []);
+			setQuery("");
+			setCategory("all");
 		}
 	}
 
-	const byId = useMemo(() => new Map(wardrobe.map((piece) => [piece.id, piece])), [wardrobe]);
+	const categoryOf = useMemo(() => new Map(wardrobe.map((t) => [t.name, t.category as Category])), [wardrobe]);
+	const byId = useMemo(() => new Map(wardrobe.flatMap((t) => t.clothes).map((c) => [c.id, c])), [wardrobe]);
+	const selected = selectedIds.map((id) => byId.get(id)).filter((piece): piece is Clothing => Boolean(piece));
+	const selectedSet = new Set(selectedIds);
+	const arrangement = useCoverArrangement(selected);
+	const suggestedName = autoOutfitName(selected);
 
-	const groups = useMemo<MultiSelectGroup<Clothing>[]>(() => {
-		const buckets = new Map<string, Clothing[]>();
-		for (const piece of wardrobe) {
-			const list = buckets.get(piece.typeName) ?? [];
-			list.push(piece);
-			buckets.set(piece.typeName, list);
+	const q = query.trim().toLowerCase();
+	const groups = wardrobe
+		.filter((t) => t.clothes.length > 0 && (category === "all" || t.category === category))
+		.map((t) => ({ name: t.name, pieces: q ? t.clothes.filter((c) => generateClothingName(c).toLowerCase().includes(q)) : t.clothes }))
+		.filter((g) => g.pieces.length > 0);
+	const counts = useMemo(() => {
+		const map: Record<Category, number> = { all: 0, Top: 0, Bottom: 0, Accessory: 0 };
+		for (const t of wardrobe) {
+			map.all += t.clothes.length;
+			map[t.category as Category] += t.clothes.length;
 		}
-		return [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([heading, items]) => ({ heading, items }));
+		return map;
 	}, [wardrobe]);
 
-	const selectedPieces = selectedIds.map((id) => byId.get(id)).filter((piece): piece is Clothing => Boolean(piece));
-
-	// --- Cover composer: arrange the chosen pieces' photos into a cover image. ---
-	const composablePieces = selectedPieces.filter((p) => p.imageKey);
-	const composerRef = useRef<HTMLDivElement>(null);
-	const dragRef = useRef<{
-		id: string;
-		mode: "move" | "resize";
-		sx: number;
-		sy: number;
-		spot: CoverSpot;
-		side: number;
-	} | null>(null);
-	const [spots, setSpots] = useState<Record<string, CoverSpot>>({});
-	const [order, setOrder] = useState<string[]>([]);
-	const [coverBg, setCoverBg] = useState<string>("transparent");
-	const [composing, setComposing] = useState(false);
-
-	// Seed a starting spot (grid) for each chosen piece, keeping any the user has
-	// moved and dropping ones no longer selected.
-	const [spotsSeededFor, setSpotsSeededFor] = useState<{ selectedIds: string[]; wardrobe: Clothing[] } | null>(null);
-	if (spotsSeededFor?.selectedIds !== selectedIds || spotsSeededFor.wardrobe !== wardrobe) {
-		setSpotsSeededFor({ selectedIds, wardrobe });
-		const ids = selectedPieces.filter((p) => p.imageKey).map((p) => p.id);
-		setOrder((prev) => {
-			const kept = prev.filter((id) => ids.includes(id));
-			return [...kept, ...ids.filter((id) => !kept.includes(id))];
-		});
-		setSpots((prev) => {
-			const cols = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
-			const rows = Math.max(1, Math.ceil(ids.length / cols));
-			const scale = Math.min(0.5, 0.92 / cols);
-			const next: Record<string, CoverSpot> = {};
-			ids.forEach((id, i) => {
-				next[id] = prev[id] ?? {
-					x: ((i % cols) + 0.5) / cols,
-					y: (Math.floor(i / cols) + 0.5) / rows,
-					scale,
-				};
-			});
-			return next;
-		});
+	function toggle(id: string) {
+		setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 	}
 
-	function bringFront(id: string) {
-		setOrder((prev) => [...prev.filter((x) => x !== id), id]);
-	}
-
-	function startSpotDrag(e: PointerEvent<HTMLElement>, id: string, mode: "move" | "resize") {
-		e.stopPropagation();
-		const side = composerRef.current?.getBoundingClientRect().width ?? 1;
-		const spot = spots[id];
-		if (!spot) return;
-		if (mode === "move") bringFront(id);
-		dragRef.current = { id, mode, sx: e.clientX, sy: e.clientY, spot, side };
-		e.currentTarget.setPointerCapture(e.pointerId);
-	}
-
-	function onSpotMove(e: PointerEvent<HTMLElement>) {
-		const d = dragRef.current;
-		if (!d) return;
-		const dx = (e.clientX - d.sx) / d.side;
-		const dy = (e.clientY - d.sy) / d.side;
-		setSpots((prev) => {
-			const cur = prev[d.id];
-			if (!cur) return prev;
-			if (d.mode === "move") {
-				return {
-					...prev,
-					[d.id]: {
-						...cur,
-						x: clamp(d.spot.x + dx, 0, 1),
-						y: clamp(d.spot.y + dy, 0, 1),
-					},
-				};
-			}
-			return {
-				...prev,
-				[d.id]: { ...cur, scale: clamp(d.spot.scale + (dx + dy), 0.1, 1.4) },
-			};
-		});
-	}
-
-	function onSpotUp(e: PointerEvent<HTMLElement>) {
-		dragRef.current = null;
+	async function onUpload(event: ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (!file) return;
+		setUploading(true);
 		try {
-			e.currentTarget.releasePointerCapture(e.pointerId);
+			setImageKey(await uploadImageFile(file));
 		} catch {
-			/* already released */
+			toast.error("Upload failed");
+		} finally {
+			setUploading(false);
 		}
-	}
-
-	/** Render the arrangement (optional background + pieces) to a webp File. */
-	async function composeCover(): Promise<File | null> {
-		const ids = order.filter((id) => byId.get(id)?.imageKey && spots[id]);
-		if (ids.length === 0) return null;
-		const S = 1024;
-		const canvas = document.createElement("canvas");
-		canvas.width = S;
-		canvas.height = S;
-		const ctx = canvas.getContext("2d");
-		if (!ctx) return null;
-		if (coverBg !== "transparent") {
-			ctx.fillStyle = coverBg;
-			ctx.fillRect(0, 0, S, S);
-		}
-		for (const id of ids) {
-			const piece = byId.get(id)!;
-			const spot = spots[id]!;
-			const img = await loadImage(imageSrc(piece.imageKey!));
-			const side = spot.scale * S;
-			ctx.drawImage(img, spot.x * S - side / 2, spot.y * S - side / 2, side, side);
-		}
-		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
-		return blob ? new File([blob], "cover.webp", { type: "image/webp" }) : null;
-	}
-
-	function useArrangementAsCover() {
-		setComposing(true);
-		(async () => {
-			try {
-				const composed = await composeCover();
-				if (!composed) {
-					toast.error("Add pieces with photos to compose a cover");
-					return;
-				}
-				setImageKey(await uploadImageFile(composed));
-				toast.success("Cover updated");
-			} catch {
-				toast.error("Could not compose the cover");
-			} finally {
-				setComposing(false);
-			}
-		})();
 	}
 
 	function close() {
@@ -231,50 +134,41 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 	}
 
 	async function save() {
-		const trimmed = name.trim();
-		if (!trimmed) {
-			toast.error("Name your outfit");
-			return;
-		}
 		if (selectedIds.length === 0) {
-			toast.error("Add at least one piece");
+			toast.error("Pick at least one piece");
 			return;
 		}
-
+		const finalName = name.trim() || suggestedName;
 		setSaving(true);
 		try {
-			// No cover set yet but the pieces have photos → auto-compose one.
-			let cover = imageKey ?? undefined;
-			if (!cover && composablePieces.length > 0) {
+			// A chosen cover stays; otherwise compose one from the arrangement.
+			let cover: string | null = imageKey;
+			if (!cover && arrangement.photographed.length > 0) {
 				try {
-					const composed = await composeCover();
+					const composed = await arrangement.compose();
 					if (composed) cover = await uploadImageFile(composed);
 				} catch {
-					/* fall through with no cover */
+					/* save without a cover */
 				}
 			}
 
 			if (!outfit) {
-				await createOutfit.mutateAsync({
-					name: trimmed,
-					imageKey: cover,
-					clothingIds: selectedIds,
-				});
+				await createOutfit.mutateAsync({ name: finalName, imageKey: cover ?? undefined, clothingIds: selectedIds });
 				onOpenChange(false);
 				return;
 			}
 
-			// Edit: sync the name/cover and reconcile the piece set.
-			const current = new Set(outfit.items.map((item) => item.clothingId));
-			const next = new Set(selectedIds);
-			await editOutfit.mutateAsync({
-				id: outfit.id,
-				input: { name: trimmed, imageKey: cover ?? null },
-			});
-			await Promise.all([
-				...selectedIds.filter((id) => !current.has(id)).map((id) => addOutfitItem.mutateAsync({ id: outfit.id, input: { clothingId: id } })),
-				...[...current].filter((id) => !next.has(id)).map((id) => removeOutfitItem.mutateAsync({ id: outfit.id, clothingId: id })),
-			]);
+			await editOutfit.mutateAsync({ id: outfit.id, input: { name: finalName, imageKey: cover } });
+			const before = outfit.items.map((item) => item.clothingId);
+			const kept = before.filter((id) => selectedSet.has(id));
+			const keptInNewOrder = selectedIds.filter((id) => before.includes(id));
+			const reordered = kept.some((id, i) => id !== keptInNewOrder[i]);
+			// Items append at the end, so a new order is applied by re-adding the
+			// pieces in sequence; otherwise just add and remove the difference.
+			const toRemove = reordered ? before : before.filter((id) => !selectedSet.has(id));
+			const toAdd = reordered ? selectedIds : selectedIds.filter((id) => !before.includes(id));
+			await Promise.all(toRemove.map((clothingId) => removeOutfitItem.mutateAsync({ id: outfit.id, clothingId })));
+			for (const clothingId of toAdd) await addOutfitItem.mutateAsync({ id: outfit.id, input: { clothingId } });
 			onOpenChange(false);
 		} catch {
 			/* onError toast already shown */
@@ -283,179 +177,229 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 		}
 	}
 
+	const spring = reduce ? INSTANT : GLIDE;
+
 	return (
 		<Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-			<DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-3xl">
-				<DialogHeader>
-					<DialogTitle>{isEdit ? "Edit outfit" : "New outfit"}</DialogTitle>
-					<DialogDescription>Group pieces into a reusable template you can drop onto any trip day.</DialogDescription>
-				</DialogHeader>
+			<DialogContent className="flex h-[min(92dvh,780px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl" data-testid="outfit-editor">
+				<header className="flex flex-col gap-1 border-b px-4 pt-4 pb-3 pr-12">
+					<DialogTitle className="text-eyebrow text-brand-ink">{isEdit ? "Edit outfit" : "New outfit"}</DialogTitle>
+					<DialogDescription className="sr-only">Pick pieces from your wardrobe; the name is optional.</DialogDescription>
+					<input
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+						placeholder={suggestedName}
+						aria-label="Outfit name"
+						disabled={pending}
+						className="w-full min-w-0 rounded-md bg-transparent text-title outline-none placeholder:text-foreground/35 focus-visible:shadow-[var(--focus-ring)]"
+					/>
+				</header>
 
-				<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row">
-					<div className="flex shrink-0 flex-col gap-4 overflow-y-auto sm:w-72">
-						<div className="space-y-1.5">
-							<label htmlFor="outfit-name" className="text-sm font-medium">
-								Name
-							</label>
-							<Input
-								id="outfit-name"
-								value={name}
-								ref={focusOnMount}
-								placeholder="e.g. Rainy day commute"
-								disabled={pending}
-								onChange={(event) => setName(event.target.value)}
-							/>
-						</div>
-
-						<div className="space-y-2">
-							<span className="text-sm font-medium">Cover</span>
-							{composablePieces.length === 0 ? (
-								<>
-									<p className="text-muted-foreground text-xs">Add pieces with photos to compose a cover from them, or upload one.</p>
-									<ImageUpload value={imageKey} onChange={setImageKey} />
-								</>
-							) : (
-								<>
-									<div className="flex items-center gap-2 text-xs text-muted-foreground">
-										Background
-										<button
-											type="button"
-											title="Transparent"
-											aria-label="Transparent"
-											onClick={() => setCoverBg("transparent")}
-											style={{ background: CHECKER }}
-											className={cn("size-6 rounded border border-border", coverBg === "transparent" && "ring-2 ring-ring")}
-										/>
-										<button
-											type="button"
-											title="White"
-											aria-label="White"
-											onClick={() => setCoverBg("#ffffff")}
-											className={cn("size-6 rounded border border-border bg-white", coverBg === "#ffffff" && "ring-2 ring-ring")}
-										/>
-										<label title="Custom color" aria-label="Custom color" className="relative size-6 overflow-hidden rounded border border-border">
-											<span
-												className="block size-full"
-												style={{
-													background:
-														coverBg === "transparent" || coverBg === "#ffffff" ? "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" : coverBg,
-												}}
-											/>
-											<input
-												type="color"
-												value={coverBg.startsWith("#") ? coverBg : "#888888"}
-												onChange={(e) => setCoverBg(e.target.value)}
-												className="absolute inset-0 cursor-pointer opacity-0"
-											/>
-										</label>
-									</div>
-
-									<div
-										ref={composerRef}
-										style={{
-											background: coverBg === "transparent" ? CHECKER : coverBg,
-										}}
-										className="relative mx-auto aspect-square w-full max-w-xs touch-none overflow-hidden rounded-lg border border-border"
-									>
-										{order.map((id) => {
-											const piece = byId.get(id);
-											const spot = spots[id];
-											if (!piece?.imageKey || !spot) return null;
-											return (
-												<div
-													key={id}
-													onPointerDown={(e) => startSpotDrag(e, id, "move")}
-													onPointerMove={onSpotMove}
-													onPointerUp={onSpotUp}
-													onPointerLeave={onSpotUp}
-													style={{
-														left: `${(spot.x - spot.scale / 2) * 100}%`,
-														top: `${(spot.y - spot.scale / 2) * 100}%`,
-														width: `${spot.scale * 100}%`,
-														height: `${spot.scale * 100}%`,
-													}}
-													className="group/spot absolute cursor-grab touch-none active:cursor-grabbing"
-												>
-													{/* eslint-disable-next-line @next/next/no-img-element */}
-													<img src={imageSrc(piece.imageKey)} alt="" draggable={false} className="pointer-events-none size-full object-contain select-none" />
-													<span
-														onPointerDown={(e) => startSpotDrag(e, id, "resize")}
-														onPointerMove={onSpotMove}
-														onPointerUp={onSpotUp}
-														className="absolute right-0 bottom-0 size-3.5 translate-x-1/3 translate-y-1/3 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-foreground/70 opacity-0 group-hover/spot:opacity-100"
-													/>
-												</div>
-											);
-										})}
-									</div>
-
-									<Button type="button" variant="outline" size="sm" loading={composing} onClick={useArrangementAsCover} className="w-full">
-										<ImageDown /> Use this arrangement as cover
-									</Button>
-									<p className="text-muted-foreground text-[0.7rem]">
-										Drag to arrange, drag a corner to resize. Transparent cutouts layer cleanly; pick a background above if you want one.
-									</p>
-								</>
-							)}
-						</div>
-
-						<div className="space-y-1.5">
-							<div className="flex items-center justify-between">
-								<span className="text-sm font-medium">Pieces</span>
-								<span className="text-muted-foreground text-xs">{selectedPieces.length} selected</span>
+				<div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+					{/* The wardrobe */}
+					<section aria-label="Your wardrobe" className="flex min-h-0 flex-1 flex-col">
+						<div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">
+							<div className="relative min-w-40 flex-1">
+								<Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+								<Input
+									value={query}
+									onChange={(e) => setQuery(e.target.value)}
+									placeholder="Search your wardrobe"
+									aria-label="Search your wardrobe"
+									className="pl-8"
+								/>
 							</div>
-
-							{selectedPieces.length === 0 ? (
-								<EmptyState icon={<Shirt />} title="No pieces yet" description="Pick from your wardrobe to build this look." className="py-6" />
+							<Segmented
+								label="Category"
+								value={category}
+								onValueChange={setCategory}
+								className="max-w-full overflow-x-auto"
+								options={CATEGORIES.filter((c) => c.value === "all" || counts[c.value] > 0).map((c) => ({ value: c.value, label: c.label }))}
+							/>
+						</div>
+						<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+							{groups.length === 0 ? (
+								<p className="py-10 text-center text-body text-muted-foreground">
+									{counts.all === 0 ? "Your wardrobe is empty. Add clothing first." : "Nothing matches."}
+								</p>
 							) : (
-								<ul className="flex flex-wrap gap-1.5">
-									{selectedPieces.map((piece) => (
-										<li key={piece.id} className="bg-card ring-foreground/10 flex items-center gap-1.5 rounded-lg py-1 pr-1 pl-1.5 ring-1">
-											<ItemDisplay name={generateClothingName(piece)} imageKey={piece.imageKey} size="chip" />
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon-xs"
-												aria-label={`Remove ${generateClothingName(piece)}`}
-												disabled={pending}
-												onClick={() => setSelectedIds((ids) => ids.filter((id) => id !== piece.id))}
-											>
-												<X />
-											</Button>
-										</li>
+								<div className="flex flex-col gap-5 pt-1">
+									{groups.map((group) => (
+										<div key={group.name} className="flex flex-col gap-2">
+											<h3 className="flex items-center gap-1.5 text-eyebrow text-muted-foreground">
+												{group.name}
+												{categoryOf.get(group.name) && <span className="text-brand-ink/70 tabular-nums">{group.pieces.length}</span>}
+											</h3>
+											<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100px,calc(33%-6px)),1fr))] gap-2">
+												{group.pieces.map((piece) => {
+													const position = selectedIds.indexOf(piece.id);
+													const on = position !== -1;
+													const label = generateClothingName(piece);
+													return (
+														<button
+															key={piece.id}
+															type="button"
+															aria-pressed={on}
+															aria-label={label}
+															data-testid="outfit-picker-piece"
+															data-name={label}
+															onClick={() => toggle(piece.id)}
+															disabled={pending}
+															className={cn(
+																"group/pick relative flex flex-col overflow-hidden rounded-lg bg-card text-left outline-none select-none",
+																"shadow-(--shadow-card) transition-[box-shadow,transform] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-px hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.97]",
+																on &&
+																	"shadow-[0_0_0_2px_var(--brand),var(--shadow-card)] hover-hover:hover:shadow-[0_0_0_2px_var(--brand),var(--shadow-card-hover)]",
+															)}
+														>
+															<PieceThumb imageKey={piece.imageKey} color={piece.color} className="aspect-square w-full" />
+															<span className={cn("line-clamp-2 px-1.5 py-1.5 text-meta leading-tight", on ? "text-brand-ink" : "text-foreground")}>
+																{label}
+															</span>
+															<AnimatePresence>
+																{on && (
+																	<motion.span
+																		key="check"
+																		initial={reduce ? false : { scale: 0.3, opacity: 0 }}
+																		animate={{ scale: 1, opacity: 1 }}
+																		exit={{ scale: 0.3, opacity: 0 }}
+																		transition={reduce ? INSTANT : POP}
+																		className="raised-accent absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full text-[11px] font-semibold text-primary-foreground tabular-nums"
+																	>
+																		{position + 1}
+																	</motion.span>
+																)}
+															</AnimatePresence>
+														</button>
+													);
+												})}
+											</div>
+										</div>
 									))}
-								</ul>
+								</div>
 							)}
 						</div>
-					</div>
+					</section>
 
-					<div className="flex min-h-0 flex-1 flex-col">
-						{wardrobe.length === 0 ? (
-							<p className="text-muted-foreground px-3 py-6 text-center text-sm">Your wardrobe is empty. Add clothing first.</p>
+					{/* The look, desktop: a live cover + the ordered pieces. */}
+					<aside aria-label="The look" className="hidden min-h-0 w-80 shrink-0 flex-col gap-3 overflow-y-auto border-l bg-brand-subtle/40 p-4 sm:flex">
+						<div className="flex items-center justify-between">
+							<h3 className="text-heading">The look</h3>
+							<span className="text-meta text-brand-ink tabular-nums">
+								{selected.length} {selected.length === 1 ? "piece" : "pieces"}
+							</span>
+						</div>
+
+						{imageKey ? (
+							<div className="flex flex-col gap-2">
+								<div className="relative aspect-square overflow-hidden rounded-xl bg-white shadow-[inset_0_0_0_0.5px_color-mix(in_oklch,var(--brand)_25%,rgb(0_0_0/0.1))]">
+									{/* eslint-disable-next-line @next/next/no-img-element */}
+									<img src={imageSrc(imageKey)} alt="Cover" className="size-full object-contain" />
+								</div>
+								<Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setImageKey(null)} disabled={pending}>
+									<RotateCcw /> {arrangement.photographed.length > 0 ? "Arrange from pieces instead" : "Remove cover"}
+								</Button>
+							</div>
+						) : arrangement.photographed.length > 0 ? (
+							<CoverComposer arrangement={arrangement} />
 						) : (
-							<MultiSelectGallery<Clothing>
-								groups={groups}
-								getKey={(piece) => piece.id}
-								getLabel={generateClothingName}
-								getImageKey={(piece) => piece.imageKey}
-								value={selectedIds}
-								onValueChange={setSelectedIds}
-								placeholder="Search your wardrobe…"
-								className="flex-1"
-								fallbackIcon={<Shirt />}
-							/>
+							<OutfitMontage pieces={selected} className="aspect-square w-full rounded-xl" />
+						)}
+						{!imageKey && (
+							<>
+								<input ref={uploadRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="self-start"
+									loading={uploading}
+									onClick={() => uploadRef.current?.click()}
+									disabled={pending}
+								>
+									{!uploading && <ImageUp />} Use a photo as the cover
+								</Button>
+							</>
+						)}
+
+						{selected.length === 0 ? (
+							<p className="flex items-center gap-2 rounded-xl border border-dashed border-brand/30 px-3 py-4 text-meta text-muted-foreground">
+								<Shirt className="size-4 shrink-0 text-brand" /> Tap pieces to add them.
+							</p>
+						) : (
+							<Reorder.Group axis="y" values={selectedIds} onReorder={setSelectedIds} className="flex flex-col gap-1.5" data-testid="outfit-look">
+								{selected.map((piece) => (
+									<Reorder.Item
+										key={piece.id}
+										value={piece.id}
+										layout={reduce ? undefined : true}
+										transition={spring}
+										initial={reduce ? false : { opacity: 0, x: 12 }}
+										animate={{ opacity: 1, x: 0 }}
+										className="flex cursor-grab touch-none items-center gap-2 rounded-lg bg-card p-1.5 shadow-(--shadow-card) select-none active:cursor-grabbing"
+									>
+										<GripVertical aria-hidden className="size-3.5 shrink-0 text-muted-foreground/70" />
+										<PieceThumb imageKey={piece.imageKey} color={piece.color} className="size-9 shrink-0 rounded-md" />
+										<span className="min-w-0 flex-1 truncate text-label">{generateClothingName(piece)}</span>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon-xs"
+											aria-label={`Remove ${generateClothingName(piece)}`}
+											onPointerDown={(e) => e.stopPropagation()}
+											onClick={() => toggle(piece.id)}
+											disabled={pending}
+										>
+											<X />
+										</Button>
+									</Reorder.Item>
+								))}
+							</Reorder.Group>
+						)}
+					</aside>
+
+					{/* The look, phone: a strip of what's picked, in order. */}
+					<div className="border-t bg-brand-subtle/50 px-3 py-2 sm:hidden" aria-label="The look">
+						{selected.length === 0 ? (
+							<p className="py-2 text-center text-meta text-muted-foreground">Tap pieces to build the look</p>
+						) : (
+							<Reorder.Group axis="x" values={selectedIds} onReorder={setSelectedIds} className="flex gap-2 overflow-x-auto py-1">
+								{selected.map((piece) => (
+									<Reorder.Item key={piece.id} value={piece.id} transition={spring} className="relative shrink-0 touch-none">
+										<PieceThumb imageKey={piece.imageKey} color={piece.color} className="size-12 rounded-lg shadow-(--shadow-card)" />
+										<button
+											type="button"
+											aria-label={`Remove ${generateClothingName(piece)}`}
+											onPointerDown={(e) => e.stopPropagation()}
+											onClick={() => toggle(piece.id)}
+											className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-foreground/75 text-white"
+										>
+											<X className="size-3" />
+										</button>
+									</Reorder.Item>
+								))}
+							</Reorder.Group>
 						)}
 					</div>
 				</div>
 
-				<DialogFooter>
-					<Button variant="outline" disabled={pending} onClick={close}>
-						Cancel
-					</Button>
-					<Button variant="brand" loading={pending} onClick={save}>
-						{!isEdit && <Plus />}
-						{isEdit ? "Save changes" : "Create outfit"}
-					</Button>
+				<DialogFooter className="mx-0 mb-0 rounded-none sm:justify-between">
+					{outfit && onDelete ? (
+						<Button type="button" variant="destructive" disabled={pending} onClick={() => onDelete(outfit)}>
+							<Trash2 /> Delete
+						</Button>
+					) : (
+						<span className="hidden sm:block" />
+					)}
+					<div className="flex flex-col-reverse gap-2 sm:flex-row">
+						<Button type="button" variant="outline" disabled={pending} onClick={close} className="max-sm:hidden">
+							Cancel
+						</Button>
+						<Button type="button" loading={pending} disabled={selected.length === 0} onClick={save}>
+							{!pending && <Check />}
+							{isEdit ? "Save" : selected.length > 0 ? `Create outfit · ${selected.length}` : "Create outfit"}
+						</Button>
+					</div>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

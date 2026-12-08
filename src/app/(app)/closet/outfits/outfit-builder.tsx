@@ -1,13 +1,14 @@
 "use client";
 
-import type { Clothing, Trip } from "@/generated/prisma/client";
+import type { Trip } from "@/generated/prisma/client";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarPlus, GripVertical, MoreHorizontal, Pencil, Plus, Shirt, Trash } from "lucide-react";
+import { CalendarPlus, Layers, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
-import { DisplayToggle } from "@/components/display-mode";
+import { HeaderMeta } from "@/components/app-shell/header-slots";
+import type { ClothingTypeWithClothes } from "@/app/(app)/closet/clothing/_data/api";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { reorderOutfit } from "./_data/api";
 import type { OutfitWithItems } from "./_data/fetchers";
 import { outfitsQueryOptions } from "./_data/queries";
+import { AfterHydration } from "../_components/after-hydration";
 import { useRegisterOutfitCreate } from "./outfit-actions-context";
 import { AssignToDaysDialog } from "./_components/assign-to-days-dialog";
 import { DeleteOutfitDialog } from "./_components/delete-outfit-dialog";
@@ -36,17 +38,7 @@ function buildGroups(outfits: OutfitWithItems[]): Record<string, OutfitWithItems
 	};
 }
 
-export function OutfitBuilder({
-	wardrobe,
-	trips,
-	chromeless = false,
-}: {
-	wardrobe: Clothing[];
-	trips: Trip[];
-	/** When true, hides the built-in header; the New outfit trigger lives in the
-	 * wardrobe tab bar and drives create through the outfit actions context. */
-	chromeless?: boolean;
-}) {
+export function OutfitBuilder({ wardrobe, trips }: { wardrobe: ClothingTypeWithClothes[]; trips: Trip[] }) {
 	const queryClient = useQueryClient();
 	const { data: initialOutfits } = useSuspenseQuery(outfitsQueryOptions);
 
@@ -64,13 +56,10 @@ export function OutfitBuilder({
 			void (async () => {
 				try {
 					await reorderOutfit(drop.id, order);
-					toast.success("Reordered");
 				} catch {
 					toast.error("Could not reorder");
 				} finally {
-					await queryClient.invalidateQueries({
-						queryKey: outfitsQueryOptions.queryKey,
-					});
+					await queryClient.invalidateQueries({ queryKey: outfitsQueryOptions.queryKey });
 				}
 			})();
 		},
@@ -90,7 +79,7 @@ export function OutfitBuilder({
 		setEditorOpen(true);
 	}
 
-	// When chromeless, the New outfit trigger lives in the wardrobe tab bar.
+	// The New outfit button lives in the header and reaches this through context.
 	useRegisterOutfitCreate(openCreate);
 
 	function openEdit(outfit: OutfitWithItems) {
@@ -100,29 +89,20 @@ export function OutfitBuilder({
 
 	return (
 		<>
-			{!chromeless && (
-				<header className="mb-4 flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-					<div className="min-w-0 flex-1">
-						<h1 className="text-2xl font-bold sm:text-3xl">Outfits</h1>
-						<h2 className="text-sm text-muted-foreground sm:text-base">Reusable looks you can drop onto any trip day.</h2>
-					</div>
-					<div className="flex shrink-0 items-center gap-2">
-						<DisplayToggle />
-						<Button variant="brand" onClick={openCreate}>
-							<Plus />
-							New outfit
-						</Button>
-					</div>
-				</header>
+			{ordered.length > 0 && (
+				<AfterHydration>
+					<HeaderMeta>
+						{ordered.length} {ordered.length === 1 ? "outfit" : "outfits"}
+					</HeaderMeta>
+				</AfterHydration>
 			)}
-
 			{ordered.length === 0 ? (
 				<EmptyState
-					icon={<Shirt />}
+					icon={<Layers className="text-brand" />}
 					title="No outfits yet"
-					description="Build a look from your wardrobe and reuse it across trips."
+					description="Put together a look once, then drop it onto any trip day."
 					action={
-						<Button variant="brand" onClick={openCreate}>
+						<Button onClick={openCreate}>
 							<Plus />
 							New outfit
 						</Button>
@@ -132,15 +112,19 @@ export function OutfitBuilder({
 			) : (
 				<DragBoard {...props}>
 					<DragAnnouncer />
-					<DropZone zone={LIBRARY_ZONE} accepts={["clothing"]} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+					<DropZone
+						zone={LIBRARY_ZONE}
+						accepts={["clothing"]}
+						className="grid grid-cols-[repeat(auto-fill,minmax(min(170px,calc(50%-6px)),1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]"
+					>
 						{ordered.map((outfit, index) => (
 							<Sortable key={outfit.id} id={outfit.id} index={index} type="clothing" zone={LIBRARY_ZONE} accept={["clothing"]}>
-								{({ ref, handleRef, isDragging }) => (
+								{({ ref, isDragging }) => (
 									<OutfitCard
-										ref={ref}
-										handleRef={handleRef}
+										cardRef={ref}
 										isDragging={isDragging}
 										outfit={outfit}
+										delay={Math.min(index, 12) * 30}
 										onEdit={() => openEdit(outfit)}
 										onAssign={() => setAssigning(outfit)}
 										onDelete={() => setDeleting(outfit)}
@@ -152,72 +136,79 @@ export function OutfitBuilder({
 				</DragBoard>
 			)}
 
-			<OutfitEditorDialog open={editorOpen} onOpenChange={setEditorOpen} outfit={editing ?? undefined} wardrobe={wardrobe} />
+			<OutfitEditorDialog
+				open={editorOpen}
+				onOpenChange={setEditorOpen}
+				outfit={editing ?? undefined}
+				wardrobe={wardrobe}
+				onDelete={(outfit) => setDeleting(outfit)}
+			/>
 			{assigning && <AssignToDaysDialog open onOpenChange={(open) => !open && setAssigning(null)} outfit={assigning} trips={trips} />}
-			{deleting && <DeleteOutfitDialog open onOpenChange={(open) => !open && setDeleting(null)} outfit={deleting} />}
+			{deleting && <DeleteOutfitDialog open onOpenChange={(open) => !open && setDeleting(null)} onDeleted={() => setEditorOpen(false)} outfit={deleting} />}
 		</>
 	);
 }
 
+/**
+ * An outfit in the library. The card itself is the drag source and the edit
+ * button; the ⋯ menu (Add to a trip, Delete) sits beside it rather than inside,
+ * so it never starts a drag.
+ */
 function OutfitCard({
-	ref,
-	handleRef,
+	cardRef,
 	isDragging,
 	outfit,
+	delay,
 	onEdit,
 	onAssign,
 	onDelete,
 }: {
-	ref: (node: HTMLElement | null) => void;
-	handleRef: (node: Element | null) => void;
+	cardRef: (node: HTMLElement | null) => void;
 	isDragging: boolean;
 	outfit: OutfitWithItems;
+	delay: number;
 	onEdit: () => void;
 	onAssign: () => void;
 	onDelete: () => void;
 }) {
 	const pieceCount = outfit.items.length;
+	const types = [...new Set(outfit.items.map((i) => i.clothing.typeName))];
 
 	return (
-		<div
-			ref={ref}
-			className={cn(
-				"group/outfit relative flex flex-col overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20",
-				isDragging && "opacity-50",
-			)}
-		>
+		<div className="group/outfit relative animate-rise" style={{ animationDelay: `${delay}ms` }} data-testid="outfit-card" data-name={outfit.name}>
 			<button
+				ref={cardRef}
 				type="button"
 				onClick={onEdit}
-				className="focus-visible:ring-ring-brand flex flex-1 flex-col text-left outline-none focus-visible:ring-2"
 				aria-label={`Edit ${outfit.name}`}
+				className={cn(
+					"card-surface flex w-full cursor-pointer flex-col overflow-hidden rounded-xl text-left outline-none select-none",
+					"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-0.5 hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.98]",
+					isDragging && "opacity-40",
+				)}
 			>
-				<OutfitMontage outfit={outfit} className="aspect-square w-full" />
-				<div className="flex flex-col gap-0.5 p-2.5">
-					<span className="truncate text-sm font-medium">{outfit.name}</span>
-					<span className="text-muted-foreground text-xs">
-						{pieceCount} {pieceCount === 1 ? "piece" : "pieces"}
+				<OutfitMontage
+					imageKey={outfit.imageKey}
+					pieces={outfit.items.map((i) => ({ id: i.clothingId, imageKey: i.clothing.imageKey, color: i.clothing.color }))}
+					className="aspect-square w-full"
+				/>
+				<div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-3">
+					<span className="truncate text-heading">{outfit.name}</span>
+					<span className="truncate text-meta text-muted-foreground">
+						<span className="font-medium text-brand-ink tabular-nums">{pieceCount}</span> {pieceCount === 1 ? "piece" : "pieces"}
+						{types.length > 0 && ` · ${types.slice(0, 3).join(", ")}`}
 					</span>
 				</div>
 			</button>
 
-			{/* Drag handle — appears on hover/focus, never competes with the cover. */}
-			<button
-				ref={handleRef}
-				type="button"
-				aria-label={`Reorder ${outfit.name}`}
-				className="bg-card/80 text-muted-foreground ring-foreground/10 hover-hover:group-hover/outfit:opacity-100 focus-visible:ring-ring-brand absolute top-2 left-2 grid size-7 cursor-grab touch-none place-content-center rounded-md opacity-0 ring-1 backdrop-blur-sm transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-out)] focus-visible:opacity-100 focus-visible:ring-2 active:cursor-grabbing"
+			<div
+				className={cn(
+					"absolute top-2 right-2 transition-opacity duration-(--dur-fast) ease-(--ease-out) focus-within:opacity-100 has-data-[popup-open]:opacity-100 hover-hover:opacity-0 hover-hover:group-hover/outfit:opacity-100",
+					isDragging && "invisible",
+				)}
 			>
-				<GripVertical className="size-4" />
-			</button>
-
-			<div className="hover-hover:group-hover/outfit:opacity-100 absolute top-2 right-2 opacity-0 transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-out)] focus-within:opacity-100 has-data-[popup-open]:opacity-100">
 				<DropdownMenu>
-					<DropdownMenuTrigger
-						render={
-							<Button variant="ghost" size="icon-sm" className="bg-card/80 ring-foreground/10 ring-1 backdrop-blur-sm" aria-label={`${outfit.name} actions`} />
-						}
-					>
+					<DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label={`${outfit.name} actions`} />}>
 						<MoreHorizontal />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
@@ -225,13 +216,9 @@ function OutfitCard({
 							<CalendarPlus />
 							Add to a trip
 						</DropdownMenuItem>
-						<DropdownMenuItem onClick={onEdit}>
-							<Pencil />
-							Edit
-						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem variant="destructive" onClick={onDelete}>
-							<Trash />
+							<Trash2 />
 							Delete
 						</DropdownMenuItem>
 					</DropdownMenuContent>

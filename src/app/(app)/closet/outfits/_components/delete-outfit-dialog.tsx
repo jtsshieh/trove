@@ -7,13 +7,24 @@ import type { OutfitWithItems } from "../_data/fetchers";
 import { useDeleteOutfit } from "../_data/mutations";
 
 /** Confirm before deleting a template. Days already assigned keep their snapshot. */
-export function DeleteOutfitDialog({ open, onOpenChange, outfit }: { open: boolean; onOpenChange: (open: boolean) => void; outfit: OutfitWithItems }) {
+export function DeleteOutfitDialog({
+	open,
+	onOpenChange,
+	onDeleted,
+	outfit,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	onDeleted?: () => void;
+	outfit: OutfitWithItems;
+}) {
 	const deleteOutfit = useDeleteOutfit();
 
 	async function confirm() {
 		try {
 			await deleteOutfit.mutateAsync(outfit.id);
 			onOpenChange(false);
+			onDeleted?.();
 		} catch {
 			/* onError toast already shown */
 		}
@@ -23,15 +34,12 @@ export function DeleteOutfitDialog({ open, onOpenChange, outfit }: { open: boole
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Delete outfit</DialogTitle>
-					<DialogDescription>
-						Delete <span className="text-foreground font-medium">{outfit.name}</span>? Days you already assigned it keep their pieces. Only the template is
-						removed.
-					</DialogDescription>
+					<DialogTitle>Delete {outfit.name}?</DialogTitle>
+					<DialogDescription>Trip days you already put it on keep their pieces.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button variant="outline" disabled={deleteOutfit.isPending} onClick={() => onOpenChange(false)}>
-						Cancel
+						Keep it
 					</Button>
 					<Button variant="destructive" loading={deleteOutfit.isPending} onClick={confirm}>
 						Delete

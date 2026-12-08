@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 
 /**
- * Bridges the Outfits "New outfit" trigger (rendered in the wardrobe tab bar)
+ * Bridges the Outfits "New outfit" trigger (rendered in the app header)
  * to the create flow that lives inside OutfitBuilder. The builder registers its
  * openCreate handler; the tab-bar button calls requestCreate to invoke it.
  */

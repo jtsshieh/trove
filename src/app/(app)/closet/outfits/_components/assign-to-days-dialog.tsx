@@ -73,7 +73,7 @@ export function AssignToDaysDialog({ open, onOpenChange, outfit, trips }: Assign
 				) : (
 					<div className="flex flex-col gap-4">
 						<div className="space-y-1.5">
-							<span className="text-sm font-medium">Trip</span>
+							<span className="text-label">Trip</span>
 							<Select
 								value={tripId}
 								onValueChange={(value) => {
@@ -98,12 +98,12 @@ export function AssignToDaysDialog({ open, onOpenChange, outfit, trips }: Assign
 						{trip && (
 							<div className="space-y-1.5">
 								<div className="flex items-center justify-between">
-									<span className="text-sm font-medium">Days</span>
-									<span className="text-muted-foreground text-xs">
+									<span className="text-label">Days</span>
+									<span className="text-meta text-muted-foreground">
 										{format(trip.start, "LLL d")} – {format(trip.end, "LLL d, y")}
 									</span>
 								</div>
-								<div className="bg-card flex justify-center rounded-lg border p-1">
+								<div className="card-surface flex justify-center rounded-xl p-1">
 									<Calendar
 										mode="multiple"
 										selected={days}
@@ -128,7 +128,7 @@ export function AssignToDaysDialog({ open, onOpenChange, outfit, trips }: Assign
 					<Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
 						Cancel
 					</Button>
-					<Button variant="brand" loading={pending} disabled={!trip || days.length === 0} onClick={assign}>
+					<Button variant="default" loading={pending} disabled={!trip || days.length === 0} onClick={assign}>
 						<CalendarPlus />
 						Add to {days.length > 0 ? `${days.length} day${days.length > 1 ? "s" : ""}` : "days"}
 					</Button>

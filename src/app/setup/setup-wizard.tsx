@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React, { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/errors";
 import { accentStyle, LAUNCHER_APPS } from "@/lib/apps";
 
-import { AuthError, AuthFrame } from "@/app/(auth)/_components/auth-frame";
+import { AuthError, AuthFrame, useFinishSignIn } from "@/app/(auth)/_components/auth-frame";
 
 import { submitSetup } from "./_data/api";
 
@@ -18,7 +17,7 @@ import { submitSetup } from "./_data/api";
 const HIGHLIGHTS = LAUNCHER_APPS.filter((a) => !a.adminOnly);
 
 export function SetupWizard() {
-	const router = useRouter();
+	const { done, finish } = useFinishSignIn();
 	const [step, setStep] = useState<"welcome" | "account">("welcome");
 
 	const [username, setUsername] = useState("");
@@ -35,7 +34,7 @@ export function SetupWizard() {
 			}
 			try {
 				await submitSetup(username.trim(), password);
-				router.push("/");
+				finish();
 			} catch (e) {
 				setError(e instanceof ApiError ? e.message : "Setup failed.");
 			}
@@ -66,7 +65,7 @@ export function SetupWizard() {
 			</Button>
 		</AuthFrame>
 	) : (
-		<AuthFrame title="Create the admin account" description="You can add more people later in Admin." step="account">
+		<AuthFrame title="Create the admin account" description="You can add more people later in Admin." step="account" shake={error ? 1 : 0} done={done}>
 			<form
 				className="flex flex-col gap-4"
 				onSubmit={(e) => {

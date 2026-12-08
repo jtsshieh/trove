@@ -2,7 +2,6 @@
 
 import { WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
 import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
-import { useRouter } from "next/navigation";
 import React, { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { z } from "zod";
 
@@ -10,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { focusOnMount } from "@/lib/utils";
-import { AuthError, AuthFrame, AuthUser } from "../_components/auth-frame";
+import { AuthError, AuthFrame, AuthUser, useFinishSignIn } from "../_components/auth-frame";
 import { getAuthOptions, getPasskeyOptions, signInWithPassword, verifyAuthentication } from "../_data/api";
 
 const formSchema = z.object({
@@ -22,16 +21,20 @@ export default function SigninPage() {
 		schema: formSchema,
 		defaultValues: { username: "" },
 	});
-	const router = useRouter();
+	const { done, finish } = useFinishSignIn();
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState("");
+	const [misses, setMisses] = useState(0);
 	const [type, setType] = useState("");
 
 	const onSubmit = form.handleSubmit((data) =>
 		startTransition(async () => {
 			const result = await getAuthOptions(data.username);
 
-			if (result.type === "failure") setError("There is no account with this username.");
+			if (result.type === "failure") {
+				setError("There is no account with this username.");
+				setMisses((n) => n + 1);
+			}
 
 			if (result.type === "password") setType("password");
 
@@ -61,8 +64,9 @@ export default function SigninPage() {
 
 		const verificationResponse = await verifyAuthentication(authenticationResponse);
 		if (verificationResponse.type === "success") {
-			router.push("/");
+			finish();
 		} else {
+			setMisses((n) => n + 1);
 			if (verificationResponse.code === "INVALID_PASSKEY") {
 				setError("Your passkey couldn't be verified.");
 			} else if (verificationResponse.code === "TIME_OUT") {
@@ -89,9 +93,16 @@ export default function SigninPage() {
 			{type === "password" ? (
 				<PasswordForm username={form.getValues().username} />
 			) : type === "passkey" ? (
-				<PasskeyForm username={form.getValues().username} error={error} doPasskeyAuth={doPasskeyAuth} changeToPassword={() => setType("password")} />
+				<PasskeyForm
+					username={form.getValues().username}
+					error={error}
+					shake={misses}
+					done={done}
+					doPasskeyAuth={doPasskeyAuth}
+					changeToPassword={() => setType("password")}
+				/>
 			) : (
-				<AuthFrame title="Sign in" description="Welcome back." step="username">
+				<AuthFrame title="Sign in" description="Welcome back." step="username" shake={misses} done={done}>
 					<Form {...form}>
 						<form onSubmit={onSubmit} className="flex flex-col gap-4">
 							{error !== "" && <AuthError>{error}</AuthError>}
@@ -122,11 +133,15 @@ export default function SigninPage() {
 function PasskeyForm({
 	username,
 	error,
+	shake,
+	done,
 	doPasskeyAuth,
 	changeToPassword,
 }: {
 	username: string;
 	error: string;
+	shake: number;
+	done: boolean;
 	doPasskeyAuth: (options: PublicKeyCredentialRequestOptionsJSON) => Promise<void>;
 	changeToPassword: () => void;
 }) {
@@ -138,7 +153,7 @@ function PasskeyForm({
 			await doPasskeyAuth(options);
 		});
 	return (
-		<AuthFrame title="Sign in" description={error ? undefined : "Waiting for your passkey…"} step="passkey">
+		<AuthFrame title="Sign in" description={error ? undefined : "Waiting for your passkey…"} step="passkey" shake={shake} done={done}>
 			<AuthUser username={username} />
 			{error !== "" && <AuthError>{error}</AuthError>}
 			<div className="flex items-center justify-between gap-3">
@@ -167,26 +182,23 @@ function PasswordForm({ username }: { username: string }) {
 		},
 	});
 	const [isPending, startTransition] = useTransition();
-	const [error, setError] = useState(false);
-	const router = useRouter();
+	const [misses, setMisses] = useState(0);
+	const { done, finish } = useFinishSignIn();
 
 	const onSubmit = form.handleSubmit((data) =>
 		startTransition(async () => {
 			const result = await signInWithPassword(username, data.password);
-			if (result.success) {
-				router.push("/");
-			} else {
-				setError(true);
-			}
+			if (result.success) finish();
+			else setMisses((n) => n + 1);
 		}),
 	);
 
 	return (
-		<AuthFrame title="Enter your password" step="password">
+		<AuthFrame title="Enter your password" step="password" shake={misses} done={done}>
 			<AuthUser username={username} />
 			<Form {...form}>
 				<form onSubmit={onSubmit} className="flex flex-col gap-4">
-					{error && <AuthError>That password isn’t right. Try again.</AuthError>}
+					{misses > 0 && <AuthError>That password isn’t right. Try again.</AuthError>}
 					<FormField
 						control={form.control}
 						name="password"

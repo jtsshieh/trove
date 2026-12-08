@@ -2,7 +2,7 @@
 
 import { File, HandSoap, Plug } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Backpack, GripVertical, Layers, Minus, Plus, X } from "lucide-react";
+import { Backpack, Layers, Minus, Plus, X } from "lucide-react";
 import React from "react";
 import { toast } from "sonner";
 
@@ -287,7 +287,7 @@ export function EssentialsBoard({
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<div className="grid gap-4 lg:grid-cols-3">
+			<div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:items-start">
 				{APP_ORDER.map((kind) => (
 					<AppLane
 						key={kind}
@@ -329,11 +329,13 @@ function AppLane({
 	const total = free.reduce((n, s) => n + s.count, 0) + subGroups.reduce((n, g) => n + stacksFor(g.id).reduce((m, s) => m + s.count, 0), 0);
 
 	return (
-		<section data-testid="essential-app-lane" data-app={kind} className="bg-panel text-panel-foreground flex flex-col gap-2 rounded-xl p-2">
-			<header className="flex items-center gap-2 px-2 pt-1">
-				<span className="text-muted-foreground flex size-6 items-center justify-center">{APP_ICONS[kind]}</span>
-				<h2 className="flex-1 text-sm font-semibold">{APP_LABELS[kind]}</h2>
-				<span className="text-muted-foreground text-xs tabular-nums">{total}</span>
+		<section data-testid="essential-app-lane" data-app={kind} className="card-surface animate-rise flex flex-col gap-2 rounded-2xl p-3">
+			<header className="flex items-center gap-2.5 pb-1">
+				<span className="app-glyph text-brand flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4.5 [&_svg]:opacity-100">
+					{APP_ICONS[kind]}
+				</span>
+				<h2 className="text-heading flex-1">{APP_LABELS[kind]}</h2>
+				<span className="text-meta text-muted-foreground tabular-nums">{total}</span>
 				<NewGroupButton tripId={tripId} kind={kind} free={free} catalog={catalog} />
 			</header>
 
@@ -345,17 +347,14 @@ function AppLane({
 				zone={zone}
 				accepts={accept}
 				className={cn(
-					"flex min-h-12 flex-1 flex-col gap-1.5 rounded-lg p-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"flex min-h-12 flex-1 flex-col gap-1.5 rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-accent",
 				)}
 			>
 				{free.length === 0 && subGroups.length === 0 ? (
-					<EmptyState
-						className="flex-1 border-0 bg-transparent"
-						icon={APP_ICONS[kind]}
-						title={`No ${APP_LABELS[kind].toLowerCase()}`}
-						description="Add items above or import a group."
-					/>
+					<p className="text-meta text-muted-foreground border-brand/20 flex flex-1 items-center justify-center rounded-xl border border-dashed py-5">
+						No {APP_LABELS[kind].toLowerCase()} yet
+					</p>
 				) : (
 					free.map((stack, index) => <StackTile key={stack.rep.id} tripId={tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={null} />)
 				)}
@@ -376,19 +375,17 @@ function SubGroup({ group, acceptFor, stacks }: { group: TripEssentialGroup; acc
 				zone={zone}
 				accepts={accept}
 				className={cn(
-					"ring-foreground/10 bg-surface-sunken flex flex-col gap-1.5 rounded-lg p-1.5 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"bg-brand/[0.06] ring-brand/15 flex flex-col gap-1.5 rounded-xl p-1.5 ring-1 transition-colors duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-brand/12",
 				)}
 			>
-				<div className="border-foreground/10 flex items-center gap-1 border-b px-0.5 pb-1">
-					<span className="bg-foreground/8 flex size-5 shrink-0 items-center justify-center rounded">
-						<Layers className="size-3.5" />
-					</span>
+				<div className="flex items-center gap-1.5 pl-1.5">
+					<Layers className="text-brand size-3.5 shrink-0" />
 					<SubGroupName group={group} />
 					<DeleteSubGroupButton group={group} />
 				</div>
 				{stacks.length === 0 ? (
-					<p className="text-muted-foreground px-1 py-2 text-center text-[0.7rem]">Drop items here</p>
+					<p className="text-meta text-muted-foreground px-1 py-2 text-center">Drop items here</p>
 				) : (
 					stacks.map((stack, index) => (
 						<StackTile key={stack.rep.id} tripId={group.tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={group.id} />
@@ -441,55 +438,39 @@ function StackTile({
 
 	return (
 		<Sortable id={rep.id} index={index} type="essential" zone={zone} accept={accept}>
-			{({ ref, handleRef, isDragging }) => (
+			{({ ref, isDragging, isDropTarget }) => (
 				<div
 					ref={ref}
 					data-testid="essential-tile"
 					data-name={item.name}
 					className={cn(
-						"flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-border transition-[opacity,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-						"hover-hover:hover:ring-foreground/15",
-						isDragging && "opacity-50",
+						"raised flex cursor-grab items-center gap-1 rounded-xl p-1 active:cursor-grabbing",
+						"transition-[box-shadow,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
+						isDragging && "opacity-40",
 						isPending && "opacity-60",
+						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 					)}
 				>
-					<div
-						ref={handleRef}
-						aria-hidden
-						className="text-muted-foreground hover-hover:hover:bg-muted hover-hover:hover:text-foreground flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md transition-colors duration-[var(--dur-fast)] active:cursor-grabbing"
-					>
-						<GripVertical className="size-4" />
-					</div>
-					<ItemDisplay
-						name={item.name}
-						imageKey={item.imageKey}
-						fallbackIcon={APP_ICONS[item.kind]}
-						size="panel"
-						meta={count > 1 ? `×${count}` : undefined}
-						className="min-w-0 flex-1"
-					/>
-					<div className="flex shrink-0 items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
-						<Button type="button" variant="ghost" size="icon-xs" aria-label="Remove one" disabled={isPending} onClick={removeOne}>
-							<Minus className="size-3.5" />
+					<ItemDisplay name={item.name} imageKey={item.imageKey} fallbackIcon={APP_ICONS[item.kind]} size="chip" className="min-w-0 flex-1" />
+					<div className="recessed flex shrink-0 items-center rounded-full" onPointerDown={(e) => e.stopPropagation()}>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							className="rounded-full"
+							aria-label={count > 1 ? "Remove one" : `Remove ${item.name}`}
+							disabled={isPending}
+							onClick={removeOne}
+						>
+							{count > 1 ? <Minus className="size-3.5" /> : <X className="size-3.5" />}
 						</Button>
-						<span data-testid="essential-stack-count" className="min-w-5 text-center text-xs font-semibold tabular-nums">
+						<span data-testid="essential-stack-count" className="text-label min-w-4 text-center tabular-nums">
 							{count}
 						</span>
-						<Button type="button" variant="ghost" size="icon-xs" aria-label="Add one" disabled={isPending} onClick={addOne}>
+						<Button type="button" variant="ghost" size="icon-xs" className="rounded-full" aria-label="Add one" disabled={isPending} onClick={addOne}>
 							<Plus className="size-3.5" />
 						</Button>
 					</div>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label={`Remove ${item.name}`}
-						disabled={isPending}
-						onClick={removeOne}
-						className="text-muted-foreground hover-hover:hover:text-destructive shrink-0"
-					>
-						<X className="size-4" />
-					</Button>
 				</div>
 			)}
 		</Sortable>
@@ -527,7 +508,7 @@ function SubGroupName({ group }: { group: TripEssentialGroup }) {
 						setEditing(false);
 					}
 				}}
-				className="h-6 flex-1 px-1 py-0 text-xs font-semibold"
+				className="text-label h-6 flex-1 px-1 py-0"
 			/>
 		);
 	}
@@ -536,7 +517,7 @@ function SubGroupName({ group }: { group: TripEssentialGroup }) {
 		<button
 			type="button"
 			onClick={() => setEditing(true)}
-			className="hover-hover:hover:underline flex-1 truncate text-left text-xs font-semibold"
+			className="text-label text-brand-ink hover-hover:hover:underline flex-1 truncate text-left"
 			title="Rename sub-group"
 		>
 			{group.name}
@@ -706,12 +687,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 			/>
 			<PopoverContent align="end" className="w-80 gap-0 p-0">
 				{isEmpty ? (
-					<EmptyState
-						className="border-0 bg-transparent"
-						icon={<Backpack />}
-						title="Nothing to add yet"
-						description="Add bathroom products, electronics, or documents to pack them here."
-					/>
+					<EmptyState className="border-0 bg-transparent" icon={<Backpack />} title="Nothing to add yet" description="Add some to your closet first." />
 				) : (
 					<>
 						<MultiSelectCommand
@@ -726,7 +702,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 							className="max-h-72"
 						/>
 						<div className="border-border flex items-center justify-between gap-2 border-t p-2">
-							<span className="text-muted-foreground pl-1 text-xs">{selected.length} selected</span>
+							<span className="text-meta text-muted-foreground pl-1">{selected.length} selected</span>
 							<Button type="button" variant="brand" size="sm" loading={isPending} disabled={selected.length === 0} onClick={onAdd}>
 								Add{selected.length > 0 ? ` ${selected.length}` : ""}
 							</Button>
@@ -793,7 +769,7 @@ export function AddGroup({ tripId, groups }: { tripId: string; groups: BoardGrou
 								className="h-auto justify-between gap-2 px-2 py-1.5 text-left font-normal"
 							>
 								<span className="truncate">{group.name}</span>
-								<span className="text-muted-foreground shrink-0 text-xs tabular-nums">{group.itemCount}</span>
+								<span className="text-meta text-muted-foreground shrink-0 tabular-nums">{group.itemCount}</span>
 							</Button>
 						))}
 					</div>

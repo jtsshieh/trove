@@ -77,7 +77,7 @@ export function Segmented<T extends string>({
 							}
 						}}
 						className={cn(
-							"relative inline-flex h-full items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-[var(--dur-fast)] focus-visible:shadow-[var(--focus-ring)] active:scale-[0.96] [&_svg]:relative [&_svg]:size-4 [&_svg]:transition-colors",
+							"group relative inline-flex h-full items-center rounded-[7px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-[var(--dur-fast)] focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4 [&_svg]:transition-colors",
 							active ? "text-foreground [&_svg]:text-primary" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
@@ -93,8 +93,11 @@ export function Segmented<T extends string>({
 							/>
 						)}
 						{active && <motion.span layoutId={`${id}-pill`} aria-hidden className="pill absolute inset-0 rounded-[7px]" transition={spring} />}
-						{option.icon}
-						{option.label !== undefined && <span className="relative">{option.label}</span>}
+						{/* Shrinks on press. Kept off the button itself, whose box the pills measure. */}
+						<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active:scale-[0.96]">
+							{option.icon}
+							{option.label !== undefined && <span>{option.label}</span>}
+						</span>
 					</button>
 				);
 			})}

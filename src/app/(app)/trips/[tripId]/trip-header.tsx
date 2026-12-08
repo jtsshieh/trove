@@ -8,7 +8,7 @@ import { differenceInCalendarDays, format } from "date-fns";
 import { Box, Check, ChevronDown, ChevronRight, Home, Layers, Luggage, Map, PillBottle, Search, Settings, Shirt } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useState, useTransition } from "react";
+import React, { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { HeaderTab } from "@/components/app-shell/app-shell";
@@ -163,21 +163,20 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 	const router = useRouter();
 	const reduce = useReducedMotion();
 	const [pending, startTransition] = useTransition();
-	const [optimistic, setOptimistic] = useState<TripMode | null>(null);
-	const mode = optimistic ?? trip.mode;
+	// Holds the chosen mode until the refreshed header commits, so the pill
+	// never snaps back to the old mode between the save and the refresh.
+	const [mode, setOptimistic] = useOptimistic(trip.mode);
 	const currentIndex = STEPS.findIndex((s) => s.mode === mode);
 
 	const choose = (next: TripMode) => {
 		if (next === mode) return;
-		setOptimistic(next);
 		startTransition(async () => {
+			setOptimistic(next);
 			try {
 				await changeTripMode(trip.id, next);
 				router.refresh();
 			} catch {
 				toast.error("Could not change trip mode");
-			} finally {
-				setOptimistic(null);
 			}
 		});
 	};
@@ -196,7 +195,7 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 							aria-checked={active}
 							onClick={() => choose(step.mode)}
 							className={cn(
-								"relative inline-flex h-7.5 items-center gap-1.5 rounded-full pr-1 pl-1 transition-colors duration-[var(--dur-fast)] active:scale-[0.96] sm:pr-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+								"group relative inline-flex h-7.5 items-center rounded-full pr-1 pl-1 text-[13px] font-medium transition-colors duration-[var(--dur-fast)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:pr-2.5",
 								active ? "text-primary-foreground" : "text-muted-foreground hover:bg-black/[0.05] hover:text-foreground",
 							)}
 						>
@@ -209,15 +208,18 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 									transition={reduce ? INSTANT : GLIDE}
 								/>
 							)}
-							<span
-								className={cn(
-									"relative inline-flex size-5.5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
-									active ? "bg-white/25" : "bg-black/[0.06]",
-								)}
-							>
-								{done ? <Check className="size-3" /> : i + 1}
+							{/* Shrinks on press. Kept off the button itself, whose box the pill measures. */}
+							<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active:scale-[0.96]">
+								<span
+									className={cn(
+										"inline-flex size-5.5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+										active ? "bg-white/25" : "bg-black/[0.06]",
+									)}
+								>
+									{done ? <Check className="size-3" /> : i + 1}
+								</span>
+								<span className="hidden sm:inline">{step.label}</span>
 							</span>
-							<span className="relative hidden sm:inline">{step.label}</span>
 						</button>
 					</React.Fragment>
 				);

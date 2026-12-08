@@ -8,7 +8,8 @@ import { Providers } from "./providers";
 
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+// SF Pro on Apple devices; Inter everywhere else.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
 	title: "Trove",

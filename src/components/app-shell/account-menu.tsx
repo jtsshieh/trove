@@ -26,9 +26,13 @@ export function AccountMenu({ username }: { username: string }) {
 
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger render={<button type="button" aria-label="Account menu" className="rounded-full select-none" />}>
-				<Avatar>
-					<AvatarFallback>:)</AvatarFallback>
+			<DropdownMenuTrigger
+				render={<button type="button" aria-label="Account menu" className="rounded-full outline-none select-none focus-visible:shadow-[var(--focus-ring)]" />}
+			>
+				<Avatar className="size-7 after:border-0">
+					<AvatarFallback className="bg-linear-to-b from-neutral-500 to-neutral-700 text-[12px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_0_0_0.5px_rgb(0_0_0/0.2)]">
+						{username.slice(0, 1).toUpperCase()}
+					</AvatarFallback>
 				</Avatar>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">

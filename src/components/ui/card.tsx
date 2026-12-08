@@ -8,7 +8,7 @@ function Card({ className, size = "default", ...props }: React.ComponentProps<"d
 			data-slot="card"
 			data-size={size}
 			className={cn(
-				"group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+				"card-surface group/card flex flex-col transition-[box-shadow,transform] duration-200 ease-[var(--ease-out)] [a:hover>&]:-translate-y-0.5 [a:hover>&]:shadow-(--shadow-card-hover) [a:active>&]:translate-y-0 [a:active>&]:scale-[0.99] gap-(--card-spacing) overflow-hidden rounded-[14px] py-(--card-spacing) text-sm text-card-foreground [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-[14px] *:[img:last-child]:rounded-b-[14px]",
 				className,
 			)}
 			{...props}
@@ -31,7 +31,11 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
 
 function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
 	return (
-		<div data-slot="card-title" className={cn("font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm", className)} {...props} />
+		<div
+			data-slot="card-title"
+			className={cn("font-heading text-[15px] leading-snug font-semibold tracking-[-0.01em] group-data-[size=sm]/card:text-sm", className)}
+			{...props}
+		/>
 	);
 }
 
@@ -48,7 +52,13 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return <div data-slot="card-footer" className={cn("flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)", className)} {...props} />;
+	return (
+		<div
+			data-slot="card-footer"
+			className={cn("flex items-center rounded-b-[14px] border-t border-black/[0.06] bg-black/[0.02] p-(--card-spacing)", className)}
+			{...props}
+		/>
+	);
 }
 
 export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

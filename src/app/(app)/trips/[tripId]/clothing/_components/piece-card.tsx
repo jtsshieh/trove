@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Sortable } from "@/components/dnd";
@@ -79,11 +79,11 @@ export function PieceCard({
 						data-drop-target={isDropTarget || undefined}
 						aria-label={`Drag ${name}`}
 						className={cn(
-							"group/piece relative cursor-grab rounded-lg bg-card p-1.5 ring-1 ring-foreground/10 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] select-none active:cursor-grabbing hover-hover:hover:ring-foreground/20",
-							isDragging && "opacity-50",
+							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] relative cursor-grab rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
+							isDragging && "opacity-40",
 							// Dropping onto an occupied day targets a piece (insert-before) —
 							// show the same brand droptarget ring as the empty drop zone.
-							isDropTarget && "bg-brand-subtle",
+							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 						)}
 					>
 						<ItemDisplay name={name} imageKey={provision.clothing.imageKey} size={size} />
@@ -91,7 +91,7 @@ export function PieceCard({
 							<span
 								data-testid="stack-badge"
 								title={`${stackCount} on this day`}
-								className="bg-foreground/85 text-background absolute top-1 left-1 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums shadow-sm"
+								className="bg-brand text-brand-foreground text-eyebrow absolute top-1 left-1 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
 							>
 								×{stackCount}
 							</span>
@@ -126,18 +126,17 @@ export function PieceCard({
 						data-drop-target={isDropTarget || undefined}
 						aria-label={`Drag ${name}`}
 						className={cn(
-							"group/piece flex cursor-grab items-center gap-1 rounded-lg bg-card p-1 ring-1 ring-foreground/10 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] select-none active:cursor-grabbing hover-hover:hover:ring-foreground/20",
-							isDragging && "opacity-50",
-							isDropTarget && "bg-brand-subtle",
+							"group/piece raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex max-w-full min-w-0 cursor-grab items-center gap-1 rounded-xl py-1 pr-0.5 pl-1 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) select-none active:scale-[0.97] active:cursor-grabbing",
+							isDragging && "opacity-40",
+							isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 						)}
 					>
-						<GripVertical className="text-muted-foreground/30 group-hover/piece:text-muted-foreground/50 -ml-0.5 size-4 shrink-0 transition-colors" />
 						<ItemDisplay name={name} imageKey={provision.clothing.imageKey} size={size} className="min-w-0 flex-1" />
 						{stacked && (
 							<span
 								data-testid="stack-badge"
 								title={`${stackCount} on this day`}
-								className="bg-foreground/85 text-background shrink-0 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums"
+								className="bg-brand text-brand-foreground text-eyebrow shrink-0 rounded-full px-1.5 py-0.5 tabular-nums"
 							>
 								×{stackCount}
 							</span>

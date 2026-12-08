@@ -52,9 +52,9 @@ export function OutfitGroup({
 			<DropZone
 				zone={zone}
 				accepts={["clothing"]}
-				className="ring-foreground/10 bg-surface-sunken data-[drop-target]:bg-brand-subtle rounded-xl p-1.5 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]"
+				className="bg-brand/[0.06] ring-brand/15 data-[drop-target]:bg-brand/[0.12] data-[drop-target]:ring-brand/50 rounded-xl p-1.5 ring-1 transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out)"
 			>
-				<div className="border-foreground/10 mb-1 flex items-center gap-1 border-b px-0.5 pb-1">
+				<div className="flex items-center gap-1 px-0.5">
 					<span
 						ref={handleRef}
 						data-testid="outfit-grip"
@@ -67,11 +67,9 @@ export function OutfitGroup({
 						type="button"
 						onClick={() => setExpanded((v) => !v)}
 						aria-expanded={expanded}
-						className="text-foreground flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left text-xs font-semibold outline-none"
+						className="text-label text-brand-ink flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left font-semibold outline-none"
 					>
-						<span className="bg-foreground/8 flex size-5 shrink-0 items-center justify-center rounded">
-							<CoatHanger className="size-3.5" weight="bold" />
-						</span>
+						<CoatHanger className="size-4 shrink-0" weight="bold" />
 						<OutfitName outfit={outfit} />
 						<ChevronDown
 							className={cn(
@@ -92,8 +90,12 @@ export function OutfitGroup({
 					)}
 				>
 					<div className="min-h-0 overflow-hidden">
-						<div className={cn("pt-1", grid ? "grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5" : "flex flex-col gap-1")}>
-							{count === 0 ? <p className={cn("text-brand/60 px-1 py-2 text-center text-[0.7rem]", grid && "col-span-full")}>Drop pieces here</p> : children}
+						<div className={cn("pt-1.5", grid ? "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5" : "flex flex-wrap gap-1.5")}>
+							{count === 0 ? (
+								<p className={cn("text-meta text-brand-ink/70 w-full px-1 py-2 text-center", grid && "col-span-full")}>Drop pieces here</p>
+							) : (
+								children
+							)}
 						</div>
 					</div>
 				</div>
@@ -130,7 +132,7 @@ function OutfitName({ outfit }: { outfit: BoardOutfit }) {
 					}
 				}}
 				placeholder="Outfit name"
-				className="bg-card text-foreground ring-ring-brand placeholder:text-muted-foreground min-w-0 flex-1 rounded px-1 py-0.5 text-xs font-semibold ring-1 outline-none placeholder:font-normal"
+				className="recessed-focus text-label text-foreground placeholder:text-muted-foreground min-w-0 flex-1 rounded-md px-1.5 py-0.5 font-semibold outline-none placeholder:font-normal"
 			/>
 		);
 	}
@@ -202,7 +204,7 @@ function SaveAsTemplateButton({ tripId, tripOutfitId, name, disabled }: { tripId
 				<PopoverHeader>
 					<PopoverTitle>Save as outfit</PopoverTitle>
 				</PopoverHeader>
-				<p className="text-muted-foreground text-sm">Save these pieces as a reusable outfit you can drop onto other days.</p>
+
 				<Input
 					ref={focusOnMount}
 					value={value}

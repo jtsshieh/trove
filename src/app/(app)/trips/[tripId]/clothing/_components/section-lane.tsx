@@ -4,30 +4,20 @@ import type { ReactNode } from "react";
 import { Layers, LifeBuoy } from "lucide-react";
 
 import { DropZone } from "@/components/dnd";
-import { EmptyState } from "@/components/ui/empty-state";
 import type { ItemDisplaySize } from "@/components/ui/item-display";
 import { ProvisionSection } from "@/generated/prisma/enums";
 import type { Zone } from "@/lib/dnd/zone";
 import { cn } from "@/lib/utils";
 
+import { AddPieces } from "./add-pieces";
 import type { BoardProvision } from "./types";
 
-const META: Record<"Universal" | "Backup", { icon: ReactNode; title: string; blurb: string; description: string }> = {
-	Universal: {
-		icon: <Layers />,
-		title: "Universal",
-		blurb: "Worn across the whole trip",
-		description: "Pieces that aren’t tied to a single day.",
-	},
-	Backup: {
-		icon: <LifeBuoy />,
-		title: "Backup",
-		blurb: "Spares, just in case",
-		description: "Extras you’d pack but not plan around.",
-	},
+const META: Record<"Universal" | "Backup", { icon: ReactNode; title: string; hint: string }> = {
+	Universal: { icon: <Layers />, title: "Every day", hint: "Worn the whole trip" },
+	Backup: { icon: <LifeBuoy />, title: "Backup", hint: "Spares, just in case" },
 };
 
-/** A day-agnostic lane (Universal or Backup) — a single titled drop zone. */
+/** A day-agnostic lane (Universal or Backup): one titled drop zone. */
 export function SectionLane({
 	tripId,
 	section,
@@ -49,35 +39,28 @@ export function SectionLane({
 	};
 
 	return (
-		<section data-testid="section-lane" data-section={section} className="bg-panel flex flex-col gap-2 rounded-xl p-3">
-			<div className="flex items-baseline justify-between gap-2 px-0.5">
-				<h2 className="[&_svg]:text-muted-foreground flex items-center gap-1.5 text-sm font-semibold [&_svg]:size-4">
-					{meta.icon}
-					{meta.title}
-				</h2>
-				<span className="text-muted-foreground text-xs">{meta.blurb}</span>
-			</div>
+		<section data-testid="section-lane" data-section={section} aria-label={meta.title} className="min-w-0">
 			<DropZone
 				zone={zone}
 				accepts={["clothing"]}
-				className={cn(
-					"data-[drop-target]:bg-brand-subtle min-h-12 rounded-lg transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					large ? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2" : "flex flex-col gap-1.5",
-				)}
+				className="card-surface data-[drop-target]:bg-accent flex h-full flex-col gap-2 rounded-2xl p-2.5 transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out) data-[drop-target]:shadow-[var(--shadow-card-hover),0_0_0_1.5px_var(--brand)] sm:p-3"
 			>
+				<div className="flex min-h-6 items-center gap-2 px-0.5">
+					<span className="text-brand [&_svg]:size-4">{meta.icon}</span>
+					<h2 className="text-heading">{meta.title}</h2>
+					<span className="text-meta text-muted-foreground min-w-0 flex-1 truncate">
+						{pieces.length > 0 ? `${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}` : meta.hint}
+					</span>
+					<AddPieces target={{ section }} label={meta.title} />
+				</div>
 				{pieces.length === 0 ? (
-					<EmptyState
-						icon={meta.icon}
-						title={`No ${meta.title.toLowerCase()} pieces`}
-						description={meta.description}
-						className={cn("w-full bg-transparent py-6", large && "col-span-full")}
-					/>
+					<p className="text-meta text-muted-foreground border-brand/20 flex min-h-10 flex-1 items-center justify-center rounded-xl border border-dashed">
+						Drop pieces here
+					</p>
 				) : (
-					pieces.map((p, i) => (
-						<div key={p.id} className={cn(!large && "w-full")}>
-							{renderPiece(p, i, zone, large ? "card" : "chip")}
-						</div>
-					))
+					<div className={cn(large ? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2" : "flex flex-wrap gap-1.5")}>
+						{pieces.map((p, i) => renderPiece(p, i, zone, large ? "card" : "chip"))}
+					</div>
 				)}
 			</DropZone>
 		</section>

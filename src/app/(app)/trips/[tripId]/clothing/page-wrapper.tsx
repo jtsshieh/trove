@@ -1,37 +1,29 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { CalendarDays, LayoutGrid, List as ListIcon, Rows3, Shirt } from "lucide-react";
+import { CalendarDays, LayoutGrid, List as ListIcon, Rows3, Shirt, SlidersHorizontal } from "lucide-react";
 
 import { DisplayToggle } from "@/components/display-mode";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PieceSize, ProvisionView } from "@/generated/prisma/enums";
-import { cn } from "@/lib/utils";
 
 import { useClothingBoardControls } from "./board-controls";
 import { ClothingBoard } from "./clothing-board";
 import { clothingBoardQueryOptions } from "./_data/queries";
 
 /**
- * The clothing board header actions — the closet toggle, list/calendar + piece-size
- * segments and the display toggle. They drive the same view-level state the board
- * reads (via ClothingBoardControlsProvider), so the header and board stay in lock
- * step even though they render in separate Suspense boundaries. No board data is
- * required, so these paint as soon as the controls context is mounted.
+ * The clothing board header actions: the closet toggle, list/calendar, and a View
+ * popover holding the rarer piece-size and text/picture settings. They drive the
+ * same view-level state the board reads (via ClothingBoardControlsProvider).
  */
 export function ClothingBoardActions() {
 	const { view, changeView, pieceSize, changePieceSize, closetOpen, toggleCloset } = useClothingBoardControls();
 
 	return (
 		<>
-			<Button
-				variant="outline"
-				size="sm"
-				onClick={toggleCloset}
-				aria-pressed={closetOpen}
-				className={cn(closetOpen && "border-brand bg-brand-subtle text-brand hover:bg-brand-subtle hover:text-brand")}
-			>
+			<Button variant={closetOpen ? "brand" : "outline"} size="sm" onClick={toggleCloset} aria-pressed={closetOpen}>
 				<Shirt />
 				Closet
 			</Button>
@@ -39,35 +31,32 @@ export function ClothingBoardActions() {
 				value={view}
 				onValueChange={changeView}
 				options={[
-					{
-						value: ProvisionView.List,
-						icon: <ListIcon />,
-						title: "List",
-					},
-					{
-						value: ProvisionView.Calendar,
-						icon: <CalendarDays />,
-						title: "Calendar",
-					},
+					{ value: ProvisionView.List, icon: <ListIcon />, title: "List" },
+					{ value: ProvisionView.Calendar, icon: <CalendarDays />, title: "Calendar" },
 				]}
 			/>
-			<Segmented
-				value={pieceSize}
-				onValueChange={changePieceSize}
-				options={[
-					{
-						value: PieceSize.Compact,
-						icon: <Rows3 />,
-						title: "Compact pieces",
-					},
-					{
-						value: PieceSize.Large,
-						icon: <LayoutGrid />,
-						title: "Large pieces",
-					},
-				]}
-			/>
-			<DisplayToggle />
+			<Popover>
+				<PopoverTrigger render={<Button variant="outline" size="icon-sm" aria-label="View options" title="View options" />}>
+					<SlidersHorizontal />
+				</PopoverTrigger>
+				<PopoverContent align="end" className="w-auto gap-3 p-3">
+					<div className="flex items-center justify-between gap-6">
+						<span className="text-label text-muted-foreground">Pieces</span>
+						<Segmented
+							value={pieceSize}
+							onValueChange={changePieceSize}
+							options={[
+								{ value: PieceSize.Compact, icon: <Rows3 />, title: "Compact pieces" },
+								{ value: PieceSize.Large, icon: <LayoutGrid />, title: "Large pieces" },
+							]}
+						/>
+					</div>
+					<div className="flex items-center justify-between gap-6">
+						<span className="text-label text-muted-foreground">Show</span>
+						<DisplayToggle />
+					</div>
+				</PopoverContent>
+			</Popover>
 		</>
 	);
 }

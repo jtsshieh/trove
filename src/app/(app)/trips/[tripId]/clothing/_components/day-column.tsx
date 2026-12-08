@@ -1,17 +1,20 @@
 "use client";
 
-import { Plus, Shirt } from "lucide-react";
-import { type ReactNode } from "react";
+import { CoatHanger } from "@phosphor-icons/react";
+import { Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { format, isToday } from "date-fns";
 
 import { DropZone, Sortable } from "@/components/dnd";
 import { Button } from "@/components/ui/button";
 import type { ItemDisplaySize } from "@/components/ui/item-display";
+import { ProvisionSection } from "@/generated/prisma/enums";
 import type { Zone } from "@/lib/dnd/zone";
 import { cn } from "@/lib/utils";
 
 import { useCreateAdHocTripOutfit } from "../_data/mutations";
-import { DayNoteField } from "./day-note-field";
+import { AddPieces } from "./add-pieces";
+import { AddNoteButton, DayNote } from "./day-note-field";
 import { OutfitGroup } from "./outfit-group";
 import type { BoardOutfit, BoardProvision } from "./types";
 
@@ -41,9 +44,9 @@ export interface DayBucket {
 }
 
 /**
- * One day on the board (shared by the list and calendar views). Shows the date,
- * an inline note, each outfit grouping, then the loose pieces — every region a
- * drop target. `variant` tunes the chrome and piece size for calendar vs list.
+ * One day on the board (shared by the list and calendar views): the date with the
+ * day's actions (add pieces, add an outfit, add a note), the note, then the day's
+ * single interleaved list of outfits and pieces. The whole card is the drop zone.
  */
 export function DayColumn({
 	tripId,
@@ -62,45 +65,45 @@ export function DayColumn({
 	large?: boolean;
 }) {
 	const { day, key, note, entries } = bucket;
+	const [editingNote, setEditingNote] = useState(false);
 	const looseZone: Zone = { kind: "day", ownerId: key };
 	// Large mode renders prominent vertical cards in both views; otherwise the
-	// calendar stays image-forward (calendar-box) and the list stays inline chips.
+	// calendar stays image-forward (calendar-box) and the list flows compact chips.
 	const pieceSize: ItemDisplaySize = large ? "card" : variant === "calendar" ? "calendar-box" : "chip";
 	const isEmpty = entries.length === 0;
 	const today = isToday(day);
-
 	const isCalendar = variant === "calendar";
-	// Pieces that flow in a fill grid (image-forward): calendar always, plus the
-	// list view when Large mode turns its inline chips into picture cards.
-	const gridPieces = isCalendar || large;
+	const gridPieces = isCalendar || !!large;
+	const label = format(day, "EEE, MMM d");
+	const pieceCount = entries.reduce((n, e) => n + (e.kind === "piece" ? e.stack.count : e.pieces.reduce((m, s) => m + s.count, 0)), 0);
 
 	if (muted) {
 		// Out-of-trip padding cell — only meaningful in the md+ grid layout, where
 		// it keeps weekday alignment. Hidden in the narrow stacked layout.
-		return <div className="border-border/60 bg-panel/30 hidden min-h-24 rounded-xl border border-dashed md:block" />;
+		return <div aria-hidden className="border-brand/10 hidden min-h-24 rounded-2xl border border-dashed md:block" />;
 	}
 
 	return (
-		<div data-testid="day-column" data-day={format(day, "yyyy-MM-dd")} className="h-full">
-			{/* The WHOLE day card is the drop zone (date, note, outfits, loose pieces),
-			    so a piece can be dropped anywhere on the day — outfit groups nested
-			    inside still capture their own drops. */}
+		<div data-testid="day-column" data-day={format(day, "yyyy-MM-dd")} className="h-full min-w-0">
 			<DropZone
 				zone={looseZone}
 				accepts={["clothing", "outfit", "trip-outfit"]}
 				className={cn(
-					"flex h-full flex-col gap-2 rounded-xl bg-panel p-2 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					variant === "list" && "p-3",
-					isCalendar && today && "ring-1 ring-foreground/25",
-					"data-[drop-target]:bg-brand-subtle",
+					"group/day card-surface flex h-full flex-col gap-2 rounded-2xl p-2.5 transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out)",
+					// The list lays a day out as a row on wider screens: date | pieces | actions.
+					!isCalendar && "sm:p-3 md:grid md:grid-cols-[5.5rem_minmax(0,1fr)_auto] md:items-start md:gap-x-3",
+					today && "shadow-[var(--shadow-card),0_0_0_1.5px_var(--brand)]",
+					"data-[drop-target]:bg-accent data-[drop-target]:shadow-[var(--shadow-card-hover),0_0_0_1.5px_var(--brand)]",
 				)}
 			>
-				<div className="flex items-baseline justify-between gap-2 px-0.5">
-					<div className="flex items-baseline gap-1.5">
-						<span className={cn("text-xs font-semibold tracking-wide uppercase", today ? "text-brand" : "text-muted-foreground")}>{format(day, "EEE")}</span>
-						<span className={cn("font-semibold tabular-nums", isCalendar ? "text-sm md:text-base" : "text-base", today && "text-brand")}>
-							{/* Stacked (narrow) calendar cells show the full date like the
-						    list; the md+ grid shows just the day number to stay compact. */}
+				<div className={cn("flex min-h-6 items-center gap-1", !isCalendar && "md:contents")}>
+					<div
+						className={cn("flex min-w-0 flex-1 items-baseline gap-1.5 px-0.5", !isCalendar && "md:col-start-1 md:row-start-1 md:flex-col md:gap-0.5 md:pt-1")}
+					>
+						<span className={cn("text-eyebrow uppercase", today ? "text-brand-ink" : "text-muted-foreground", isCalendar && "md:hidden")}>
+							{format(day, "EEE")}
+						</span>
+						<span className={cn("text-heading tabular-nums", today && "text-brand-ink")}>
 							{isCalendar ? (
 								<>
 									<span className="md:hidden">{format(day, "MMM d")}</span>
@@ -110,54 +113,64 @@ export function DayColumn({
 								format(day, "MMM d")
 							)}
 						</span>
+						{!isEmpty && !isCalendar && (
+							<span className="text-meta text-muted-foreground truncate">{pieceCount === 1 ? "1 piece" : `${pieceCount} pieces`}</span>
+						)}
 					</div>
-					<AddOutfitButton tripId={tripId} day={day} />
+					<div className={cn("flex items-center gap-0.5", !isCalendar && "md:col-start-3 md:row-start-1 md:pt-1")}>
+						{/* Secondary actions surface on hover (always shown on touch). */}
+						<div className="hover-hover:opacity-0 hover-hover:group-hover/day:opacity-100 flex items-center gap-0.5 transition-opacity duration-(--dur-fast) focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+							{!note && !editingNote && <AddNoteButton onClick={() => setEditingNote(true)} />}
+							<AddOutfitButton tripId={tripId} day={day} />
+						</div>
+						{/* An empty day's slot is its add button; only filled days need this one. */}
+						{!isEmpty && <AddPieces target={{ section: ProvisionSection.Day, day }} label={label} />}
+					</div>
 				</div>
 
-				<DayNoteField tripId={tripId} day={day} note={note} />
+				<div className={cn("flex min-w-0 flex-1 flex-col gap-2", !isCalendar && "md:col-start-2 md:row-start-1")}>
+					<DayNote tripId={tripId} day={day} note={note} editing={editingNote} onEditingChange={setEditingNote} />
 
-				{/* The day is ONE interleaved list (the day drop zone): loose pieces flow
-				    as image-forward/compact tiles and outfit groups span the full width,
-				    each positioned by its shared rank so outfits aren't pinned to the top.
-				    Pieces are Sortables; outfits are Sortables whose body still accepts
-				    clothing drops into the grouping. */}
-				<div
-					className={cn(
-						"flex-1",
-						gridPieces
-							? large
-								? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2"
-								: "grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5"
-							: "flex flex-col gap-1",
-					)}
-				>
+					{/* The day is ONE interleaved list: loose pieces and outfit groups, each
+					    positioned by its shared rank so outfits aren't pinned to the top. */}
 					{isEmpty ? (
-						<EmptyTile size={pieceSize} />
+						<EmptySlot day={day} label={label} tall={gridPieces} />
 					) : (
-						entries.map((entry, i) => {
-							if (entry.kind === "outfit") {
-								const zone: Zone = { kind: "outfit", ownerId: entry.outfit.id };
-								return (
-									<Sortable key={entry.outfit.id} id={entry.outfit.id} index={i} type="trip-outfit" zone={looseZone} accept={["trip-outfit"]}>
-										{({ ref, handleRef, isDragging }) => (
-											<OutfitGroup
-												outfit={entry.outfit}
-												zone={zone}
-												count={entry.pieces.length}
-												grid={gridPieces}
-												dragRef={ref}
-												handleRef={handleRef}
-												isDragging={isDragging}
-												className={gridPieces ? "col-span-full" : undefined}
-											>
-												{entry.pieces.map((s, j) => renderPiece(s.rep, j, zone, pieceSize, s.count))}
-											</OutfitGroup>
-										)}
-									</Sortable>
-								);
-							}
-							return renderPiece(entry.stack.rep, i, looseZone, pieceSize, entry.stack.count);
-						})
+						<div
+							className={cn(
+								"flex-1",
+								gridPieces
+									? large
+										? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2"
+										: "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5"
+									: "flex flex-wrap gap-1.5",
+							)}
+						>
+							{entries.map((entry, i) => {
+								if (entry.kind === "outfit") {
+									const zone: Zone = { kind: "outfit", ownerId: entry.outfit.id };
+									return (
+										<Sortable key={entry.outfit.id} id={entry.outfit.id} index={i} type="trip-outfit" zone={looseZone} accept={["trip-outfit"]}>
+											{({ ref, handleRef, isDragging }) => (
+												<OutfitGroup
+													outfit={entry.outfit}
+													zone={zone}
+													count={entry.pieces.length}
+													grid={gridPieces}
+													dragRef={ref}
+													handleRef={handleRef}
+													isDragging={isDragging}
+													className={gridPieces ? "col-span-full" : "basis-full"}
+												>
+													{entry.pieces.map((s, j) => renderPiece(s.rep, j, zone, pieceSize, s.count))}
+												</OutfitGroup>
+											)}
+										</Sortable>
+									);
+								}
+								return renderPiece(entry.stack.rep, i, looseZone, pieceSize, entry.stack.count);
+							})}
+						</div>
 					)}
 				</div>
 			</DropZone>
@@ -166,29 +179,28 @@ export function DayColumn({
 }
 
 /**
- * An empty-day placeholder sized like ONE tile so the day's height barely changes
- * when the first piece lands (minimal layout shift). Mirrors the tile box per size:
- * image-forward = a square photo slot + label; compact = a chip-height row.
+ * An empty day: one quiet dashed slot that is both where a drag lands and a button
+ * that opens the add picker.
  */
-function EmptyTile({ size }: { size: ItemDisplaySize }) {
-	const imageForward = size === "calendar-box" || size === "card";
-	if (imageForward) {
-		return (
-			<div data-testid="day-empty" className="border-border flex flex-col gap-1 rounded-lg border border-dashed p-1.5 text-center">
-				<div className="bg-muted/30 text-muted-foreground/40 flex aspect-square w-full items-center justify-center rounded-lg">
-					<Shirt className="size-1/3" />
-				</div>
-				<span className="text-muted-foreground/60 text-xs leading-tight">Nothing yet</span>
-			</div>
-		);
-	}
+function EmptySlot({ day, label, tall }: { day: Date; label: string; tall: boolean }) {
 	return (
-		<div data-testid="day-empty" className="border-border flex items-center gap-2.5 rounded-lg border border-dashed p-1">
-			<div className="bg-muted/30 text-muted-foreground/40 flex size-10 shrink-0 items-center justify-center rounded-lg">
-				<Shirt className="size-1/2" />
-			</div>
-			<span className="text-muted-foreground/60 text-sm">Nothing yet</span>
-		</div>
+		<AddPieces
+			target={{ section: ProvisionSection.Day, day }}
+			label={label}
+			trigger={
+				<button
+					type="button"
+					data-testid="day-empty"
+					className={cn(
+						"text-meta text-muted-foreground hover:text-brand-ink hover:border-brand/40 hover:bg-accent focus-visible:border-brand/50 border-brand/20 flex w-full flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed outline-none transition-colors duration-(--dur-fast)",
+						tall ? "min-h-14" : "min-h-9",
+					)}
+				>
+					<Plus className="size-3.5" />
+					Add clothes
+				</button>
+			}
+		/>
 	);
 }
 
@@ -196,18 +208,18 @@ function AddOutfitButton({ tripId, day }: { tripId: string; day: Date }) {
 	const createOutfit = useCreateAdHocTripOutfit(tripId);
 	return (
 		<Button
-			size="xs"
+			size="icon-xs"
 			variant="ghost"
 			data-testid="add-outfit"
 			aria-label="Add outfit"
+			title="New outfit on this day"
 			loading={createOutfit.isPending}
 			onClick={() => {
 				void createOutfit.mutateAsync({ day });
 			}}
-			className="text-muted-foreground hover:text-brand -mr-1 shrink-0"
+			className="text-muted-foreground shrink-0"
 		>
-			{!createOutfit.isPending && <Plus />}
-			Outfit
+			{!createOutfit.isPending && <CoatHanger weight="bold" />}
 		</Button>
 	);
 }

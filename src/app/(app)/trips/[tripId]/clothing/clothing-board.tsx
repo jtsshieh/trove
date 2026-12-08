@@ -27,6 +27,7 @@ import { clothingBoardKeys } from "./_data/queries";
 import type { TripClothingBoard } from "./_data/fetchers";
 import type { OutfitWithItems } from "@/app/(app)/closet/outfits/_data/fetchers";
 import { useClothingBoardControls } from "./board-controls";
+import { AddPiecesProvider, type AddTarget } from "./_components/add-pieces";
 import { ClosetSidebar } from "./_components/closet-panel";
 import { DayColumn, type DayBucket, type DayEntry, type PieceStack } from "./_components/day-column";
 import { SectionLane } from "./_components/section-lane";
@@ -312,6 +313,24 @@ export function ClothingBoard({
 		[dayOf, outfitById, zonePlacement, persist, trip.id],
 	);
 
+	// The click path: add wardrobe pieces / outfit templates to a day or lane.
+	const addPieces = useCallback(
+		async (target: AddTarget, clothingIds: string[], outfitIds: string[]) => {
+			const day = target.section === ProvisionSection.Day ? target.day : undefined;
+			const n = clothingIds.length + outfitIds.length;
+			await persist(
+				async () => {
+					if (clothingIds.length > 0) await createClothingProvisions(trip.id, { clothingIds, section: target.section, day });
+					if (day) for (const outfitId of outfitIds) await assignOutfitToDays(trip.id, { outfitId, days: [day] });
+				},
+				n === 1 ? "Added" : `Added ${n}`,
+				"Could not add",
+			);
+		},
+		[persist, trip.id],
+	);
+	const addValue = useMemo(() => ({ closet, outfits, add: addPieces }), [closet, outfits, addPieces]);
+
 	const { groups, write, props } = useDragBoard<BoardEntry>({
 		groups: () => buildBoard(board, trip.id, days).groups,
 		deps: [board],
@@ -401,41 +420,44 @@ export function ClothingBoard({
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<div className="flex flex-col gap-6 md:flex-row md:items-start">
-				<div className="flex min-w-0 flex-1 flex-col gap-6">
-					{/* Keyed remount replays a lightweight CSS enter on view change — pure
+			<AddPiecesProvider value={addValue}>
+				<div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
+					<div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
+						{/* Keyed remount replays a lightweight CSS enter on view change — pure
 					    CSS avoids AnimatePresence's exit/removeChild reconciliation issues
 					    with React 19. */}
-					<div key={view} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-[var(--dur-fast)] ease-[var(--ease-out)]">
-						{view === ProvisionView.Calendar ? (
-							<CalendarView tripId={trip.id} trip={trip} buckets={buckets} renderPiece={renderPiece} large={large} />
-						) : (
-							<ListView tripId={trip.id} buckets={buckets} renderPiece={renderPiece} large={large} />
+						<div key={view} className="animate-rise">
+							{view === ProvisionView.Calendar ? (
+								<CalendarView tripId={trip.id} trip={trip} buckets={buckets} renderPiece={renderPiece} large={large} />
+							) : (
+								<ListView tripId={trip.id} buckets={buckets} renderPiece={renderPiece} large={large} />
+							)}
+						</div>
+
+						<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+							<SectionLane tripId={trip.id} section="Universal" pieces={universal} renderPiece={renderPiece} large={large} />
+							<SectionLane tripId={trip.id} section="Backup" pieces={backup} renderPiece={renderPiece} large={large} />
+						</div>
+					</div>
+
+					{/* Docked closet: a sticky sidebar column on md+ that slides open; on a
+				    phone it pins above the days (half the screen) so pieces can still be
+				    dragged down onto them. */}
+					<div
+						aria-hidden={!closetOpen}
+						className={cn(
+							"shrink-0 overflow-hidden transition-[width,opacity,translate] duration-(--dur-drawer) ease-(--ease-drawer) max-md:order-first md:sticky md:top-0 md:self-start",
+							closetOpen
+								? "max-md:sticky max-md:-top-4 max-md:z-20 max-md:-mx-4 max-md:h-[46svh] max-md:px-4 max-md:pt-4 max-md:pb-2 max-md:app-canvas w-full opacity-100 md:h-[calc(100svh-9.5rem)] md:w-72 lg:w-80"
+								: "hidden md:pointer-events-none md:invisible md:block md:w-0 md:translate-x-4 md:opacity-0",
 						)}
-					</div>
-
-					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-						<SectionLane tripId={trip.id} section="Universal" pieces={universal} renderPiece={renderPiece} large={large} />
-						<SectionLane tripId={trip.id} section="Backup" pieces={backup} renderPiece={renderPiece} large={large} />
-					</div>
-				</div>
-
-				{/* Docked closet: a fixed sidebar column on md+ (sticky, own scroll),
-				    a full-width stacked panel on mobile. Collapses to zero width. */}
-				<div
-					aria-hidden={!closetOpen}
-					className={cn(
-						"shrink-0 overflow-hidden transition-[width,opacity] duration-[var(--dur-drawer)] ease-[var(--ease-drawer)] md:sticky md:top-4 md:self-start",
-						closetOpen
-							? "w-full opacity-100 md:h-[calc(100svh-6rem-2rem)] md:w-72 lg:w-80"
-							: "hidden md:block md:w-0 md:pointer-events-none md:opacity-0 md:invisible",
-					)}
-				>
-					<div className="h-full w-full md:w-72 lg:w-80">
-						<ClosetSidebar tripId={trip.id} clothing={closet} outfits={outfits} placed={counts} bringOverrides={bringOverrides} onClose={toggleCloset} />
+					>
+						<div className="h-full w-full md:w-72 lg:w-80">
+							<ClosetSidebar tripId={trip.id} clothing={closet} outfits={outfits} placed={counts} bringOverrides={bringOverrides} onClose={toggleCloset} />
+						</div>
 					</div>
 				</div>
-			</div>
+			</AddPiecesProvider>
 		</DragBoard>
 	);
 }
@@ -452,7 +474,7 @@ function ListView({
 	large: boolean;
 }) {
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="flex flex-col gap-2.5">
 			{buckets.map((bucket) => (
 				<DayColumn key={bucket.day.toISOString()} tripId={tripId} bucket={bucket} variant="list" renderPiece={renderPiece} large={large} />
 			))}
@@ -479,10 +501,10 @@ function CalendarView({
 
 	return (
 		<div data-testid="calendar-grid" className="-mx-1 overflow-x-auto px-1 pb-1">
-			<div className="flex flex-col gap-3 md:min-w-[52rem]">
+			<div className="flex flex-col gap-2 md:min-w-[52rem]">
 				<div className="hidden grid-cols-7 gap-2 px-1 md:grid">
 					{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-						<div key={d} className="text-muted-foreground text-center text-xs font-semibold tracking-wide uppercase">
+						<div key={d} className="text-eyebrow text-muted-foreground text-center uppercase">
 							{d}
 						</div>
 					))}

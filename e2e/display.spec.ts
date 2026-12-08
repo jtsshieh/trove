@@ -17,8 +17,14 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
+/** Piece size and text/picture live in the board's View options popover. */
+async function openViewOptions(page: Page): Promise<void> {
+	await page.getByRole("button", { name: "View options" }).click();
+}
+
 test("display — Text only persists across reload", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
+	await openViewOptions(page);
 
 	const textOnly = page.getByRole("radio", { name: "Text only" });
 	await textOnly.click();
@@ -27,12 +33,14 @@ test("display — Text only persists across reload", async ({ page }) => {
 	// Persisted via updateUserSettings; settings are loaded server-side on reload.
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
+	await openViewOptions(page);
 
 	await expect(page.getByRole("radio", { name: "Text only" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("display — Pictures only persists, then restore Both", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
+	await openViewOptions(page);
 
 	const picturesOnly = page.getByRole("radio", { name: "Pictures only" });
 	await picturesOnly.click();
@@ -40,6 +48,7 @@ test("display — Pictures only persists, then restore Both", async ({ page }) =
 
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
+	await openViewOptions(page);
 
 	await expect(page.getByRole("radio", { name: "Pictures only" })).toHaveAttribute("aria-checked", "true");
 

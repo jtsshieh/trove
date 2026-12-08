@@ -3,16 +3,39 @@
 import { NotePencil } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { useUpsertTripDayNote } from "../_data/mutations";
 
+/** The day header's quiet "add a note" icon. The note itself is DayNote, below it. */
+export function AddNoteButton({ onClick, className }: { onClick: () => void; className?: string }) {
+	return (
+		<Button size="icon-xs" variant="ghost" aria-label="Add a note" title="Add a note" onClick={onClick} className={cn("text-muted-foreground", className)}>
+			<NotePencil weight="bold" />
+		</Button>
+	);
+}
+
 /**
- * An inline, modal-free day note: a quiet single-line affordance that expands to
- * an auto-sizing textarea on click and persists on blur (empty clears it).
+ * A day's note, inline and modal-free: the note reads as a line of text (click it to
+ * edit) and becomes an auto-sizing textarea while editing; blur or Enter saves, an
+ * empty note clears it. With no note and not editing, it renders nothing — the
+ * header's AddNoteButton opens it.
  */
-export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date; note: string }) {
-	const [editing, setEditing] = useState(false);
+export function DayNote({
+	tripId,
+	day,
+	note,
+	editing,
+	onEditingChange,
+}: {
+	tripId: string;
+	day: Date;
+	note: string;
+	editing: boolean;
+	onEditingChange: (editing: boolean) => void;
+}) {
 	const [value, setValue] = useState(note);
 	const upsertNote = useUpsertTripDayNote(tripId);
 	const ref = useRef<HTMLTextAreaElement>(null);
@@ -28,7 +51,7 @@ export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date;
 	}, [editing]);
 
 	function commit() {
-		setEditing(false);
+		onEditingChange(false);
 		const next = value.trim();
 		if (next === note.trim()) return;
 		void upsertNote.mutateAsync({ day, note: next });
@@ -41,6 +64,7 @@ export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date;
 				value={value}
 				onChange={(e) => setValue(e.target.value)}
 				onBlur={commit}
+				onPointerDown={(e) => e.stopPropagation()}
 				onKeyDown={(e) => {
 					if (e.key === "Enter" && !e.shiftKey) {
 						e.preventDefault();
@@ -48,27 +72,26 @@ export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date;
 					}
 					if (e.key === "Escape") {
 						setValue(note);
-						setEditing(false);
+						onEditingChange(false);
 					}
 				}}
 				rows={1}
 				placeholder="Add a note…"
-				className="bg-brand-subtle/40 text-foreground ring-ring-brand placeholder:text-muted-foreground field-sizing-content w-full resize-none rounded-md px-1.5 py-1 text-xs leading-snug ring-1 outline-none"
+				className="recessed-focus text-meta animate-rise field-sizing-content w-full resize-none rounded-lg px-2 py-1.5 outline-none [animation-duration:200ms]"
 			/>
 		);
 	}
 
+	if (!note) return null;
+
 	return (
 		<button
 			type="button"
-			onClick={() => setEditing(true)}
-			className={cn(
-				"flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-xs leading-snug transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] outline-none hover-hover:hover:bg-panel focus-visible:bg-panel",
-				note ? "text-muted-foreground" : "text-muted-foreground/50",
-			)}
+			onClick={() => onEditingChange(true)}
+			className="text-meta text-foreground/80 hover:bg-accent focus-visible:bg-accent flex w-full items-start gap-1.5 rounded-lg px-2 py-1 text-left outline-none transition-colors duration-(--dur-fast)"
 		>
-			<NotePencil className="size-3.5 shrink-0" weight="bold" />
-			<span className="truncate">{note || "Add a note"}</span>
+			<NotePencil className="text-brand mt-0.5 size-3.5 shrink-0" weight="bold" />
+			<span className="line-clamp-3">{note}</span>
 		</button>
 	);
 }

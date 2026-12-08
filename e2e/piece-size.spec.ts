@@ -17,8 +17,14 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
+/** Piece size and text/picture live in the board's View options popover. */
+async function openViewOptions(page: Page): Promise<void> {
+	await page.getByRole("button", { name: "View options" }).click();
+}
+
 test("piece size — Large persists across reload, then restore Compact", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
+	await openViewOptions(page);
 
 	const large = page.getByRole("radio", { name: "Large pieces" });
 	await large.click();
@@ -31,6 +37,7 @@ test("piece size — Large persists across reload, then restore Compact", async 
 	// Persisted via updateUserSettings; loaded server-side on reload.
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
+	await openViewOptions(page);
 	await expect(page.getByRole("radio", { name: "Large pieces" })).toHaveAttribute("aria-checked", "true");
 
 	// Restore the seed default so other piece-size state stays clean.

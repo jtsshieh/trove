@@ -76,7 +76,7 @@ export function TripSwitcher({ trip }: { trip: Trip }) {
 						/>
 					}
 				>
-					<span className="text-heading truncate text-[16px]">{trip.name}</span>
+					<span className="text-heading truncate [font-size:16px]">{trip.name}</span>
 					<ChevronDown className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform duration-(--dur-fast)", open && "rotate-180")} />
 				</PopoverTrigger>
 				<PopoverContent align="start" sideOffset={6} className="w-[300px] gap-0 p-1.5">

@@ -92,7 +92,7 @@ function DialogFooter({
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-	return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-title text-[18px]", className)} {...props} />;
+	return <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-title [font-size:18px]", className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {

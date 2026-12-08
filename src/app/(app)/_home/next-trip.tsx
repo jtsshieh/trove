@@ -60,7 +60,7 @@ function Figure({ value, unit, caption, captionFirst }: { value: React.ReactNode
 }
 
 /**
- * The trip that's next (or under way), front and centre: how long until it,
+ * The trip that's next (or under way), front and center: how long until it,
  * where it stands in Provision → Pack → Audit, how much is packed, and one
  * button for whatever comes next.
  */

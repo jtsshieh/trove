@@ -22,7 +22,7 @@ export const NATURE: Record<
 
 /**
  * A product's picture: its photo when it has one, otherwise an accent-tinted tile
- * carrying the icon of its nature, so a shelf without photos still reads as colour.
+ * carrying the icon of its nature, so a shelf without photos still reads as color.
  */
 export function ProductGlyph({ nature, imageKey, name, className }: { nature: BathroomNature; imageKey?: string | null; name: string; className?: string }) {
 	const Icon = NATURE[nature].icon;
@@ -67,7 +67,7 @@ const LEVEL: Record<StockLevel, { label: string; text: string; dot: string }> = 
 
 export const levelText = (level: StockLevel) => LEVEL[level].text;
 
-/** A coloured dot and a word: in stock, running low, out of stock. */
+/** A colored dot and a word: in stock, running low, out of stock. */
 export function StockLevelTag({ level, className }: { level: StockLevel; className?: string }) {
 	return (
 		<span className={cn("text-meta inline-flex items-center gap-1.5 font-medium", LEVEL[level].text, className)}>

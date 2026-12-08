@@ -34,13 +34,13 @@ export interface SceneHandle {
 interface Item {
 	icon: LucideIcon;
 	app: string;
-	/** Where it floats at rest: x in % of the stage's width, y in % of its height (from the centre), tilt in degrees. */
+	/** Where it floats at rest: x in % of the stage's width, y in % of its height (from the center), tilt in degrees. */
 	scatter: [number, number, number];
 	/** How far it sits from the viewer: nearer items are larger and follow the pointer further. */
 	depth: number;
 }
 
-/** A little of everything in the trove, each in its app's colour. */
+/** A little of everything in the trove, each in its app's color. */
 const ITEMS: Item[] = [
 	{ icon: Footprints, app: "closet", scatter: [-38, 6, 12], depth: 0.9 },
 	{ icon: Headphones, app: "electronics", scatter: [-36, -18, -8], depth: 0.7 },
@@ -226,7 +226,7 @@ export function TroveScene({ stage, continued, className, ref }: { stage: SceneS
 	);
 }
 
-/** A point at the stage's centre that drifts with the pointer by its depth. */
+/** A point at the stage's center that drifts with the pointer by its depth. */
 function Slot({ x, y, depth, style, children }: { x: MotionValue<number>; y: MotionValue<number>; depth: number; style?: CSSProperties; children: ReactNode }) {
 	const tx = useTransform(x, (v) => v * depth * PARALLAX);
 	const ty = useTransform(y, (v) => v * depth * PARALLAX * 0.7);

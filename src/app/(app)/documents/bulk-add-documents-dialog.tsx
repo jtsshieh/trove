@@ -153,7 +153,7 @@ export function BulkAddDocumentsDialog() {
 		}
 	}
 
-	// "Run on all": scan every not-yet-created row in parallel. Each row greys/un-greys
+	// "Run on all": scan every not-yet-created row in parallel. Each row grays/un-grays
 	// its own field as its scan starts and finishes.
 	function runBatch() {
 		for (const item of itemsRef.current) {

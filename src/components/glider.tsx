@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * never unmounts and re-fades per item, which is what made highlights flicker
  * as they crossed text. When a highlight appears from nothing (pointer enters
  * the group) it shows up in place and only fades in; it slides only between
- * targets. Text colours flip instantly rather than transitioning under it.
+ * targets. Text colors flip instantly rather than transitioning under it.
  */
 
 export interface GlideBox {

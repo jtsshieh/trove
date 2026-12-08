@@ -175,7 +175,7 @@ export function BulkAddElectronicsDialog() {
 
 	// Background removal for one item: cut out its pristine original and swap the
 	// displayed/uploaded image to the cutout. Independent of scan — only the picture
-	// is greyed while this runs. Failures fail their own row.
+	// is grayed while this runs. Failures fail their own row.
 	async function removeBgOne(id: string) {
 		const target = itemsRef.current.find((i) => i.id === id);
 		if (!target || target.bg === "running" || target.created) return;
@@ -206,7 +206,7 @@ export function BulkAddElectronicsDialog() {
 	}
 
 	// Scan for one item: upload the current image, then ask the model to fill the
-	// draft. Independent of background removal — only the text is greyed while this
+	// draft. Independent of background removal — only the text is grayed while this
 	// runs. Failures keep the uploaded photo for manual entry.
 	async function scanOne(id: string) {
 		const target = itemsRef.current.find((i) => i.id === id);
@@ -250,7 +250,7 @@ export function BulkAddElectronicsDialog() {
 	}
 
 	// "Run on all": kick off the checked operations across every not-yet-created
-	// item, all in parallel. Each row greys/un-greys its own picture + text as its
+	// item, all in parallel. Each row grays/un-grays its own picture + text as its
 	// own work starts and finishes.
 	function runBatch() {
 		if (!runBg && !runScan) return;
@@ -567,13 +567,13 @@ function DraftRow({
 }) {
 	const id = useId();
 	const { draft, bg, scan, created } = item;
-	// The picture greys only while background removal runs; the text greys only
+	// The picture grays only while background removal runs; the text grays only
 	// while the scan runs. They are independent so both can happen at once.
 	const bgRunning = bg === "running";
 	const scanRunning = scan === "running";
 	const fieldsDisabled = scanRunning || created;
 	// Edit is blocked only while the PICTURE is busy (background removal swaps the
-	// file). A running scan greys the text but leaves the photo editable.
+	// file). A running scan grays the text but leaves the photo editable.
 	const editDisabled = bgRunning || created;
 	const src = item.imageKey ? imageSrc(item.imageKey) : item.previewUrl;
 	const error = item.scanError || item.bgError || item.createError;

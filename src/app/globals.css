@@ -21,7 +21,7 @@
 	--muted: oklch(0.97 0 0);
 	--muted-foreground: oklch(0.556 0 0);
 	/* Hover and highlight fills (menu items, list rows) take a tint of the
-	   current app's accent, as does its ink, so every app carries its colour
+	   current app's accent, as does its ink, so every app carries its color
 	   past the header. Each resolves against the :root --brand the app sets. */
 	--accent: color-mix(in oklch, var(--brand) 9%, white);
 	--accent-foreground: color-mix(in oklch, var(--brand) 62%, black);
@@ -398,7 +398,7 @@
 }
 
 /*
- * Home. A cool off-white ground with a faint wash of colour at the top, so the
+ * Home. A cool off-white ground with a faint wash of color at the top, so the
  * glass header and the white cards have something to sit on.
  */
 .home-backdrop {
@@ -408,7 +408,7 @@
 }
 
 /* The Trove mark: looking down into an open box whose four walls are the
-   sub-apps' colours (public/trove-mark.svg, also the favicon). */
+   sub-apps' colors (public/trove-mark.svg, also the favicon). */
 .trove-mark {
 	width: 22px;
 	height: 22px;
@@ -428,7 +428,7 @@
 		0 18px 40px -22px color-mix(in oklch, var(--brand) 55%, rgb(0 0 0 / 0.3));
 }
 
-/* An app's icon tile: its tint, lit from above, with a hairline of its colour. */
+/* An app's icon tile: its tint, lit from above, with a hairline of its color. */
 .app-glyph {
 	background: linear-gradient(180deg, white, var(--brand-subtle) 85%);
 	box-shadow:
@@ -437,7 +437,7 @@
 		0 1px 2px rgb(0 0 0 / 0.06);
 }
 
-/* Home's app cards lift toward you and pick up their app's colour on hover. */
+/* Home's app cards lift toward you and pick up their app's color on hover. */
 .app-card {
 	background: white;
 	box-shadow: var(--shadow-card);
@@ -533,7 +533,7 @@
 }
 
 /* Sign-in stage. The trove scene: a little of everything you own floats over
-   an open case, in each app's colour, drifting with the pointer. Once you've
+   an open case, in each app's color, drifting with the pointer. Once you've
    said who you are ([data-stage=gather]) the things draw into a ring over the
    case; signed in ([data-stage=pack]) they drop inside one by one, the lid
    shuts, the latch clicks and the scene blooms into the home page, which

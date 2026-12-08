@@ -23,7 +23,7 @@ export function unitsByVariant(units: BathroomUnitWithProduct[]): Map<string, Ba
 	return map;
 }
 
-/** One segment of a variant's stock: how many, what it's called, and its colour. */
+/** One segment of a variant's stock: how many, what it's called, and its color. */
 export interface StockPart {
 	label: string;
 	value: number;

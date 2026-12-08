@@ -1,6 +1,6 @@
 export const colors = ["Black", "Grey", "Light Grey", "Dark Grey", "White", "Beige", "Brown", "Cream", "Light Blue", "Blue", "Dark Blue", "Red", "Teal"];
 
-/** A paint chip for each colour name, so a piece without a photo still shows its colour. */
+/** A paint chip for each color name, so a piece without a photo still shows its color. */
 const swatches: Record<string, string> = {
 	black: "oklch(0.24 0.005 270)",
 	grey: "oklch(0.62 0.006 270)",

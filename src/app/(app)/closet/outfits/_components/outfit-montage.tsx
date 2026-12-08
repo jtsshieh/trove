@@ -14,7 +14,7 @@ export interface MontagePiece {
 /**
  * Picture-forward cover for an outfit: its cover photo when it has one,
  * otherwise a tiled montage of the pieces (photos, or paint chips of their
- * colours), so every outfit reads at a glance.
+ * colors), so every outfit reads at a glance.
  */
 export function OutfitMontage({ imageKey, pieces, className }: { imageKey?: string | null; pieces: MontagePiece[]; className?: string }) {
 	if (imageKey) {

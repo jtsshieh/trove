@@ -6,7 +6,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
-/** Per-piece placement on the cover canvas: centre (0–1) + width fraction. */
+/** Per-piece placement on the cover canvas: center (0–1) + width fraction. */
 interface CoverSpot {
 	x: number;
 	y: number;
@@ -91,7 +91,7 @@ export function useCoverArrangement(pieces: Clothing[]) {
 		spots,
 		order,
 		background,
-		/** True once the user moved, resized or recoloured anything. */
+		/** True once the user moved, resized or recolored anything. */
 		touched,
 		setBackground: (bg: string) => {
 			setBackground(bg);

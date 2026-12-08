@@ -447,7 +447,7 @@ function PoolDivider({ label }: { label: string }) {
 
 /**
  * Left rail: every container + direct item not yet assigned to a suitcase. Containers
- * and loose (direct-to-luggage) items are shown in labelled groups so the two kinds
+ * and loose (direct-to-luggage) items are shown in labeled groups so the two kinds
  * read as distinct; identical loose items collapse into one ×N tile. The pool stays a
  * single drop zone — entries keep their index in the combined array.
  */

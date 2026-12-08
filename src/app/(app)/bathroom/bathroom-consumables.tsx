@@ -21,7 +21,7 @@ interface BathroomConsumablesProps {
 
 /**
  * How much of each consumable you have. Every variant carries its count on a
- * −/+ stepper (use one, buy one), a coloured stock level, and a quick batch buy.
+ * −/+ stepper (use one, buy one), a colored stock level, and a quick batch buy.
  */
 export function BathroomConsumables({ products }: BathroomConsumablesProps) {
 	if (products.length === 0)

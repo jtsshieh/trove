@@ -70,6 +70,20 @@ deploy/bootstrap.sh        # build + start the whole stack (or: make deploy)
 
 Thereafter, update from **Admin → System → Check for updates** in the app.
 
+### Remote access (Tailscale)
+
+A `tailscale` sidecar joins your tailnet as `trove` and serves the app at
+**https://trove.<tailnet>.ts.net** to any device signed in to Tailscale (no port
+forwarding; HTTPS comes from Tailscale). Setup, once:
+
+1. login.tailscale.com → **Settings → Keys → Generate auth key**; MagicDNS and
+   HTTPS certificates must be on (DNS page).
+2. In `deploy/.env` set `TS_AUTHKEY=tskey-auth-…`.
+3. `deploy/bootstrap.sh` (or `docker compose … up -d`).
+
+Passkeys are bound to `trove.local`, so on the ts.net address sign in with your
+password.
+
 > **Note:** changes that move `deploy/` or the updater itself cannot ship via the
 > in-app updater (it never recreates its own container). Apply those once with
 > `deploy/bootstrap.sh` on the NAS; in-app updates resume afterward. The compose

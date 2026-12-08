@@ -1,6 +1,6 @@
 "use client";
 
-import { WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
+import { WebAuthnAbortService, WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
 import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 import React, { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { z } from "zod";
@@ -99,7 +99,12 @@ export default function SigninPage() {
 					shake={misses}
 					done={done}
 					doPasskeyAuth={doPasskeyAuth}
-					changeToPassword={() => setType("password")}
+					changeToPassword={() => {
+						// Cancel the passkey prompt: a ceremony left pending keeps this
+						// sign-in's transition open, which holds back the move into the app.
+						WebAuthnAbortService.cancelCeremony();
+						setType("password");
+					}}
 				/>
 			) : (
 				<AuthFrame title="Sign in" description="Welcome back." step="username" shake={misses} done={done}>

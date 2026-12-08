@@ -107,6 +107,7 @@ function deriveFacts(trip: TripOverview, liquidsOver: boolean) {
 		unpackedContainers,
 		liquidsOver,
 		when,
+		today,
 	};
 }
 
@@ -408,7 +409,7 @@ function Days({ trip, facts: f }: { trip: TripOverview; facts: Facts }) {
 	const noteFor = (day: Date) => trip.dayNotes.find((n) => isSameDay(n.day, day))?.note;
 	const everyDay = f.clothes.filter((p) => p.section === ProvisionSection.Universal).length;
 	const backup = f.clothes.filter((p) => p.section === ProvisionSection.Backup).length;
-	const today = new Date();
+	const { today } = f;
 
 	return (
 		<section aria-labelledby="days" className="flex flex-col gap-3">

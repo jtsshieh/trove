@@ -1,15 +1,16 @@
 "use client";
 
-import { Minus, Package, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { BathroomNature } from "@/generated/prisma/enums";
+
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { imageSrc } from "@/lib/images";
-import { formatVolume } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 import type { BathroomProductWithVariants, BathroomUnitWithProduct, BathroomVariantWithStock } from "./_data/api";
 import { useAddBathroomBatch, useUseOneBathroomVariant } from "./_data/mutations";
+import { ProductGlyph, RollingCount, StepperTrack, variantName } from "./_components/stock-ui";
 
 /** Groups live (non-Gone) units by their variant id for O(1) per-variant lookup. */
 export function unitsByVariant(units: BathroomUnitWithProduct[]): Map<string, BathroomUnitWithProduct[]> {
@@ -22,99 +23,114 @@ export function unitsByVariant(units: BathroomUnitWithProduct[]): Map<string, Ba
 	return map;
 }
 
-/** A short "Variant · 250 mL" label for a single unit. */
-export function unitLabel(unit: BathroomUnitWithProduct): string {
-	const volume = unit.variant.capacityMl != null ? formatVolume(unit.variant.capacityMl, "Milliliters") : null;
-	return [unit.variant.label || "Standard", volume].filter(Boolean).join(" · ");
+/** One segment of a variant's stock: how many, what it's called, and its colour. */
+export interface StockPart {
+	label: string;
+	value: number;
+	/** Background class for the bar segment and the legend dot. */
+	tone: string;
 }
 
-/** A compact "3 in stock · 1 in use" stock summary; zero-value parts are dropped. */
-export function StockSummary({ parts }: { parts: { label: string; value: number }[] }) {
-	const shown = parts.filter((p) => p.value > 0);
-	if (shown.length === 0) return <span className="text-muted-foreground text-xs">None owned</span>;
+/**
+ * Where a variant's units are, as a bar split by state with a legend under it, so
+ * "3 clean, 1 dirty" reads at a glance. Segments glide to their new widths.
+ */
+export function StockBar({ parts }: { parts: StockPart[] }) {
+	const total = parts.reduce((sum, p) => sum + p.value, 0);
+	if (total === 0) return <p className="text-meta text-muted-foreground">None owned</p>;
 	return (
-		<span className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums">
-			{shown.map((part, i) => (
-				<span key={part.label}>
-					{i > 0 && <span className="mr-1.5">·</span>}
-					<span className="text-foreground font-semibold">{part.value}</span> {part.label}
-				</span>
-			))}
-		</span>
+		<div className="flex flex-col gap-1.5">
+			<div className="recessed flex h-1.5 gap-[2px] overflow-hidden rounded-full">
+				{parts.map((p) => (
+					<span
+						key={p.label}
+						className={cn("h-full basis-0 rounded-full transition-[flex-grow] duration-500 ease-(--ease-out)", p.tone, p.value === 0 && "-ml-[2px]")}
+						style={{ flexGrow: p.value }}
+					/>
+				))}
+			</div>
+			<p className="text-meta text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
+				{parts
+					.filter((p) => p.value > 0)
+					.map((p) => (
+						<span key={p.label} className="inline-flex items-center gap-1.5">
+							<span className={cn("size-1.5 rounded-full", p.tone)} />
+							<span className="text-foreground font-semibold tabular-nums">{p.value}</span> {p.label}
+						</span>
+					))}
+			</p>
+		</div>
 	);
 }
 
 /**
- * A per-product stock card shared by the Appliances and Launderables tabs: an image
- * header with the total owned count, then one section per variant carrying its stock
- * summary, a "+ Buy" (acquire one unit), and the nature-specific unit rows.
+ * A product card for the Appliances and Launderables tabs: the product, how many
+ * you own, then per variant its stock bar, a −/+ (remove one / buy one) stepper,
+ * and any per-unit rows or bulk controls the tab adds.
  */
 export function ProductStockCard({
 	product,
+	nature,
+	index,
 	byVariant,
-	summary,
+	parts,
 	renderUnit,
 	variantFooter,
 }: {
 	product: BathroomProductWithVariants;
+	nature: BathroomNature;
+	index: number;
 	byVariant: Map<string, BathroomUnitWithProduct[]>;
-	summary: (variant: BathroomVariantWithStock) => ReactNode;
+	parts: (variant: BathroomVariantWithStock) => StockPart[];
 	// Per-unit rows (appliances). Omit when the tab manages units in bulk instead.
 	renderUnit?: (unit: BathroomUnitWithProduct) => ReactNode;
-	// Extra full-width controls under a variant's header (launderable bulk actions).
+	// Extra controls under a variant (launderable bulk actions).
 	variantFooter?: (variant: BathroomVariantWithStock) => ReactNode;
 }) {
 	const owned = product.variants.reduce((sum, v) => sum + v.stock.onHand, 0);
 	const multiVariant = product.variants.length > 1;
 
 	return (
-		<Card className="gap-0 overflow-hidden py-0">
-			<div className="flex items-center gap-3 p-3">
-				<div className="bg-muted text-muted-foreground relative size-12 shrink-0 overflow-hidden rounded-lg">
-					{product.imageKey ? (
-						// eslint-disable-next-line @next/next/no-img-element
-						<img src={imageSrc(product.imageKey)} alt={product.name} loading="lazy" className="size-full object-cover" />
-					) : (
-						<Package className="absolute inset-0 m-auto size-1/3 opacity-40" />
-					)}
-				</div>
+		<section className="card-surface animate-rise overflow-hidden rounded-[16px]" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
+			<header className="flex items-center gap-3 px-3.5 pt-3.5 pb-1">
+				<ProductGlyph nature={nature} imageKey={product.imageKey} name={product.name} className="size-10 rounded-[11px]" />
 				<div className="min-w-0 flex-1">
-					<p className="font-heading truncate text-sm font-medium">{product.name}</p>
-					<p className="text-muted-foreground truncate text-xs">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || product.nature}</p>
+					<h2 className="text-heading truncate">{product.name}</h2>
+					<p className="text-meta text-muted-foreground truncate">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || nature}</p>
 				</div>
-				<span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-					<span className="text-foreground text-base font-semibold">{owned}</span> owned
-				</span>
-			</div>
-			<div className="flex flex-col border-t">
+				<div className="flex shrink-0 flex-col items-end leading-none">
+					<RollingCount value={owned} className={cn("text-title", owned === 0 && "text-muted-foreground")} />
+					<span className="text-eyebrow text-muted-foreground mt-0.5">owned</span>
+				</div>
+			</header>
+			<div className="flex flex-col">
 				{product.variants.map((variant) => {
 					const variantUnits = byVariant.get(variant.id) ?? [];
+					const { label, volume } = variantName(variant.label, variant.capacityMl);
 					return (
-						<section key={variant.id} className="not-first:border-t">
-							<div className="flex items-center justify-between gap-3 px-3 py-2">
-								<div className="min-w-0">
+						<div key={variant.id} className="flex flex-col gap-2.5 px-3.5 py-3 not-first:border-t not-first:border-black/[0.06]">
+							<div className="flex items-end justify-between gap-3">
+								<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 									{multiVariant && (
-										<p className="truncate text-sm">
-											{variant.label || "Standard"}
-											{variant.capacityMl != null && (
-												<span className="text-muted-foreground ml-1 tabular-nums">· {formatVolume(variant.capacityMl, "Milliliters")}</span>
-											)}
+										<p className="text-label truncate">
+											{label}
+											{volume && <span className="text-muted-foreground ml-1">· {volume}</span>}
 										</p>
 									)}
-									{summary(variant)}
+									<StockBar parts={parts(variant)} />
 								</div>
-								<div className="flex shrink-0 items-center gap-1.5">
+								<StepperTrack className="shrink-0">
 									<RemoveOneButton variantId={variant.id} onHand={variant.stock.onHand} />
 									<BuyOneButton variantId={variant.id} />
-								</div>
+								</StepperTrack>
 							</div>
 							{variantFooter?.(variant)}
-							{renderUnit && variantUnits.length > 0 && <ul className="bg-muted/30 flex flex-col border-t">{variantUnits.map((unit) => renderUnit(unit))}</ul>}
-						</section>
+							{renderUnit && variantUnits.length > 0 && <ul className="-mx-1.5 flex flex-col gap-0.5">{variantUnits.map((unit) => renderUnit(unit))}</ul>}
+						</div>
 					);
 				})}
 			</div>
-		</Card>
+		</section>
 	);
 }
 
@@ -122,25 +138,27 @@ export function ProductStockCard({
 function BuyOneButton({ variantId }: { variantId: string }) {
 	const buy = useAddBathroomBatch();
 	return (
-		<Button size="sm" variant="outline" loading={buy.isPending} onClick={() => buy.mutate({ variantId, input: { quantity: 1 } })}>
-			<Plus /> Buy
+		<Button size="sm" variant="ghost" className="h-7 pr-2.5 pl-2" loading={buy.isPending} onClick={() => buy.mutate({ variantId, input: { quantity: 1 } })}>
+			{!buy.isPending && <Plus />} Buy
 		</Button>
 	);
 }
 
-/** "− Remove" — drops one on-hand unit of the variant (disabled when none left). */
+/** "−" — drops one on-hand unit of the variant (disabled when none left). */
 function RemoveOneButton({ variantId, onHand }: { variantId: string; onHand: number }) {
 	const removeOne = useUseOneBathroomVariant();
 	return (
 		<Button
-			size="sm"
-			variant="outline"
+			size="icon-sm"
+			variant="ghost"
+			className="h-7 w-7"
 			disabled={onHand === 0}
 			loading={removeOne.isPending}
 			onClick={() => removeOne.mutate(variantId)}
 			aria-label="Remove one"
+			title="Remove one"
 		>
-			<Minus /> Remove
+			{!removeOne.isPending && <Minus />}
 		</Button>
 	);
 }

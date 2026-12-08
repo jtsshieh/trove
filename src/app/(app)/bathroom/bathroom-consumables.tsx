@@ -1,65 +1,63 @@
 "use client";
 
-import { Minus, Package, Plus, TriangleAlert } from "lucide-react";
+import { Minus, PackagePlus, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { EmptyList } from "@/components/empty-list";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { imageSrc } from "@/lib/images";
-import { formatVolume } from "@/lib/units";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 import type { BathroomProductWithVariants, BathroomVariantWithStock } from "./_data/api";
 import { useAddBathroomBatch, useUseOneBathroomVariant } from "./_data/mutations";
+import { ProductGlyph, RollingCount, ShelfEmpty, StepperTrack, StockLevelTag, levelText, stockLevel, variantName } from "./_components/stock-ui";
+import { CreateBathroomProductDialog } from "./bathroom-product-dialogs";
 
 interface BathroomConsumablesProps {
 	products: BathroomProductWithVariants[];
 }
 
 /**
- * The "how many do I have / buy more / use one" surface for consumables. Each
- * variant shows its on-hand count with a − (use one) / + (buy one) stepper and a
- * "Buy batch" dialog for adding many at once.
+ * How much of each consumable you have. Every variant carries its count on a
+ * −/+ stepper (use one, buy one), a coloured stock level, and a quick batch buy.
  */
 export function BathroomConsumables({ products }: BathroomConsumablesProps) {
-	if (products.length === 0) return <EmptyList main="No consumables yet" sub="Add a consumable in the Catalog tab to start tracking how much you have." />;
+	if (products.length === 0)
+		return <ShelfEmpty nature="Consumable" title="No consumables yet" action={<CreateBathroomProductDialog nature="Consumable" label="Add consumable" />} />;
+
+	const variants = products.flatMap((p) => p.variants);
+	const out = variants.filter((v) => v.stock.onHand === 0).length;
+	const low = variants.filter((v) => v.stock.onHand === 1).length;
 
 	return (
-		<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-			{products.map((product) => (
-				<ConsumableCard key={product.id} product={product} />
-			))}
-		</div>
+		<>
+			{(out > 0 || low > 0) && <HeaderMeta>{[out && `${out} out of stock`, low && `${low} running low`].filter(Boolean).join(" · ")}</HeaderMeta>}
+			<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+				{products.map((product, i) => (
+					<ConsumableCard key={product.id} product={product} index={i} />
+				))}
+			</div>
+		</>
 	);
 }
 
-function ConsumableCard({ product }: { product: BathroomProductWithVariants }) {
+function ConsumableCard({ product, index }: { product: BathroomProductWithVariants; index: number }) {
 	return (
-		<Card className="gap-0 overflow-hidden py-0">
-			<div className="flex items-center gap-3 p-3">
-				<div className="bg-muted text-muted-foreground relative size-12 shrink-0 overflow-hidden rounded-lg">
-					{product.imageKey ? (
-						// eslint-disable-next-line @next/next/no-img-element
-						<img src={imageSrc(product.imageKey)} alt={product.name} loading="lazy" className="size-full object-cover" />
-					) : (
-						<Package className="absolute inset-0 m-auto size-1/3 opacity-40" />
-					)}
-				</div>
+		<section className="card-surface animate-rise overflow-hidden rounded-[16px]" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
+			<header className="flex items-center gap-3 px-3.5 pt-3.5 pb-2.5">
+				<ProductGlyph nature="Consumable" imageKey={product.imageKey} name={product.name} className="size-10 rounded-[11px]" />
 				<div className="min-w-0">
-					<p className="font-heading truncate text-sm font-medium">{product.name}</p>
-					<p className="text-muted-foreground truncate text-xs">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || "Consumable"}</p>
+					<h2 className="text-heading truncate">{product.name}</h2>
+					<p className="text-meta text-muted-foreground truncate">{[product.brandName, product.typeName].filter(Boolean).join(" · ") || "Consumable"}</p>
 				</div>
-			</div>
-			<ul className="flex flex-col border-t">
+			</header>
+			<ul className="flex flex-col px-1.5 pb-1.5">
 				{product.variants.map((variant) => (
 					<ConsumableVariantRow key={variant.id} product={product} variant={variant} />
 				))}
 			</ul>
-		</Card>
+		</section>
 	);
 }
 
@@ -68,100 +66,124 @@ function ConsumableVariantRow({ product, variant }: { product: BathroomProductWi
 	const buyOne = useAddBathroomBatch();
 
 	const onHand = variant.stock.onHand;
-	const lowStock = onHand <= 1;
-	const label = variant.label || "Standard";
-	const volume = variant.capacityMl != null ? formatVolume(variant.capacityMl, "Milliliters") : null;
-
+	const level = stockLevel(onHand);
+	const { label, volume } = variantName(variant.label, variant.capacityMl);
 	const busy = useOne.isPending || buyOne.isPending;
 
 	return (
-		<li className="flex items-center justify-between gap-3 px-3 py-2.5 not-first:border-t">
+		<li
+			className={cn(
+				"flex items-center justify-between gap-2 rounded-[11px] px-2 py-2 transition-colors duration-(--dur-fast)",
+				level === "out" && "bg-destructive/[0.045]",
+				level === "low" && "bg-[oklch(0.97_0.035_75)]",
+			)}
+		>
 			<div className="min-w-0">
-				<p className="truncate text-sm">
+				<p className="text-body truncate">
 					{label}
-					{volume && <span className="text-muted-foreground ml-1 tabular-nums">· {volume}</span>}
+					{volume && <span className="text-muted-foreground ml-1">· {volume}</span>}
 				</p>
-				{lowStock && (
-					<p className="text-destructive flex items-center gap-1 text-xs">
-						<TriangleAlert className="size-3" />
-						{onHand === 0 ? "Out of stock" : "Low — buy more"}
-					</p>
-				)}
+				<StockLevelTag level={level} />
 			</div>
-			<div className="flex shrink-0 items-center gap-2">
-				<div className="flex items-center gap-1.5">
+			<div className="flex shrink-0 items-center gap-1.5">
+				<StepperTrack>
 					<Button
 						size="icon-sm"
-						variant="outline"
+						variant="ghost"
+						className="h-7 w-7"
 						disabled={busy || onHand === 0}
 						loading={useOne.isPending}
 						onClick={() => useOne.mutate(variant.id)}
-						aria-label={`Use one ${label}`}
+						aria-label={`Use one ${variant.label || "Standard"}`}
 					>
-						<Minus />
+						{!useOne.isPending && <Minus />}
 					</Button>
-					<span className={cn("min-w-8 text-center text-base font-semibold tabular-nums", lowStock && "text-destructive")} aria-label={`${onHand} on hand`}>
-						{onHand}
-					</span>
+					<RollingCount value={onHand} label={`${onHand} on hand`} className={cn("text-heading min-w-7", levelText(level))} />
 					<Button
 						size="icon-sm"
-						variant="outline"
+						variant="ghost"
+						className="h-7 w-7"
 						disabled={busy}
 						loading={buyOne.isPending}
 						onClick={() => buyOne.mutate({ variantId: variant.id, input: { quantity: 1 } })}
-						aria-label={`Buy one ${label}`}
+						aria-label={`Buy one ${variant.label || "Standard"}`}
 					>
-						<Plus />
+						{!buyOne.isPending && <Plus />}
 					</Button>
-				</div>
-				<BuyBatchDialog product={product} variant={variant} />
+				</StepperTrack>
+				<BuyBatch product={product} variant={variant} />
 			</div>
 		</li>
 	);
 }
 
-function BuyBatchDialog({ product, variant }: { product: BathroomProductWithVariants; variant: BathroomVariantWithStock }) {
+const QUICK = [2, 3, 6, 12];
+
+/** Several at once: a few common amounts one tap away, or type your own. */
+function BuyBatch({ product, variant }: { product: BathroomProductWithVariants; variant: BathroomVariantWithStock }) {
 	const [open, setOpen] = useState(false);
-	const [quantity, setQuantity] = useState(1);
+	const [quantity, setQuantity] = useState(2);
 	const buyBatch = useAddBathroomBatch();
 
-	const label = [product.name, variant.label].filter(Boolean).join(" · ");
+	const name = [product.name, variant.label].filter(Boolean).join(" · ");
 
-	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
+	const submit = async (event?: FormEvent<HTMLFormElement>) => {
+		event?.preventDefault();
 		try {
 			await buyBatch.mutateAsync({ variantId: variant.id, input: { quantity } });
-			setQuantity(1);
 			setOpen(false);
+			setQuantity(2);
 		} catch {
-			// onError toast already shown; keep the dialog open for a retry.
+			// onError toast already shown; keep it open for a retry.
 		}
 	};
 
 	return (
-		<Dialog
+		<Popover
 			open={open}
 			onOpenChange={(next) => {
-				if (!next) setQuantity(1);
+				if (!next) setQuantity(2);
 				setOpen(next);
 			}}
 		>
-			<DialogTrigger render={<Button size="sm" variant="secondary" />}>Buy batch</DialogTrigger>
-			<DialogContent render={<form onSubmit={onSubmit} />}>
-				<DialogHeader>
-					<DialogTitle>Buy a batch</DialogTitle>
-					<DialogDescription>Add several of {label} to your stock at once.</DialogDescription>
-				</DialogHeader>
-				<div className="flex flex-col gap-2">
-					<Label>Quantity</Label>
-					<Input type="number" min={1} value={quantity} onChange={(event) => setQuantity(Math.max(1, Math.trunc(+event.target.value) || 1))} />
-				</div>
-				<DialogFooter>
+			<PopoverTrigger render={<Button size="sm" variant="outline" className="h-8" aria-label="Buy batch" />}>
+				<PackagePlus />
+				<span className="hidden sm:inline">Batch</span>
+			</PopoverTrigger>
+			<PopoverContent align="end" className="w-64 gap-3 p-3">
+				<form onSubmit={submit} className="flex flex-col gap-3">
+					<div>
+						<PopoverTitle className="text-heading">Buy a batch</PopoverTitle>
+						<p className="text-meta text-muted-foreground truncate">{name}</p>
+					</div>
+					<div className="flex items-center gap-1.5">
+						{QUICK.map((n) => (
+							<button
+								key={n}
+								type="button"
+								onClick={() => setQuantity(n)}
+								className={cn(
+									"text-label h-8 flex-1 rounded-[8px] tabular-nums transition-[background,box-shadow,color] duration-(--dur-fast)",
+									quantity === n ? "pill text-brand-ink" : "text-muted-foreground hover:bg-(--fill-recessed)",
+								)}
+							>
+								{n}
+							</button>
+						))}
+						<Input
+							type="number"
+							min={1}
+							value={quantity}
+							onChange={(event) => setQuantity(Math.max(1, Math.trunc(+event.target.value) || 1))}
+							className="h-8 w-14 text-center"
+							aria-label="Quantity"
+						/>
+					</div>
 					<Button type="submit" loading={buyBatch.isPending}>
 						Add {quantity} to stock
 					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+				</form>
+			</PopoverContent>
+		</Popover>
 	);
 }

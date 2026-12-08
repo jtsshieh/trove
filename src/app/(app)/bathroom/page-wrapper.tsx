@@ -84,10 +84,10 @@ function BathroomGridSkeleton() {
 		<div className="flex flex-col gap-8">
 			{Array.from({ length: 2 }).map((_, group) => (
 				<div key={group}>
-					<Skeleton className="mb-2 h-7 w-40" />
-					<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+					<Skeleton className="mb-3 h-5 w-32" />
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 						{Array.from({ length: 4 }).map((_, i) => (
-							<Skeleton key={i} className="h-56 w-full rounded-xl" />
+							<Skeleton key={i} className="h-28 w-full rounded-[16px]" />
 						))}
 					</div>
 				</div>
@@ -98,9 +98,9 @@ function BathroomGridSkeleton() {
 
 function BathroomRowsSkeleton() {
 	return (
-		<div className="flex flex-col gap-2">
-			{Array.from({ length: 6 }).map((_, i) => (
-				<Skeleton key={i} className="h-16 w-full rounded-xl" />
+		<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+			{Array.from({ length: 3 }).map((_, i) => (
+				<Skeleton key={i} className="h-36 w-full rounded-[16px]" />
 			))}
 		</div>
 	);

@@ -3,10 +3,13 @@
 import { PillBottle, Shirt } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { EssentialKind } from "@/generated/prisma/enums";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { ItemDisplay } from "@/components/ui/item-display";
 import { cn } from "@/lib/utils";
 
+import { useEssentialCheckout } from "../../_data/essential-checkout";
 import { useMarkClothingProvisionPacked, useMarkEssentialProvisionPacked } from "./_data/mutations";
 
 function PackRow({
@@ -18,6 +21,7 @@ function PackRow({
 	isLoading,
 	count = 1,
 	onToggle,
+	trailing,
 }: {
 	id: string;
 	name: string;
@@ -28,6 +32,8 @@ function PackRow({
 	/** How many identical provisions this row stands in for (display-only ×N). */
 	count?: number;
 	onToggle: (checked: boolean) => void;
+	/** Extra control at the row's end (e.g. a bathroom check-out badge). */
+	trailing?: ReactNode;
 }) {
 	return (
 		<label
@@ -54,6 +60,7 @@ function PackRow({
 					×{count}
 				</span>
 			)}
+			{trailing}
 		</label>
 	);
 }
@@ -98,26 +105,43 @@ export function EssentialPackItem({
 	essentialName,
 	imageKey,
 	packed,
+	kind,
+	bathroomUnitId,
 }: {
 	tripId: string;
 	essentialProvisionId: string;
 	essentialName: string;
 	imageKey?: string | null;
 	packed: boolean;
+	kind: EssentialKind;
+	/** Set when a bathroom unit is already checked out for this provision. */
+	bathroomUnitId: string | null;
 }) {
 	const mutation = useMarkEssentialProvisionPacked(tripId);
+	const checkout = useEssentialCheckout({
+		tripId,
+		provisionId: essentialProvisionId,
+		name: essentialName,
+		essentialKind: kind,
+		bathroomUnitId,
+	});
 
 	return (
-		<PackRow
-			id={essentialProvisionId}
-			name={essentialName}
-			imageKey={imageKey}
-			fallbackIcon={<PillBottle />}
-			packed={packed}
-			isLoading={mutation.isPending}
-			onToggle={(checked) => {
-				mutation.mutate({ id: essentialProvisionId, packed: checked });
-			}}
-		/>
+		<>
+			<PackRow
+				id={essentialProvisionId}
+				name={essentialName}
+				imageKey={imageKey}
+				fallbackIcon={<PillBottle />}
+				packed={packed}
+				isLoading={mutation.isPending}
+				onToggle={(checked) => {
+					mutation.mutate({ id: essentialProvisionId, packed: checked });
+					checkout.onPacked(checked);
+				}}
+				trailing={checkout.badge}
+			/>
+			{checkout.dialog}
+		</>
 	);
 }

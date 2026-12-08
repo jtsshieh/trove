@@ -2,10 +2,13 @@
 
 import { PillBottle, Shirt } from "lucide-react";
 
+import type { EssentialKind } from "@/generated/prisma/enums";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { ItemDisplay } from "@/components/ui/item-display";
 import { cn } from "@/lib/utils";
 
+import { useEssentialCheckout } from "../../_data/essential-checkout";
 import { useMarkClothingPacked, useMarkEssentialPacked } from "./_data/mutations";
 
 /**
@@ -20,6 +23,8 @@ export function DirectPackItem({
 	name,
 	imageKey,
 	packed,
+	essentialKind,
+	bathroomUnitId,
 }: {
 	tripId: string;
 	provisionId: string;
@@ -27,45 +32,60 @@ export function DirectPackItem({
 	name: string;
 	imageKey?: string | null;
 	packed: boolean;
+	/** Resolved essential kind + checked-out unit (for bathroom check-out at packing). */
+	essentialKind?: EssentialKind;
+	bathroomUnitId?: string | null;
 }) {
 	const markClothing = useMarkClothingPacked(tripId);
 	const markEssential = useMarkEssentialPacked(tripId);
 	const mutation = kind === "clothing" ? markClothing : markEssential;
 	const isLoading = mutation.isPending;
+	const checkout = useEssentialCheckout({
+		tripId,
+		provisionId,
+		name,
+		essentialKind,
+		bathroomUnitId,
+	});
 
 	return (
-		<label
-			htmlFor={provisionId}
-			data-testid="luggage-direct-pack-item"
-			data-name={name}
-			className={cn(
-				"group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]",
-				isLoading && "opacity-60",
-			)}
-		>
-			<Checkbox
-				id={provisionId}
-				checked={packed}
-				disabled={isLoading}
-				onCheckedChange={async (checked) => {
-					try {
-						await mutation.mutateAsync({
-							id: provisionId,
-							packed: Boolean(checked),
-						});
-					} catch {
-						// surfaced via the mutation's onError toast
-					}
-				}}
-				className="size-5 rounded-md"
-			/>
-			<ItemDisplay
-				size="chip"
-				name={name}
-				imageKey={imageKey}
-				fallbackIcon={kind === "clothing" ? <Shirt /> : <PillBottle />}
-				className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
-			/>
-		</label>
+		<>
+			<label
+				htmlFor={provisionId}
+				data-testid="luggage-direct-pack-item"
+				data-name={name}
+				className={cn(
+					"group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]",
+					isLoading && "opacity-60",
+				)}
+			>
+				<Checkbox
+					id={provisionId}
+					checked={packed}
+					disabled={isLoading}
+					onCheckedChange={async (checked) => {
+						try {
+							await mutation.mutateAsync({
+								id: provisionId,
+								packed: Boolean(checked),
+							});
+							checkout.onPacked(Boolean(checked));
+						} catch {
+							// surfaced via the mutation's onError toast
+						}
+					}}
+					className="size-5 rounded-md"
+				/>
+				<ItemDisplay
+					size="chip"
+					name={name}
+					imageKey={imageKey}
+					fallbackIcon={kind === "clothing" ? <Shirt /> : <PillBottle />}
+					className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
+				/>
+				{checkout.badge}
+			</label>
+			{checkout.dialog}
+		</>
 	);
 }

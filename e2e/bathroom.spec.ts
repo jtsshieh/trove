@@ -24,12 +24,11 @@ test("bathroom — add a product persists", async ({ page }) => {
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 	await dialog.getByPlaceholder("e.g. Daily shampoo").fill("Body Wash");
-	// Pick a nature (required — base-ui Select trigger shows its placeholder text).
-	await dialog.getByText("Consumable, appliance, or launderable").click();
-	await page.getByRole("option", { name: "Consumable", exact: true }).click();
+	// Pick a kind (required) on the segmented control.
+	await dialog.getByRole("radio", { name: "Consumable" }).click();
 	// The default variant row is enough (label/capacity are optional); name it.
 	await dialog.getByPlaceholder("e.g. Travel size").first().fill("500 mL");
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("button", { name: "Add product" }).click();
 	await expect(dialog).not.toBeVisible();
 
 	await page.reload();

@@ -45,7 +45,7 @@ test("consumables — on-hand stepper buys, uses, and flags out-of-stock", async
 
 test("appliances — buy a unit then check out, check in, and retire it", async ({ page }) => {
 	await page.goto("/bathroom/appliances");
-	await expect(page.getByText("Toothbrush")).toBeVisible();
+	await expect(page.getByText("Toothbrush").first()).toBeVisible();
 
 	// Toothbrush starts with nothing owned — buy one unit.
 	await page.getByRole("button", { name: "Buy", exact: true }).click();
@@ -129,14 +129,12 @@ test("catalog is add-only and the dialog adapts to the chosen nature", async ({ 
 
 	// Consumable: both the liquid Form field and the per-variant Volume input appear.
 	// ("Size" exact = the volume input; "e.g. Travel size" is the label input.)
-	await dialog.getByText("Consumable, appliance, or launderable").click();
-	await page.getByRole("option", { name: "Consumable", exact: true }).click();
+	await dialog.getByRole("radio", { name: "Consumable" }).click();
 	await expect(dialog.getByText("Form")).toBeVisible();
 	await expect(dialog.getByPlaceholder("Size", { exact: true }).first()).toBeVisible();
 
-	// Switch the nature select to Appliance → Form + Volume both disappear.
-	await dialog.getByRole("combobox").first().click();
-	await page.getByRole("option", { name: "Appliance", exact: true }).click();
+	// Switch the kind to Appliance → Form + Volume both disappear.
+	await dialog.getByRole("radio", { name: "Appliance" }).click();
 	await expect(dialog.getByLabel("Form")).toHaveCount(0);
 	await expect(dialog.getByPlaceholder("Size", { exact: true })).toHaveCount(0);
 });

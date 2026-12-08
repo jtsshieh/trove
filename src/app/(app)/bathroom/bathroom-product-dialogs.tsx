@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Segmented } from "@/components/segmented";
 import { brandsQueryOptions } from "@/app/(app)/closet/clothing/brands/_data/queries";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
@@ -31,6 +32,7 @@ import {
 	useEditBathroomVariant,
 } from "./_data/mutations";
 import { bathroomTypesQueryOptions } from "./_data/queries";
+import { NATURE } from "./_components/stock-ui";
 import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
 
 interface VariantDraft {
@@ -39,7 +41,11 @@ interface VariantDraft {
 	imageKey: string | null;
 }
 
-export function CreateBathroomProductDialog() {
+/**
+ * Add a product. A stock tab passes its own nature, so the dialog opens already
+ * set to it and its button says what it adds ("Add consumable").
+ */
+export function CreateBathroomProductDialog({ nature, label = "Add product" }: { nature?: BathroomNature; label?: string } = {}) {
 	const [open, setOpen] = useState(false);
 	const createProduct = useCreateBathroomProduct();
 	const isPending = createProduct.isPending;
@@ -48,7 +54,7 @@ export function CreateBathroomProductDialog() {
 		schema: createBathroomProductSchema,
 		defaultValues: {
 			name: "",
-			nature: null as BathroomNature | null,
+			nature: (nature ?? null) as BathroomNature | null,
 			form: null as BathroomForm | null,
 			notes: "",
 			type: "",
@@ -67,7 +73,7 @@ export function CreateBathroomProductDialog() {
 		event.preventDefault();
 		const values = form.getValues();
 		if (!values.nature) {
-			toast.error("Pick a nature");
+			toast.error("Pick consumable, appliance or launderable");
 			return;
 		}
 		// Only consumables carry a volume; for the rest a variant is just a label.
@@ -106,20 +112,20 @@ export function CreateBathroomProductDialog() {
 				setOpen(next);
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
+			<DialogTrigger render={<Button />}>
 				<Plus />
-				<span className="hidden sm:block">Add product</span>
+				{label}
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Add bathroom product</DialogTitle>
+							<DialogTitle>{label}</DialogTitle>
 						</DialogHeader>
 						<ProductBody form={form} disabled={isPending} variants={variants} setVariants={setVariants} scan />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								{label}
 							</Button>
 						</DialogFooter>
 					</form>
@@ -183,19 +189,20 @@ export function EditBathroomProductDialog({ product }: { product: BathroomProduc
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="secondary" size="sm" />}>Edit</DialogTrigger>
+			<DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${product.name}`} title="Edit" />}>
+				<Pencil />
+			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Edit bathroom product</DialogTitle>
-							<DialogDescription>Edit the product details, and manage its variants and their photos below.</DialogDescription>
+							<DialogTitle>Edit {product.name}</DialogTitle>
 						</DialogHeader>
 						<ProductBody form={form} disabled={isPending} />
 						<VariantManager product={product} disabled={isPending} />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Save
 							</Button>
 						</DialogFooter>
 					</form>
@@ -304,29 +311,17 @@ function NatureField({ form, disabled }: { form: AppForm<any>; disabled: boolean
 			name="nature"
 			render={({ field }) => (
 				<FormItem className="flex flex-col">
-					<FormLabel>Nature</FormLabel>
-					<Select
-						value={field.value ?? null}
-						onValueChange={field.onChange}
-						disabled={disabled}
-						items={Object.keys(BathroomNature).map((value) => ({
-							value,
-							label: value,
-						}))}
-					>
-						<FormControl>
-							<SelectTrigger className="w-full">
-								<SelectValue placeholder="Consumable, appliance, or launderable" />
-							</SelectTrigger>
-						</FormControl>
-						<SelectContent>
-							{Object.keys(BathroomNature).map((value) => (
-								<SelectItem key={value} value={value}>
-									{value}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<FormLabel>Kind</FormLabel>
+					<Segmented<BathroomNature | "">
+						label="Kind"
+						value={field.value ?? ""}
+						onValueChange={(value) => !disabled && value && field.onChange(value)}
+						className="flex w-full *:min-w-0 *:flex-1 *:justify-center max-sm:*:px-1 max-sm:[&_svg]:hidden"
+						options={Object.values(BathroomNature).map((value) => {
+							const Icon = NATURE[value].icon;
+							return { value, label: value, icon: <Icon /> };
+						})}
+					/>
 					<FormMessage />
 				</FormItem>
 			)}
@@ -408,10 +403,10 @@ function VariantEditor({
 			<Label>Variants</Label>
 			<div className="flex flex-col gap-2">
 				{variants.map((variant, index) => (
-					<div key={index} className="flex items-end gap-2 rounded-lg border p-2">
+					<div key={index} className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
 						<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => update(index, { imageKey: key })} />
-						<div className="flex flex-1 flex-col gap-1">
-							<Label className="text-xs">Label</Label>
+						<div className="flex min-w-32 flex-1 flex-col gap-1">
+							<Label className="text-meta text-muted-foreground">Label</Label>
 							<Input
 								disabled={disabled}
 								placeholder="e.g. Travel size"
@@ -472,8 +467,8 @@ function VariantImageButton({ value, onChange, disabled }: { value: string | nul
 
 	return (
 		<div className="flex flex-col gap-1">
-			<Label className="text-xs">Photo</Label>
-			<div className="bg-muted text-muted-foreground relative size-14 shrink-0 overflow-hidden rounded-lg border">
+			<Label className="text-meta text-muted-foreground">Photo</Label>
+			<div className="app-glyph text-brand relative size-14 shrink-0 overflow-hidden rounded-[11px]">
 				<button
 					type="button"
 					disabled={disabled || busy}
@@ -485,7 +480,7 @@ function VariantImageButton({ value, onChange, disabled }: { value: string | nul
 						// eslint-disable-next-line @next/next/no-img-element
 						<img src={imageSrc(value)} alt="" className="size-full object-cover" />
 					) : (
-						<ImagePlus className="m-auto size-5 opacity-40" />
+						<ImagePlus className="m-auto size-5 opacity-70" />
 					)}
 				</button>
 				{busy && (
@@ -587,10 +582,10 @@ function VariantManagerRow({
 	const save = (input: { label?: string | null; capacityMl?: number | null; imageKey?: string | null }) => editVariant.mutate({ id: variant.id, input });
 
 	return (
-		<li className="flex items-end gap-2 rounded-lg border p-2">
+		<li className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
 			<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => save({ imageKey: key })} />
-			<div className="flex flex-1 flex-col gap-1">
-				<Label className="text-xs">Label</Label>
+			<div className="flex min-w-32 flex-1 flex-col gap-1">
+				<Label className="text-meta text-muted-foreground">Label</Label>
 				<Input
 					disabled={disabled}
 					placeholder="e.g. Travel size"
@@ -646,7 +641,7 @@ function VolumeField({
 
 	return (
 		<div className="flex w-44 flex-col gap-1">
-			<Label className="text-xs">Capacity</Label>
+			<Label className="text-meta text-muted-foreground">Capacity</Label>
 			<div className="flex gap-1">
 				<Input
 					type="number"
@@ -759,7 +754,7 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 						<FormLabel>Photo</FormLabel>
 						<FormControl>
 							<div className="flex flex-col gap-3">
-								<div className="bg-muted text-muted-foreground relative aspect-square w-full overflow-hidden rounded-xl border">
+								<div className="app-glyph text-brand relative aspect-square w-full overflow-hidden rounded-[14px] max-sm:w-36">
 									<button
 										type="button"
 										onClick={() => canEdit && setEditing(true)}
@@ -772,8 +767,8 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
 										) : (
 											<div className="flex size-full flex-col items-center justify-center gap-2">
-												<ImageOff className="size-8 opacity-40" />
-												<span className="text-xs">No photo yet</span>
+												<ImageOff className="size-8 opacity-60" />
+												<span className="text-meta text-brand-ink">No photo yet</span>
 											</div>
 										)}
 									</button>
@@ -864,15 +859,23 @@ export function DeleteBathroomProductDialog({ product }: { product: BathroomProd
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon" variant="destructive" />}>
+			<DialogTrigger
+				render={
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						className="hover:text-destructive hover:bg-destructive/10"
+						aria-label={`Delete ${product.name}`}
+						title="Delete"
+					/>
+				}
+			>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete product</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete {product.name}? This removes its variants, batches, and units. This action is irreversible.
-					</DialogDescription>
+					<DialogTitle>Delete {product.name}?</DialogTitle>
+					<DialogDescription>Its variants and stock history go with it. This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -885,7 +888,7 @@ export function DeleteBathroomProductDialog({ product }: { product: BathroomProd
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={isPending}>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>
@@ -914,8 +917,8 @@ export function DeleteBathroomVariantDialog({ variant, label }: { variant: Bathr
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete variant</DialogTitle>
-					<DialogDescription>Delete {label}? This removes its batches and units. This action is irreversible.</DialogDescription>
+					<DialogTitle>Delete {label}?</DialogTitle>
+					<DialogDescription>Its stock history goes with it. This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -928,7 +931,7 @@ export function DeleteBathroomVariantDialog({ variant, label }: { variant: Bathr
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={deleteVariant.isPending}>
+					<Button type="submit" variant="destructive" loading={deleteVariant.isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

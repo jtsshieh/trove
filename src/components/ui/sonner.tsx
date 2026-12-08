@@ -9,11 +9,12 @@ function Toaster({ ...props }: ToasterProps) {
 			className="toaster group"
 			style={
 				{
-					"--normal-bg": "var(--popover)",
+					"--normal-bg": "var(--glass-fill-strong)",
 					"--normal-text": "var(--popover-foreground)",
-					"--normal-border": "var(--border)",
+					"--normal-border": "rgb(0 0 0 / 0.08)",
 				} as React.CSSProperties
 			}
+			toastOptions={{ className: "glass-bar !shadow-[var(--glass-edge),var(--glass-shadow)]" }}
 			{...props}
 		/>
 	);

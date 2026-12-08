@@ -1,11 +1,13 @@
 "use client";
 
 import type { Route } from "next";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useMemo, useState } from "react";
 
-import { accentStyle, getApp } from "@/lib/apps";
+import { accentRootCss, accentStyle, getApp } from "@/lib/apps";
+import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "./account-menu";
@@ -64,6 +66,7 @@ export function AppShell({
 
 	return (
 		<HeaderSlotsContext value={slots}>
+			{app && <style>{accentRootCss(app.accent)}</style>}
 			<div className="flex h-svh w-full flex-col overflow-y-auto overscroll-y-none" style={app ? accentStyle(app.accent) : undefined}>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
@@ -112,6 +115,18 @@ function SectionTabs({ sections }: { sections: AppSection[] }) {
 	);
 }
 
+function HeaderTabUnderline() {
+	const reduce = useReducedMotion();
+	return (
+		<motion.span
+			layoutId="header-tab-underline"
+			aria-hidden
+			className="bg-brand absolute inset-x-2 bottom-0 h-0.5 rounded-full"
+			transition={reduce ? INSTANT : GLIDE}
+		/>
+	);
+}
+
 /** One underlined tab in the header's second row. */
 export function HeaderTab({ href, icon, active, children }: { href: string; icon?: React.ReactNode; active: boolean; children: React.ReactNode }) {
 	return (
@@ -120,13 +135,14 @@ export function HeaderTab({ href, icon, active, children }: { href: string; icon
 			aria-current={active ? "page" : undefined}
 			className={cn(
 				"relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[13.5px] font-medium whitespace-nowrap outline-none [&_svg]:size-4",
-				"after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors",
-				"focus-visible:after:bg-ring/50",
-				active ? "text-foreground after:bg-brand [&_svg]:text-brand font-semibold" : "text-muted-foreground hover:text-foreground [&_svg]:opacity-80",
+				"focus-visible:bg-black/[0.04]",
+				active ? "text-foreground [&_svg]:text-brand font-semibold" : "text-muted-foreground hover:text-foreground [&_svg]:opacity-80",
 			)}
 		>
 			{icon}
 			{children}
+			{/* One underline for the whole row: it glides to the tab you open. */}
+			{active && <HeaderTabUnderline />}
 		</Link>
 	);
 }

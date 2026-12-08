@@ -20,31 +20,31 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 test("display — Text only persists across reload", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
 
-	const textOnly = page.getByRole("tab", { name: "Text only" });
+	const textOnly = page.getByRole("radio", { name: "Text only" });
 	await textOnly.click();
-	await expect(textOnly).toHaveAttribute("aria-selected", "true");
+	await expect(textOnly).toHaveAttribute("aria-checked", "true");
 
 	// Persisted via updateUserSettings; settings are loaded server-side on reload.
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	await expect(page.getByRole("tab", { name: "Text only" })).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("radio", { name: "Text only" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("display — Pictures only persists, then restore Both", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
 
-	const picturesOnly = page.getByRole("tab", { name: "Pictures only" });
+	const picturesOnly = page.getByRole("radio", { name: "Pictures only" });
 	await picturesOnly.click();
-	await expect(picturesOnly).toHaveAttribute("aria-selected", "true");
+	await expect(picturesOnly).toHaveAttribute("aria-checked", "true");
 
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	await expect(page.getByRole("tab", { name: "Pictures only" })).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("radio", { name: "Pictures only" })).toHaveAttribute("aria-checked", "true");
 
 	// Restore the seed default so other display state stays clean.
-	const both = page.getByRole("tab", { name: "Text and pictures" });
+	const both = page.getByRole("radio", { name: "Text and pictures" });
 	await both.click();
-	await expect(both).toHaveAttribute("aria-selected", "true");
+	await expect(both).toHaveAttribute("aria-checked", "true");
 });

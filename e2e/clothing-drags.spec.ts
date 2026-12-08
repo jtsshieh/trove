@@ -29,7 +29,7 @@ async function gotoListBoard(page: Page): Promise<void> {
 	await page.goto(`${href}/clothing`);
 	await page.waitForLoadState("networkidle").catch(() => {});
 	// List view = full-width day rows stacked above the two lanes → short drags.
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 }
 
 const universal = (page: Page): Locator => page.locator('[data-testid="section-lane"][data-section="Universal"]');
@@ -44,7 +44,7 @@ const LAST_DAY = 6;
 async function settle(page: Page): Promise<void> {
 	await page.waitForTimeout(1200);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).waitFor();
+	await page.getByRole("radio", { name: "List" }).waitFor();
 }
 
 const hoodieIn = (scope: Locator): Locator => scope.locator('[data-testid="piece"][data-name="Black Uniqlo Hoodie"]');

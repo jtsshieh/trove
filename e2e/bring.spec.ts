@@ -97,7 +97,7 @@ test("container pool shows one tile per distinct clothing (reuse dedupe)", async
 	// (Universal seed + 2 days). Use list view + closet drag (reliable full-width
 	// day rows). Bring stays at the seeded 6 so all units are packable.
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	await page.getByRole("button", { name: "Closet" }).click();
 	const closet = page.getByTestId("closet-panel");
 	await expect(closet).toBeVisible();
@@ -122,7 +122,7 @@ test("container pool shows one tile per distinct clothing (reuse dedupe)", async
 
 test("clothing — duplicated pieces on one day collapse into one ×N stack", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	await page.getByRole("button", { name: "Closet" }).click();
 	const closet = page.getByTestId("closet-panel");
 	await expect(closet).toBeVisible();

@@ -20,9 +20,9 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 test("piece size — Large persists across reload, then restore Compact", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
 
-	const large = page.getByRole("tab", { name: "Large pieces" });
+	const large = page.getByRole("radio", { name: "Large pieces" });
 	await large.click();
-	await expect(large).toHaveAttribute("aria-selected", "true");
+	await expect(large).toHaveAttribute("aria-checked", "true");
 
 	// In Large mode a day piece renders as an image-forward card (image on top,
 	// name below) — the seeded hoodie is on day 0.
@@ -31,17 +31,17 @@ test("piece size — Large persists across reload, then restore Compact", async 
 	// Persisted via updateUserSettings; loaded server-side on reload.
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page.getByRole("tab", { name: "Large pieces" })).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("radio", { name: "Large pieces" })).toHaveAttribute("aria-checked", "true");
 
 	// Restore the seed default so other piece-size state stays clean.
-	const compact = page.getByRole("tab", { name: "Compact pieces" });
+	const compact = page.getByRole("radio", { name: "Compact pieces" });
 	await compact.click();
-	await expect(compact).toHaveAttribute("aria-selected", "true");
+	await expect(compact).toHaveAttribute("aria-checked", "true");
 });
 
 test("calendar — Universal + Backup lanes render below the weekly grid", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "Calendar" }).click();
+	await page.getByRole("radio", { name: "Calendar" }).click();
 	await expect(page.getByTestId("calendar-grid")).toBeVisible();
 
 	const grid = page.getByTestId("calendar-grid");
@@ -60,5 +60,5 @@ test("calendar — Universal + Backup lanes render below the weekly grid", async
 	expect(backupBox.y).toBeGreaterThan(gridBox.y + gridBox.height - 1);
 
 	// Restore the seed default view so other tests start from List.
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 });

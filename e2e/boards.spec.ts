@@ -52,7 +52,7 @@ test("clothing — drag a piece from Universal to Backup", async ({ page }) => {
 
 test("clothing — switch to the calendar view", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "Calendar" }).click();
+	await page.getByRole("radio", { name: "Calendar" }).click();
 	await expect(page.getByTestId("calendar-grid")).toBeVisible();
 	await expect(page.getByText("Black Uniqlo Hoodie").first()).toBeVisible();
 });

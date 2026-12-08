@@ -16,7 +16,7 @@ async function gotoClothing(page: Page): Promise<void> {
 	if (!href) throw new Error("no seeded trip");
 	await page.goto(`${href}/clothing`);
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 }
 
 function entry(page: Page, name: string) {

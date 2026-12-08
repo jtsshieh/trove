@@ -73,7 +73,7 @@ test("identical items stack inside a container (×N), like the pool", async ({ p
 	// Give the socks 3 placements (Universal seed + two days) so the pool has spare
 	// units to pack into a container more than once.
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	await page.getByRole("button", { name: "Closet" }).click();
 	const closet = page.getByTestId("closet-panel");
 	const sock = closet.locator('[data-testid="closet-piece"][data-name="White Nike Socks"]');

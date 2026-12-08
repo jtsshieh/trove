@@ -17,7 +17,7 @@ async function gotoClothing(page: Page): Promise<void> {
 	if (!href) throw new Error("no seeded trip");
 	await page.goto(`${href}/clothing`);
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 }
 
 const outfitIds = (day: ReturnType<Page["locator"]>) =>
@@ -33,7 +33,7 @@ test("outfits reorder within a day (and stay separate from loose pieces)", async
 	await day.getByTestId("add-outfit").click();
 	await page.waitForTimeout(800);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 
 	const day0 = page.getByTestId("day-column").nth(0);
 	await expect(day0.getByTestId("outfit-group")).toHaveCount(2);
@@ -49,7 +49,7 @@ test("outfits reorder within a day (and stay separate from loose pieces)", async
 	await dndDrag(page, day0.getByTestId("outfit-group").nth(1).getByTestId("outfit-grip"), day0.getByTestId("outfit-group").nth(0));
 	await page.waitForTimeout(1200);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 
 	const after = await outfitIds(page.getByTestId("day-column").nth(0));
 	expect(after).toEqual([second, first]);
@@ -61,7 +61,7 @@ test("an outfit can be moved among the loose pieces (not pinned to the top)", as
 	await page.getByTestId("day-column").nth(0).getByTestId("add-outfit").click();
 	await page.waitForTimeout(800);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 
 	const day0 = page.getByTestId("day-column").nth(0);
 	const outfit = day0.getByTestId("outfit-group");
@@ -75,7 +75,7 @@ test("an outfit can be moved among the loose pieces (not pinned to the top)", as
 	await dndDrag(page, outfit.getByTestId("outfit-grip"), hoodie);
 	await page.waitForTimeout(1200);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 
 	const day0b = page.getByTestId("day-column").nth(0);
 	const outfitB = day0b.getByTestId("outfit-group");

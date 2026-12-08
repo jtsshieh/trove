@@ -113,3 +113,12 @@ export function accentStyle(accent: AppAccent): CSSProperties {
 		"--ring": accent.base,
 	} as CSSProperties;
 }
+
+/** The same overrides as a `:root` rule, so dialogs, menus and popovers (which
+ * portal out of the shell) take the current app's accent too. */
+export function accentRootCss(accent: AppAccent): string {
+	const vars = Object.entries(accentStyle(accent))
+		.map(([k, v]) => `${k}:${v}`)
+		.join(";");
+	return `:root{${vars}}`;
+}

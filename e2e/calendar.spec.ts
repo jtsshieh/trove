@@ -24,7 +24,7 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 
 async function openCalendar(page: Page): Promise<void> {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "Calendar" }).click();
+	await page.getByRole("radio", { name: "Calendar" }).click();
 	await expect(page.getByTestId("calendar-grid")).toBeVisible();
 }
 

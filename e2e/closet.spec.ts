@@ -41,7 +41,7 @@ test("closet — drag a piece from the closet onto a day", async ({ page }) => {
 	// List view gives full-width day rows — a reliable drop target (the calendar's
 	// 7 narrow columns are too small for a precise pointer drop, especially with
 	// the closet docked open).
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	await page.getByRole("button", { name: "Closet" }).click();
 	const closet = page.getByTestId("closet-panel");
 	await expect(closet).toBeVisible();

@@ -3,6 +3,7 @@
 import type { Trip } from "@/generated/prisma/client";
 import { TripMode } from "@/generated/prisma/enums";
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import { differenceInCalendarDays, format } from "date-fns";
 import { Box, Check, ChevronDown, ChevronRight, Home, Layers, Luggage, Map, PillBottle, Search, Settings, Shirt } from "lucide-react";
 import Link from "next/link";
@@ -13,14 +14,11 @@ import { toast } from "sonner";
 import { HeaderTab } from "@/components/app-shell/app-shell";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { accentStyle, getApp } from "@/lib/apps";
+import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { changeTripMode } from "./_data/api";
 import { tripsQueryOptions } from "./_data/queries";
-
-// Popovers portal out of the shell, so they re-apply the Trips accent themselves.
-const TRIPS_ACCENT = accentStyle(getApp("trips")!.accent);
 
 /** The trip's tabs, and the modes each one shows in. */
 const TABS = [
@@ -82,7 +80,7 @@ export function TripSwitcher({ trip }: { trip: Trip }) {
 					<span className="truncate text-[18px] font-bold tracking-[-0.015em]">{trip.name}</span>
 					<ChevronDown className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform duration-(--dur-fast)", open && "rotate-180")} />
 				</PopoverTrigger>
-				<PopoverContent align="start" sideOffset={6} className="w-[300px] gap-0 p-1.5" style={TRIPS_ACCENT}>
+				<PopoverContent align="start" sideOffset={6} className="w-[300px] gap-0 p-1.5">
 					<div className="flex gap-1 px-1 pt-0.5 pb-1.5">
 						<SwitcherLink href="/trips" onClick={close} icon={<Map />}>
 							All trips
@@ -163,6 +161,7 @@ export function TripDates({ trip }: { trip: Trip }) {
  */
 export function TripModeStepper({ trip }: { trip: Trip }) {
 	const router = useRouter();
+	const reduce = useReducedMotion();
 	const [pending, startTransition] = useTransition();
 	const [optimistic, setOptimistic] = useState<TripMode | null>(null);
 	const mode = optimistic ?? trip.mode;
@@ -197,21 +196,28 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 							aria-checked={active}
 							onClick={() => choose(step.mode)}
 							className={cn(
-								"inline-flex h-7.5 items-center gap-1.5 rounded-full pr-1 pl-1 sm:pr-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-								active
-									? "bg-brand text-brand-foreground shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.15)]"
-									: "text-muted-foreground hover:bg-black/[0.05] hover:text-foreground",
+								"relative inline-flex h-7.5 items-center gap-1.5 rounded-full pr-1 pl-1 transition-colors duration-[var(--dur-fast)] active:scale-[0.96] sm:pr-2.5 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+								active ? "text-primary-foreground" : "text-muted-foreground hover:bg-black/[0.05] hover:text-foreground",
 							)}
 						>
+							{/* The filled pill slides to the mode you pick. */}
+							{active && (
+								<motion.span
+									layoutId="trip-mode-pill"
+									aria-hidden
+									className="raised-accent absolute inset-0 rounded-full"
+									transition={reduce ? INSTANT : GLIDE}
+								/>
+							)}
 							<span
 								className={cn(
-									"inline-flex size-5.5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+									"relative inline-flex size-5.5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
 									active ? "bg-white/25" : "bg-black/[0.06]",
 								)}
 							>
 								{done ? <Check className="size-3" /> : i + 1}
 							</span>
-							<span className="hidden sm:inline">{step.label}</span>
+							<span className="relative hidden sm:inline">{step.label}</span>
 						</button>
 					</React.Fragment>
 				);

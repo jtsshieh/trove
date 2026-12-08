@@ -23,7 +23,7 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 
 test("day stacking — same clothing twice on one day renders one ×2 tile", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	await page.getByRole("button", { name: "Closet" }).click();
 	const closet = page.getByTestId("closet-panel");
 	await expect(closet).toBeVisible();
@@ -43,7 +43,7 @@ test("day stacking — same clothing twice on one day renders one ×2 tile", asy
 	// Survives a reload — still one tile, still ×2 (two provisions persisted).
 	await page.waitForTimeout(1000);
 	await page.reload();
-	await page.getByRole("tab", { name: "List" }).click();
+	await page.getByRole("radio", { name: "List" }).click();
 	const reloaded = page.getByTestId("day-column").nth(1).locator('[data-testid="piece"][data-name="White Nike Socks"]');
 	await expect(reloaded).toHaveCount(1);
 	await expect(reloaded.getByTestId("stack-badge")).toHaveText("×2");

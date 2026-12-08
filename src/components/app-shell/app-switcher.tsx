@@ -79,7 +79,8 @@ function RecentTrips({ enabled, onNavigate }: { enabled: boolean; onNavigate: ()
  * panel headed Trove that lists every app, grouped into Inventory and Planner,
  * with the next few trips under Trips.
  */
-export function AppSwitcher({ app, isAdmin }: { app: AppDef; isAdmin: boolean }) {
+/** `compact` hides the name on phones, to leave room for a title after it (Trips' trip). */
+export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; isAdmin: boolean; compact?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const close = () => setOpen(false);
 	const apps = LAUNCHER_APPS.filter((a) => !a.adminOnly || isAdmin);
@@ -102,7 +103,7 @@ export function AppSwitcher({ app, isAdmin }: { app: AppDef; isAdmin: boolean })
 				}
 			>
 				<AppChip app={app} />
-				<span className="text-[17px] font-bold tracking-[-0.015em]">{app.name}</span>
+				<span className={cn("text-[17px] font-bold tracking-[-0.015em]", compact && "max-sm:sr-only")}>{app.name}</span>
 				<ChevronDown className={cn("text-muted-foreground size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-180")} />
 			</PopoverTrigger>
 			<PopoverContent align="start" sideOffset={6} className="w-[340px] gap-0 p-1.5">

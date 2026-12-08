@@ -67,7 +67,7 @@ export function AppShell({
 			<div className="flex h-svh w-full flex-col overflow-y-auto overscroll-y-none" style={app ? accentStyle(app.accent) : undefined}>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
-						{app ? <AppSwitcher app={app} isAdmin={isAdmin} /> : <span className="px-1 text-[17px] font-bold">Trove</span>}
+						{app ? <AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} /> : <span className="px-1 text-[17px] font-bold">Trove</span>}
 						{title}
 						<div className="flex min-w-0 items-center gap-2">
 							{meta && <span className="text-muted-foreground hidden truncate text-[13px] sm:inline">{meta}</span>}
@@ -77,11 +77,18 @@ export function AppShell({
 						{trailing}
 						<AccountMenu username={username} />
 					</div>
-					<div className="flex h-11 items-end gap-3 px-4 sm:px-5">
-						<nav aria-label={app ? `${app.name} sections` : "Sections"} className="-mb-px flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
+					{/* On phones the actions drop to their own line under the tabs. */}
+					<div className="flex flex-wrap items-end gap-x-3 px-4 sm:h-11 sm:flex-nowrap sm:px-5">
+						<nav
+							aria-label={app ? `${app.name} sections` : "Sections"}
+							className="-mb-px flex min-w-0 basis-full overflow-x-auto [scrollbar-width:none] sm:flex-1 sm:basis-auto"
+						>
 							{tabs ?? <SectionTabs sections={sections} />}
 						</nav>
-						<div ref={setActionsEl} className="flex shrink-0 items-center gap-2 self-center pb-1 empty:hidden" />
+						<div
+							ref={setActionsEl}
+							className="-mx-4 flex max-w-[calc(100%+2rem)] shrink-0 items-center gap-2 overflow-x-auto border-t border-black/[0.06] px-4 py-1.5 empty:hidden max-sm:w-[calc(100%+2rem)] sm:mx-0 sm:max-w-none sm:self-center sm:overflow-visible sm:border-0 sm:px-0 sm:pt-0 sm:pb-1"
+						/>
 					</div>
 				</header>
 				<div className={contentClassName ?? "flex flex-1 bg-white p-4 sm:p-8"}>{children}</div>

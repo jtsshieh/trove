@@ -90,12 +90,14 @@ export function Tile({
 				className={cn(surface, "flex h-13 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl pr-1.5", className)}
 				{...rest}
 			>
+				{/* The full name for screen readers (and text search); the short lines below are visual only. */}
+				<span className="sr-only">{label}</span>
 				<span aria-hidden className="w-1.5 self-stretch bg-(--sw) shadow-[inset_-0.5px_0_0_rgb(0_0_0/0.12)]" />
 				<span className="relative shrink-0">
 					<Photo content={content} className="size-10 rounded-lg" />
 					<BrandMark content={content} small />
 				</span>
-				<span className="flex min-w-0 flex-1 flex-col">
+				<span aria-hidden className="flex min-w-0 flex-1 flex-col">
 					<span className="text-label truncate font-semibold">{title}</span>
 					{subtitle && <span className="text-meta text-muted-foreground truncate">{subtitle}</span>}
 				</span>
@@ -114,6 +116,8 @@ export function Tile({
 			className={cn(surface, CARD_WIDTH, "flex h-43 shrink-0 flex-col rounded-[0.875rem] p-1.5", className)}
 			{...rest}
 		>
+			{/* The full name for screen readers (and text search); the short lines below are visual only. */}
+			<span className="sr-only">{label}</span>
 			<div className="relative">
 				<Photo content={content} flip className="h-27.5 w-full rounded-t-[0.625rem]" />
 				<span aria-hidden className="block h-1 rounded-b-[3px] bg-(--sw) shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.12)]" />
@@ -121,8 +125,14 @@ export function Tile({
 				{badges && <span className="absolute top-1.5 right-1.5 flex items-center gap-1">{badges}</span>}
 				{actions && <Actions className="absolute right-1 bottom-2.5">{actions}</Actions>}
 			</div>
-			<span className="text-label mt-1.5 truncate px-0.5 font-semibold">{title}</span>
-			{subtitle && <span className="text-meta text-muted-foreground truncate px-0.5">{subtitle}</span>}
+			<span aria-hidden className="text-label mt-1.5 truncate px-0.5 font-semibold">
+				{title}
+			</span>
+			{subtitle && (
+				<span aria-hidden className="text-meta text-muted-foreground truncate px-0.5">
+					{subtitle}
+				</span>
+			)}
 		</div>
 	);
 }

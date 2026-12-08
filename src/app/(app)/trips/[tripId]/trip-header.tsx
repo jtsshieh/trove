@@ -3,18 +3,17 @@
 import type { Trip } from "@/generated/prisma/client";
 import { TripMode } from "@/generated/prisma/enums";
 import { useQuery } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "motion/react";
 import { differenceInCalendarDays, format } from "date-fns";
 import { Box, Check, ChevronDown, ChevronRight, Home, Layers, Luggage, Map, PillBottle, Search, Settings, Shirt } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useOptimistic, useState, useTransition } from "react";
+import React, { useCallback, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { HeaderTab } from "@/components/app-shell/app-shell";
+import { Glider, useGlide } from "@/components/glider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { changeTripMode } from "./_data/api";
@@ -161,8 +160,13 @@ export function TripDates({ trip }: { trip: Trip }) {
  */
 export function TripModeStepper({ trip }: { trip: Trip }) {
 	const router = useRouter();
-	const reduce = useReducedMotion();
 	const [pending, startTransition] = useTransition();
+	// One persistent pill that glides to the checked step (never remounted per step).
+	const [group, setGroup] = useState<HTMLElement | null>(null);
+	const pill = useGlide(
+		group,
+		useCallback((c: HTMLElement) => c.querySelector('[aria-checked="true"]'), []),
+	);
 	// Holds the chosen mode until the refreshed header commits, so the pill
 	// never snaps back to the old mode between the save and the refresh.
 	const [mode, setOptimistic] = useOptimistic(trip.mode);
@@ -182,7 +186,8 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 	};
 
 	return (
-		<div role="radiogroup" aria-label="Trip mode" aria-busy={pending || undefined} className="flex shrink-0 items-center gap-0.5">
+		<div ref={setGroup} role="radiogroup" aria-label="Trip mode" aria-busy={pending || undefined} className="relative flex shrink-0 items-center gap-0.5">
+			<Glider state={pill} className="raised-accent rounded-full" />
 			{STEPS.map((step, i) => {
 				const active = step.mode === mode;
 				const done = i < currentIndex;
@@ -195,19 +200,10 @@ export function TripModeStepper({ trip }: { trip: Trip }) {
 							aria-checked={active}
 							onClick={() => choose(step.mode)}
 							className={cn(
-								"group relative inline-flex h-7.5 items-center rounded-full pr-1 pl-1 text-[13px] font-medium transition-colors duration-[var(--dur-fast)] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:pr-2.5",
+								"group relative inline-flex h-7.5 items-center rounded-full pr-1 pl-1 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:pr-2.5",
 								active ? "text-primary-foreground" : "text-muted-foreground hover:bg-black/[0.05] hover:text-foreground",
 							)}
 						>
-							{/* The filled pill slides to the mode you pick. */}
-							{active && (
-								<motion.span
-									layoutId="trip-mode-pill"
-									aria-hidden
-									className="raised-accent absolute inset-0 rounded-full"
-									transition={reduce ? INSTANT : GLIDE}
-								/>
-							)}
 							{/* Shrinks on press. Kept off the button itself, whose box the pill measures. */}
 							<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active:scale-[0.96]">
 								<span

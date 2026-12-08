@@ -15,11 +15,10 @@ import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
 import { generateClothingName } from "@/lib/generate-clothing-name";
-import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
 import { CreateClothingDialog, EditClothingDialog } from "./clothing-dialogs";
-import { swatchFor } from "./constants";
+import { PieceThumb } from "./_components/piece-thumb";
 import { WARDROBE_GRID } from "./_components/wardrobe-grid";
 import { reorderClothing } from "./_data/api";
 import { wardrobeKeys } from "./_data/queries";
@@ -136,7 +135,14 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 								)}
 							>
 								{group.clothes.map((clothing, index) => (
-									<WardrobeCard key={clothing.id} clothing={clothing} index={index} zone={zone} delay={Math.min(firstTile[groupIndex] + index, 16) * 22} onOpen={openEditor} />
+									<WardrobeCard
+										key={clothing.id}
+										clothing={clothing}
+										index={index}
+										zone={zone}
+										delay={Math.min(firstTile[groupIndex] + index, 16) * 22}
+										onOpen={openEditor}
+									/>
 								))}
 							</DropZone>
 						</section>
@@ -163,7 +169,6 @@ function WardrobeCard({
 }) {
 	const stacked = clothing.quantity > 1;
 	const name = generateClothingName(clothing);
-	const swatch = swatchFor(clothing.color);
 
 	return (
 		<Sortable id={clothing.id} index={index} type="clothing" zone={zone} accept={acceptSameZone(zone)}>
@@ -183,23 +188,8 @@ function WardrobeCard({
 						isDropTarget && "ring-2 ring-brand/40",
 					)}
 				>
-					<div className="relative aspect-square w-full overflow-hidden bg-[linear-gradient(160deg,var(--brand-subtle),color-mix(in_oklch,var(--brand)_12%,white))]">
-						{clothing.imageKey ? (
-							// eslint-disable-next-line @next/next/no-img-element
-							<img src={imageSrc(clothing.imageKey)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
-						) : (
-							<div className="absolute inset-0 grid place-items-center">
-								{swatch ? (
-									<span
-										aria-hidden
-										className="size-14 rounded-full shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.18),inset_0_-6px_12px_rgb(0_0_0/0.12),0_6px_16px_-6px_rgb(0_0_0/0.3)] ring-4 ring-white/80"
-										style={{ background: swatch }}
-									/>
-								) : (
-									<Shirt aria-hidden className="size-10 text-brand/45" />
-								)}
-							</div>
-						)}
+					<div className="relative">
+						<PieceThumb imageKey={clothing.imageKey} color={clothing.color} className="aspect-square w-full" />
 						<GripVertical
 							aria-hidden
 							className="absolute top-1.5 left-1 size-4 text-foreground/45 opacity-0 transition-opacity duration-(--dur-fast) hover-hover:group-hover/wardrobe:opacity-100"

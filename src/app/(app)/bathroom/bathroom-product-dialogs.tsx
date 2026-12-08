@@ -348,7 +348,9 @@ function TypeField({ form, disabled }: { form: AppForm<any>; disabled: boolean }
 					<Input disabled={disabled} placeholder="e.g. Shampoo" list={listId} {...field} value={field.value ?? ""} />
 					<datalist id={listId}>
 						{types?.map((type) => (
-							<option key={type.id} value={type.name} />
+							<option key={type.id} value={type.name}>
+								{type.name}
+							</option>
 						))}
 					</datalist>
 					<FormMessage />
@@ -373,7 +375,9 @@ function BrandField({ form, disabled }: { form: AppForm<any>; disabled: boolean 
 					<Input disabled={disabled} placeholder="e.g. Aesop" list={listId} {...field} value={field.value ?? ""} />
 					<datalist id={listId}>
 						{bathroomBrands.map((brand) => (
-							<option key={brand.id} value={brand.name} />
+							<option key={brand.id} value={brand.name}>
+								{brand.name}
+							</option>
 						))}
 					</datalist>
 					<FormMessage />
@@ -634,14 +638,11 @@ function VolumeField({
 	const [raw, setRaw] = useState("");
 
 	// Reflect the canonical mL into the displayed field for the active unit.
-	useEffect(() => {
-		if (value == null) {
-			setRaw("");
-			return;
-		}
-		setRaw(formatVolume(value, unit).replace(/ (mL|fl oz)$/, ""));
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [unit, value]);
+	const [shown, setShown] = useState<{ unit: VolumeUnitKey; value: number | null } | null>(null);
+	if (shown?.unit !== unit || shown.value !== value) {
+		setShown({ unit, value });
+		setRaw(value == null ? "" : formatVolume(value, unit).replace(/ (mL|fl oz)$/, ""));
+	}
 
 	return (
 		<div className="flex w-44 flex-col gap-1">

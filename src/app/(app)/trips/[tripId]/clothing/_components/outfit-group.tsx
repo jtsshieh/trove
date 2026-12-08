@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import type { Zone } from "@/lib/dnd/zone";
-import { cn } from "@/lib/utils";
+import { cn, focusOnMount } from "@/lib/utils";
 
 import { useDeleteTripOutfit, useRenameTripOutfit, useSaveTripOutfitAsTemplate } from "../_data/mutations";
 import type { BoardOutfit } from "./types";
@@ -117,7 +117,7 @@ function OutfitName({ outfit }: { outfit: BoardOutfit }) {
 	if (editing) {
 		return (
 			<input
-				autoFocus
+				ref={focusOnMount}
 				value={value}
 				onChange={(e) => setValue(e.target.value)}
 				onBlur={commit}
@@ -204,7 +204,7 @@ function SaveAsTemplateButton({ tripId, tripOutfitId, name, disabled }: { tripId
 				</PopoverHeader>
 				<p className="text-muted-foreground text-sm">Save these pieces as a reusable outfit you can drop onto other days.</p>
 				<Input
-					autoFocus
+					ref={focusOnMount}
 					value={value}
 					onChange={(e) => setValue(e.target.value)}
 					onKeyDown={(e) => {

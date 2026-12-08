@@ -3,10 +3,10 @@
 import { format } from "date-fns";
 import * as fuzzysort from "fuzzysort";
 import { Box, ChevronLeft, ChevronRight, LucideIcon, LuggageIcon, PillBottle, Shirt } from "lucide-react";
-import React, { ReactNode, useEffect, useMemo, useState, useTransition } from "react";
+import React, { ReactNode, useMemo, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, focusOnMount } from "@/lib/utils";
 import { SearchResult } from "./types";
 
 interface SearchViewProps {
@@ -56,19 +56,22 @@ export function SearchView({ searchResults }: SearchViewProps) {
 			keys: ["name", "container", "luggage", "type", (obj) => obj.otherMatchers.join()],
 			scoreFn: (r) => r.score * scoreMultiplier[r.obj.type],
 		});
-	}, [search]);
+	}, [search, searchResults]);
 	const [selected, setSelected] = useState<SearchResult | null>(null);
-	const [hover, setHover] = useState<SearchResult | null>(null);
-	const [isPending, startTransition] = useTransition();
+	const [hover, setHover] = useState<SearchResult | null>(results[0]?.obj);
+	const [, startTransition] = useTransition();
 
-	useEffect(() => {
+	// Hover the top hit whenever the result set changes.
+	const [hoveredResults, setHoveredResults] = useState(results);
+	if (hoveredResults !== results) {
+		setHoveredResults(results);
 		setHover(results[0]?.obj);
-	}, [results]);
+	}
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col rounded-xl bg-white">
 			<input
-				autoFocus
+				ref={focusOnMount}
 				value={searchInput}
 				onChange={(e) => {
 					setSearchInput(e.target.value);
@@ -134,8 +137,10 @@ export function SearchView({ searchResults }: SearchViewProps) {
 
 								{selected.provisionNames && selected.provisionNames.length > 0 ? (
 									<ul>
-										{selected.provisionNames.map((name) => (
-											<li className="text-sm text-neutral-500">{name}</li>
+										{selected.provisionNames.map((name, i) => (
+											<li key={i} className="text-sm text-neutral-500">
+												{name}
+											</li>
 										))}
 									</ul>
 								) : (
@@ -148,11 +153,13 @@ export function SearchView({ searchResults }: SearchViewProps) {
 								<p className="text-lg font-semibold">Inside this Luggage</p>
 								{selected.containers && Object.keys(selected.containers).length > 0 ? (
 									Object.entries(selected.containers).map(([name, provisions]) => (
-										<div className="">
+										<div key={name} className="">
 											<p>{name}</p>
 											<ul>
-												{provisions.map((provision) => (
-													<li className="text-sm text-neutral-500">{provision}</li>
+												{provisions.map((provision, i) => (
+													<li key={i} className="text-sm text-neutral-500">
+														{provision}
+													</li>
 												))}
 											</ul>
 										</div>

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check, CheckCircle2, ImageOff, Layers, Loader2, Pencil, ScanLine, Sparkles, Upload, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { ElectronicKind } from "@/generated/prisma/enums";
@@ -105,7 +105,9 @@ export function BulkAddElectronicsDialog() {
 	// Async ops read the LATEST items (a parallel op may have changed a row since the
 	// call started), so mirror state into a ref.
 	const itemsRef = useRef<BulkItem[]>(items);
-	itemsRef.current = items;
+	useLayoutEffect(() => {
+		itemsRef.current = items;
+	});
 
 	// Free object URLs when items are dropped/cleared and on unmount.
 	useEffect(() => {
@@ -517,18 +519,20 @@ function ReviewStage({
 	onRemove: (id: string) => void;
 	onEdit: (id: string) => void;
 }) {
+	const runBgId = useId();
+	const runScanId = useId();
 	return (
 		<div className="flex flex-col gap-3" data-testid="bulk-review">
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2" data-testid="bulk-review-toolbar">
 				<span className="text-sm font-medium">
 					{items.length} item{items.length === 1 ? "" : "s"}
 				</span>
-				<label className="flex cursor-default items-center gap-2 text-sm select-none">
-					<Checkbox checked={runBg} onCheckedChange={(c) => onRunBgChange(c === true)} data-testid="bulk-runbg" />
+				<label htmlFor={runBgId} className="flex cursor-default items-center gap-2 text-sm select-none">
+					<Checkbox id={runBgId} checked={runBg} onCheckedChange={(c) => onRunBgChange(c === true)} data-testid="bulk-runbg" />
 					Remove backgrounds
 				</label>
-				<label className="flex cursor-default items-center gap-2 text-sm select-none">
-					<Checkbox checked={runScan} onCheckedChange={(c) => onRunScanChange(c === true)} data-testid="bulk-runscan" />
+				<label htmlFor={runScanId} className="flex cursor-default items-center gap-2 text-sm select-none">
+					<Checkbox id={runScanId} checked={runScan} onCheckedChange={(c) => onRunScanChange(c === true)} data-testid="bulk-runscan" />
 					Scan
 				</label>
 				<Button type="button" size="sm" className="ml-auto" disabled={(!runBg && !runScan) || items.length === 0} onClick={onRun} data-testid="bulk-run">

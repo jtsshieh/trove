@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -164,10 +164,11 @@ export function EditTemplateGroupDialog({ group, catalog }: { group: EssentialGr
 		setSelected(initialKeys);
 	}
 
-	useEffect(() => {
-		setName(group.name);
-		setSelected(initialKeys);
-	}, [group.name, initialKeys]);
+	const [syncedTo, setSyncedTo] = useState({ name: group.name, keys: initialKeys });
+	if (syncedTo.name !== group.name || syncedTo.keys !== initialKeys) {
+		setSyncedTo({ name: group.name, keys: initialKeys });
+		resetToGroup();
+	}
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();

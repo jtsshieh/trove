@@ -2,7 +2,7 @@
 
 import type { Luggage } from "@/generated/prisma/client";
 import { ChevronsUpDown, Minus, Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -28,6 +28,7 @@ type AvailableLuggage = Luggage & { remaining: number };
 export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; luggage: AvailableLuggage[] }) {
 	const [open, setOpen] = useState(false);
 	const [comboOpen, setComboOpen] = useState(false);
+	const comboListId = useId();
 	const [count, setCount] = useState(1);
 	const createProvision = useCreateLuggageProvision(tripId);
 	const isPending = createProvision.isPending;
@@ -89,13 +90,15 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 												disabled={isPending}
 												variant="outline"
 												role="combobox"
+												aria-expanded={comboOpen}
+												aria-controls={comboListId}
 												className={cn("h-auto justify-between py-1.5", !field.value && "text-muted-foreground")}
 											>
 												{selected ? <ItemDisplay name={selected.name} imageKey={selected.imageKey} /> : "Select a suitcase to add"}
 												<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 											</Button>
 										</PopoverTrigger>
-										<PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+										<PopoverContent id={comboListId} className="w-[--radix-popover-trigger-width] p-0" align="start">
 											<Command>
 												<CommandInput placeholder="Search your suitcases..." />
 												<ScrollArea>

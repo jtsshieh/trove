@@ -56,7 +56,9 @@ export function useAppForm<TSchema extends z.ZodType, TValues extends Record<str
 
 	// Keep a stable reference to the defaults so `reset()` (no args) restores them.
 	const defaultsRef = React.useRef(opts.defaultValues);
-	defaultsRef.current = opts.defaultValues;
+	React.useLayoutEffect(() => {
+		defaultsRef.current = opts.defaultValues;
+	});
 
 	const tanstack = useForm({
 		defaultValues: opts.defaultValues,

@@ -2,7 +2,7 @@
 
 import type { Clothing } from "@/generated/prisma/client";
 import { ImageDown, Plus, Shirt, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { MultiSelectGallery } from "@/components/ui/multi-select-gallery";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
-import { cn } from "@/lib/utils";
+import { cn, focusOnMount } from "@/lib/utils";
 
 /** Per-piece placement on the cover canvas — center (0–1) + width fraction. */
 interface CoverSpot {
@@ -67,12 +67,15 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
 	// Seed the form whenever the dialog opens (or its target outfit changes).
-	useEffect(() => {
-		if (!open) return;
-		setName(outfit?.name ?? "");
-		setImageKey(outfit?.imageKey ?? null);
-		setSelectedIds(outfit?.items.map((item) => item.clothingId) ?? []);
-	}, [open, outfit]);
+	const [seededFor, setSeededFor] = useState<{ open: boolean; outfit: typeof outfit } | null>(null);
+	if (seededFor?.open !== open || seededFor.outfit !== outfit) {
+		setSeededFor({ open, outfit });
+		if (open) {
+			setName(outfit?.name ?? "");
+			setImageKey(outfit?.imageKey ?? null);
+			setSelectedIds(outfit?.items.map((item) => item.clothingId) ?? []);
+		}
+	}
 
 	const byId = useMemo(() => new Map(wardrobe.map((piece) => [piece.id, piece])), [wardrobe]);
 
@@ -106,7 +109,9 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 
 	// Seed a starting spot (grid) for each chosen piece, keeping any the user has
 	// moved and dropping ones no longer selected.
-	useEffect(() => {
+	const [spotsSeededFor, setSpotsSeededFor] = useState<{ selectedIds: string[]; wardrobe: Clothing[] } | null>(null);
+	if (spotsSeededFor?.selectedIds !== selectedIds || spotsSeededFor.wardrobe !== wardrobe) {
+		setSpotsSeededFor({ selectedIds, wardrobe });
 		const ids = selectedPieces.filter((p) => p.imageKey).map((p) => p.id);
 		setOrder((prev) => {
 			const kept = prev.filter((id) => ids.includes(id));
@@ -126,8 +131,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 			});
 			return next;
 		});
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selectedIds, wardrobe]);
+	}
 
 	function bringFront(id: string) {
 		setOrder((prev) => [...prev.filter((x) => x !== id), id]);
@@ -296,7 +300,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 							<Input
 								id="outfit-name"
 								value={name}
-								autoFocus
+								ref={focusOnMount}
 								placeholder="e.g. Rainy day commute"
 								disabled={pending}
 								onChange={(event) => setName(event.target.value)}
@@ -317,6 +321,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 										<button
 											type="button"
 											title="Transparent"
+											aria-label="Transparent"
 											onClick={() => setCoverBg("transparent")}
 											style={{ background: CHECKER }}
 											className={cn("size-6 rounded border border-border", coverBg === "transparent" && "ring-2 ring-ring")}
@@ -324,10 +329,11 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: Out
 										<button
 											type="button"
 											title="White"
+											aria-label="White"
 											onClick={() => setCoverBg("#ffffff")}
 											className={cn("size-6 rounded border border-border bg-white", coverBg === "#ffffff" && "ring-2 ring-ring")}
 										/>
-										<label title="Custom color" className="relative size-6 overflow-hidden rounded border border-border">
+										<label title="Custom color" aria-label="Custom color" className="relative size-6 overflow-hidden rounded border border-border">
 											<span
 												className="block size-full"
 												style={{

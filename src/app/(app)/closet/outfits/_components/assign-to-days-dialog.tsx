@@ -3,7 +3,7 @@
 import type { Trip } from "@/generated/prisma/client";
 import { format, isWithinInterval, startOfDay } from "date-fns";
 import { CalendarPlus, Luggage } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { useAssignOutfitToDays } from "@/app/(app)/trips/[tripId]/clothing/_data/mutations";
@@ -33,11 +33,14 @@ export function AssignToDaysDialog({ open, onOpenChange, outfit, trips }: Assign
 	const [days, setDays] = useState<Date[]>([]);
 
 	// Reset selection each time the dialog opens.
-	useEffect(() => {
-		if (!open) return;
-		setTripId(trips[0]?.id ?? "");
-		setDays([]);
-	}, [open, trips]);
+	const [resetFor, setResetFor] = useState<{ open: boolean; trips: Trip[] } | null>(null);
+	if (resetFor?.open !== open || resetFor.trips !== trips) {
+		setResetFor({ open, trips });
+		if (open) {
+			setTripId(trips[0]?.id ?? "");
+			setDays([]);
+		}
+	}
 
 	const trip = useMemo(() => trips.find((candidate) => candidate.id === tripId), [trips, tripId]);
 

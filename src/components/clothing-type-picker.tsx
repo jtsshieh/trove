@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,7 @@ export function ClothingTypePicker({
 	busy?: boolean;
 }) {
 	const [name, setName] = useState("");
+	const nameId = useId();
 	const [category, setCategory] = useState<ClothingCategory>(ClothingCategory.Top);
 
 	const add = () => {
@@ -56,8 +57,11 @@ export function ClothingTypePicker({
 			</div>
 			<div className="flex items-end gap-2 border-t pt-4">
 				<div className="flex flex-1 flex-col gap-1">
-					<label className="text-sm font-medium">Add a custom type</label>
+					<label htmlFor={nameId} className="text-sm font-medium">
+						Add a custom type
+					</label>
 					<Input
+						id={nameId}
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 						placeholder="e.g. Raincoat"

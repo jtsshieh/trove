@@ -4,7 +4,7 @@ import { WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill
 import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 import { AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState, useTransition } from "react";
+import React, { useEffect, useEffectEvent, useState, useTransition } from "react";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { focusOnMount } from "@/lib/utils";
 import { getAuthOptions, getPasskeyOptions, signInWithPassword, verifyAuthentication } from "../_data/api";
 
 const formSchema = z.object({
@@ -28,16 +29,6 @@ export default function SigninPage() {
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState("");
 	const [type, setType] = useState("");
-
-	useEffect(() => {
-		const checkAuth = async () => {
-			if (browserSupportsWebAuthn() && (await browserSupportsWebAuthnAutofill())) {
-				const options = await getPasskeyOptions();
-				await doPasskeyAuth(options, true);
-			}
-		};
-		checkAuth();
-	}, []);
 
 	const onSubmit = form.handleSubmit((data) =>
 		startTransition(async () => {
@@ -84,6 +75,17 @@ export default function SigninPage() {
 			}
 		}
 	};
+
+	// Offer passkey autofill once, on mount.
+	const offerPasskeyAutofill = useEffectEvent(async () => {
+		if (browserSupportsWebAuthn() && (await browserSupportsWebAuthnAutofill())) {
+			const options = await getPasskeyOptions();
+			await doPasskeyAuth(options, true);
+		}
+	});
+	useEffect(() => {
+		void offerPasskeyAutofill();
+	}, []);
 
 	return (
 		<div className="flex h-svh w-screen items-center justify-center">
@@ -232,7 +234,7 @@ function PasswordForm({ username }: { username: string }) {
 								<FormItem className="w-full">
 									<FormLabel>Password</FormLabel>
 									<FormControl>
-										<Input disabled={isPending} type="password" autoComplete="current-password" {...field} autoFocus />
+										<Input disabled={isPending} type="password" autoComplete="current-password" {...field} ref={focusOnMount} />
 									</FormControl>
 									<FormMessage />
 								</FormItem>

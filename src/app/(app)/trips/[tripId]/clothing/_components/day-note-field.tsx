@@ -17,9 +17,11 @@ export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date;
 	const upsertNote = useUpsertTripDayNote(tripId);
 	const ref = useRef<HTMLTextAreaElement>(null);
 
-	useEffect(() => {
+	const [prevNote, setPrevNote] = useState(note);
+	if (note !== prevNote) {
+		setPrevNote(note);
 		setValue(note);
-	}, [note]);
+	}
 
 	useEffect(() => {
 		if (editing) ref.current?.focus();

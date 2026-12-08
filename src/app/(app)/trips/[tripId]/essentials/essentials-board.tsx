@@ -18,7 +18,7 @@ import { EssentialKind } from "@/generated/prisma/enums";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from "@/lib/dnd/zone";
-import { cn } from "@/lib/utils";
+import { cn, focusOnMount } from "@/lib/utils";
 
 import { resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
 import type { EssentialItemPickOption } from "../_data/essential-catalog";
@@ -153,11 +153,13 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 
 	// A lane / sub-group only accepts essentials from the SAME app (whether the source
 	// is free or inside any sub-group of that app), so dnd-kit never highlights or
-	// live-sorts a drop across apps. Predicates are cached (stable identity for
+	// live-sorts a drop across apps. Predicates are memoized (stable identity for
 	// dnd-kit) and read the latest groupApp via a ref so a source sitting in a
 	// sub-group still resolves to its app.
 	const groupAppRef = React.useRef(groupApp);
-	groupAppRef.current = groupApp;
+	React.useLayoutEffect(() => {
+		groupAppRef.current = groupApp;
+	});
 
 	/** Resolve a source's app + current sub-group from its zone data. */
 	const resolveSource = React.useCallback((source: { data?: unknown }): { app: EssentialKind | undefined; groupId: string | null } => {
@@ -175,37 +177,25 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 
 	// FREE app bucket: accepts a source iff it shares this app (source may be free OR
 	// in any sub-group of this app).
-	const acceptForApp = React.useMemo(() => {
-		const cache = new Map<EssentialKind, AcceptPredicate>();
-		return (kind: EssentialKind): AcceptPredicate => {
-			let predicate = cache.get(kind);
-			if (!predicate) {
-				predicate = (source) => resolveSource(source).app === kind;
-				cache.set(kind, predicate);
-			}
-			return predicate;
-		};
-	}, [resolveSource]);
+	const acceptByApp = React.useMemo(
+		() => new Map(APP_ORDER.map((kind): [EssentialKind, AcceptPredicate] => [kind, (source) => resolveSource(source).app === kind])),
+		[resolveSource],
+	);
 
 	// SUB-GROUP bucket: accepts a source iff it shares this app AND is not sitting in a
 	// DIFFERENT sub-group (source is free here, or already in THIS sub-group) —
-	// enforces "free ↔ sub-group OK, sub-group → other sub-group NOT".
-	const acceptForSubgroup = React.useMemo(() => {
-		const cache = new Map<string, AcceptPredicate>();
-		return (groupId: string): AcceptPredicate => {
-			let predicate = cache.get(groupId);
-			if (!predicate) {
-				predicate = (source) => {
-					const thisApp = groupAppRef.current.get(groupId);
-					const { app, groupId: sourceGroupId } = resolveSource(source);
-					if (app !== thisApp) return false;
-					return sourceGroupId === null || sourceGroupId === groupId;
-				};
-				cache.set(groupId, predicate);
-			}
-			return predicate;
-		};
-	}, [resolveSource]);
+	// enforces "free ↔ sub-group OK, sub-group → other sub-group NOT". Each SubGroup
+	// memoizes its own predicate from this factory.
+	const acceptForSubgroup = React.useCallback(
+		(groupId: string): AcceptPredicate =>
+			(source) => {
+				const thisApp = groupAppRef.current.get(groupId);
+				const { app, groupId: sourceGroupId } = resolveSource(source);
+				if (app !== thisApp) return false;
+				return sourceGroupId === null || sourceGroupId === groupId;
+			},
+		[resolveSource],
+	);
 
 	// Reps (one per item) per bucket, sorted by dayOrder — the controlled groups.
 	// Counts come from the per-bucket stacks, keyed by rep id, so a tile's ×N badge and
@@ -281,7 +271,7 @@ export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: str
 						key={kind}
 						tripId={tripId}
 						kind={kind}
-						accept={acceptForApp(kind)}
+						accept={acceptByApp.get(kind)!}
 						acceptSubgroup={acceptForSubgroup}
 						free={stacksFor(appZone(kind))}
 						subGroups={subGroupsByApp.get(kind) ?? []}
@@ -323,7 +313,7 @@ function AppLane({
 			</header>
 
 			{subGroups.map((group) => (
-				<SubGroup key={group.id} group={group} accept={acceptSubgroup(group.id)} stacks={stacksFor(group.id)} />
+				<SubGroup key={group.id} group={group} acceptFor={acceptSubgroup} stacks={stacksFor(group.id)} />
 			))}
 
 			<DropZone
@@ -349,7 +339,8 @@ function AppLane({
 	);
 }
 
-function SubGroup({ group, accept, stacks }: { group: TripEssentialGroup; accept: AcceptPredicate; stacks: Stack[] }) {
+function SubGroup({ group, acceptFor, stacks }: { group: TripEssentialGroup; acceptFor: (groupId: string) => AcceptPredicate; stacks: Stack[] }) {
+	const accept = React.useMemo(() => acceptFor(group.id), [acceptFor, group.id]);
 	const zone: Zone = { kind: "essentialSubgroup", ownerId: group.id };
 
 	// The WHOLE card is the drop zone (header + items), so dropping anywhere on a
@@ -500,7 +491,7 @@ function SubGroupName({ group }: { group: TripEssentialGroup }) {
 	if (editing) {
 		return (
 			<Input
-				autoFocus
+				ref={focusOnMount}
 				value={value}
 				onChange={(e) => setValue(e.target.value)}
 				onBlur={commit}

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 
 /**
  * Bridges the Outfits "New outfit" trigger (rendered in the wardrobe tab bar)
@@ -40,12 +40,14 @@ export function useRequestOutfitCreate() {
 /** Used by OutfitBuilder (when chromeless) to expose its openCreate handler. */
 export function useRegisterOutfitCreate(handler: () => void) {
 	const ctx = useContext(OutfitActionsContext);
-	const [latest] = useState(() => ({ handler }));
-	latest.handler = handler;
+	const latest = useRef(handler);
+	useLayoutEffect(() => {
+		latest.current = handler;
+	});
 
 	useEffect(() => {
 		if (!ctx) return;
-		ctx.registerCreate(() => latest.handler());
+		ctx.registerCreate(() => latest.current());
 		return () => ctx.registerCreate(null);
-	}, [ctx, latest]);
+	}, [ctx]);
 }

@@ -402,7 +402,9 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 						<Input disabled={disabled} placeholder="e.g. Apple" list={brandListId} {...field} value={field.value ?? ""} />
 						<datalist id={brandListId}>
 							{brandNames.map((brand) => (
-								<option key={brand} value={brand} />
+								<option key={brand} value={brand}>
+									{brand}
+								</option>
 							))}
 						</datalist>
 						<FormMessage />

@@ -1,11 +1,11 @@
 import { createPrismaClient } from "@/lib/sqlite";
 
-const prisma = globalThis.prismaGlobal ?? createPrismaClient();
+const globalForPrisma = globalThis as typeof globalThis & {
+	prismaGlobal?: ReturnType<typeof createPrismaClient>;
+};
 
-if (process.env.NODE_ENV !== "production") globalThis.prismaGlobal = prisma;
+const prisma = globalForPrisma.prismaGlobal ?? createPrismaClient();
 
-declare const globalThis: {
-	prismaGlobal: ReturnType<typeof createPrismaClient>;
-} & typeof global;
+if (process.env.NODE_ENV !== "production") globalForPrisma.prismaGlobal = prisma;
 
 export { prisma };

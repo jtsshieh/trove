@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check, CheckCircle2, Layers, Loader2, ScanLine, Upload, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,9 @@ export function BulkAddDocumentsDialog() {
 	// Async ops read the LATEST items (a parallel scan may have changed a row since the
 	// call started), so mirror state into a ref.
 	const itemsRef = useRef<BulkItem[]>(items);
-	itemsRef.current = items;
+	useLayoutEffect(() => {
+		itemsRef.current = items;
+	});
 
 	// Free object URLs when items are dropped/cleared and on unmount.
 	useEffect(() => {

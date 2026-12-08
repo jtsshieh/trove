@@ -102,6 +102,7 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 }
 
 function PasskeyRow({ passkey }: { passkey: PasskeyDTO }) {
+	const [now] = useState(() => new Date());
 	return (
 		<div className="flex flex-row items-center gap-2 rounded-lg border p-3">
 			{"icon_light" in aaguids[passkey.aaguid as keyof typeof aaguids] && (
@@ -118,7 +119,7 @@ function PasskeyRow({ passkey }: { passkey: PasskeyDTO }) {
 			<div className="flex-1">
 				<p className="text-md">{passkey.name}</p>
 				<p className="text-sm text-neutral-500">
-					Created on: {format(passkey.createdAt, "LLL dd, y")} | Last used: {passkey.lastUsed ? formatRelative(passkey.lastUsed, new Date()) : "Never"}
+					Created on: {format(passkey.createdAt, "LLL dd, y")} | Last used: {passkey.lastUsed ? formatRelative(passkey.lastUsed, now) : "Never"}
 				</p>
 			</div>
 			<EditPasskeyDialog passkey={passkey} />

@@ -133,8 +133,6 @@ export function ImageEditorDialog({
 	const [working, setWorking] = useState<File | null>(null); // displayed/returned
 	const [base, setBase] = useState<File | null>(null); // opaque source of truth
 	const [bgRemoved, setBgRemoved] = useState(false);
-	const [url, setUrl] = useState<string | null>(null);
-	const [baseUrl, setBaseUrl] = useState<string | null>(null);
 	const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
 	const [tool, setTool] = useState<Tool>("erase");
 	const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -143,11 +141,29 @@ export function ImageEditorDialog({
 	const [cropRect, setCropRect] = useState<Rect | null>(null);
 	const [busy, setBusy] = useState<null | "load" | "erase" | "removebg">(null);
 
-	// Seed working + base when the dialog opens.
+	// Seed working + base when the dialog opens: mark busy as soon as the inputs
+	// change, then load in the effect below.
+	const [loadingFor, setLoadingFor] = useState<{
+		open: boolean;
+		file: typeof file;
+		src: typeof src;
+		originalFile: typeof originalFile;
+		originalSrc: typeof originalSrc;
+	} | null>(null);
+	if (
+		loadingFor?.open !== open ||
+		loadingFor.file !== file ||
+		loadingFor.src !== src ||
+		loadingFor.originalFile !== originalFile ||
+		loadingFor.originalSrc !== originalSrc
+	) {
+		setLoadingFor({ open, file, src, originalFile, originalSrc });
+		if (open) setBusy("load");
+	}
+
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
-		setBusy("load");
 		(async () => {
 			try {
 				const w = file ?? (src ? await fetchAsFile(src) : null);
@@ -170,29 +186,47 @@ export function ImageEditorDialog({
 		};
 	}, [open, file, src, originalFile, originalSrc]);
 
-	useEffect(() => {
-		if (!working) return setUrl(null);
-		const objectUrl = URL.createObjectURL(working);
-		setUrl(objectUrl);
-		return () => URL.revokeObjectURL(objectUrl);
-	}, [working]);
+	// The <img>s point at object URLs owned by their callback refs: one is made
+	// when the image mounts or its file changes, and revoked on the way out.
+	const workingImgRef = useCallback(
+		(img: HTMLImageElement | null) => {
+			imgRef.current = img;
+			if (!img || !working) return;
+			const objectUrl = URL.createObjectURL(working);
+			img.src = objectUrl;
+			return () => {
+				imgRef.current = null;
+				URL.revokeObjectURL(objectUrl);
+			};
+		},
+		[working],
+	);
 
-	// Object URL for the opaque base — shown faintly under the cutout in Keep mode
-	// so the (transparent) removed areas are visible to paint over.
-	useEffect(() => {
-		if (!base) return setBaseUrl(null);
-		const objectUrl = URL.createObjectURL(base);
-		setBaseUrl(objectUrl);
-		return () => URL.revokeObjectURL(objectUrl);
-	}, [base]);
+	// The opaque base is shown faintly under the cutout in Keep mode so the
+	// (transparent) removed areas are visible to paint over.
+	const baseImgRef = useCallback(
+		(img: HTMLImageElement | null) => {
+			if (!img || !base) return;
+			const objectUrl = URL.createObjectURL(base);
+			img.src = objectUrl;
+			return () => URL.revokeObjectURL(objectUrl);
+		},
+		[base],
+	);
 
 	// Reset transient tool state each time the dialog opens.
+	const [prevOpen, setPrevOpen] = useState<boolean | null>(null);
+	if (open !== prevOpen) {
+		setPrevOpen(open);
+		if (open) {
+			setTool("erase");
+			setStrokes([]);
+			setKeepStrokes([]);
+			setCropRect(null);
+		}
+	}
 	useEffect(() => {
 		if (!open) return;
-		setTool("erase");
-		setStrokes([]);
-		setKeepStrokes([]);
-		setCropRect(null);
 		drawing.current = null;
 		cropAnchor.current = null;
 		eraseRef.current = [];
@@ -461,21 +495,20 @@ export function ImageEditorDialog({
 
 				<div className="flex justify-center rounded-lg bg-surface-sunken p-2">
 					<div className="relative inline-block leading-none">
-						{tool === "keep" && baseUrl && (
+						{tool === "keep" && base && (
 							// eslint-disable-next-line @next/next/no-img-element
 							<img
-								src={baseUrl}
+								ref={baseImgRef}
 								alt=""
 								aria-hidden
 								className="pointer-events-none absolute inset-0 z-0 size-full rounded-md object-contain opacity-30 select-none"
 								draggable={false}
 							/>
 						)}
-						{url && (
+						{working && (
 							// eslint-disable-next-line @next/next/no-img-element
 							<img
-								ref={imgRef}
-								src={url}
+								ref={workingImgRef}
 								alt=""
 								onLoad={() => {
 									const img = imgRef.current;

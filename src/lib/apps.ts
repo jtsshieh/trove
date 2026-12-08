@@ -106,6 +106,10 @@ export function accentStyle(accent: AppAccent): CSSProperties {
 	return {
 		"--brand": accent.base,
 		"--brand-subtle": accent.subtle,
+		// Derived from the accent; repeated here so a scoped accent recomputes them.
+		"--brand-ink": `color-mix(in oklch, ${accent.base} 72%, black)`,
+		"--accent": `color-mix(in oklch, ${accent.base} 9%, white)`,
+		"--accent-foreground": `color-mix(in oklch, ${accent.base} 62%, black)`,
 		"--brand-foreground": "oklch(0.985 0 0)",
 		"--ring-brand": accent.base,
 		"--primary": accent.base,

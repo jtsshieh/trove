@@ -89,7 +89,7 @@ export function AppShell({
 						/>
 					</div>
 				</header>
-				<div className={contentClassName ?? "flex flex-1 bg-white p-4 sm:p-8"}>{children}</div>
+				<div className={contentClassName ?? "app-canvas flex flex-1 p-4 sm:p-8"}>{children}</div>
 			</div>
 		</HeaderSlotsContext>
 	);
@@ -150,7 +150,7 @@ export function HeaderTab({ href, icon, active, children }: { href: string; icon
 			onBlur={() => setHovered(null)}
 			className={cn(
 				"relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[13.5px] font-medium whitespace-nowrap outline-none transition-colors duration-(--dur-fast) [&_svg]:relative [&_svg]:size-4",
-				active ? "text-foreground [&_svg]:text-brand font-semibold" : "text-muted-foreground [&_svg]:opacity-80",
+				active ? "text-brand-ink [&_svg]:text-brand font-semibold" : "text-muted-foreground [&_svg]:opacity-80",
 				isHovered && "text-foreground",
 			)}
 		>
@@ -158,7 +158,7 @@ export function HeaderTab({ href, icon, active, children }: { href: string; icon
 				<motion.span
 					layoutId="header-tab-hover"
 					aria-hidden
-					className="absolute inset-x-0.5 inset-y-1.5 rounded-lg bg-black/[0.055]"
+					className="absolute inset-x-0.5 inset-y-1.5 rounded-lg bg-brand/[0.07]"
 					initial={{ opacity: 0 }}
 					animate={{ opacity: 1 }}
 					transition={{ layout: spring, opacity: { duration: 0.12 } }}
@@ -168,7 +168,7 @@ export function HeaderTab({ href, icon, active, children }: { href: string; icon
 				<motion.span
 					layoutId="header-tab-hover-bar"
 					aria-hidden
-					className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-black/20"
+					className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand/35"
 					initial={{ opacity: 0 }}
 					animate={{ opacity: 1 }}
 					transition={{ layout: spring, opacity: { duration: 0.12 } }}

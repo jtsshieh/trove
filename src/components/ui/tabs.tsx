@@ -76,7 +76,7 @@ function TabsTrigger({ className, value, children, ...props }: TabsPrimitive.Tab
 			value={value}
 			onPointerEnter={() => setHovered(key)}
 			className={cn(
-				"group/tab relative inline-flex h-full flex-1 items-center justify-center rounded-[7px] border border-transparent px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap text-foreground/60 outline-none transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:shadow-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:[&_svg]:text-primary",
+				"group/tab relative inline-flex h-full flex-1 items-center justify-center rounded-[7px] border border-transparent px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap text-foreground/60 outline-none transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:shadow-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-brand-ink [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:[&_svg]:text-brand",
 				className,
 			)}
 			render={(renderProps, state) => (

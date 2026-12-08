@@ -19,7 +19,7 @@ const buttonVariants = cva(
 					"raised text-foreground hover:shadow-(--shadow-raised-hover) active:shadow-(--shadow-pressed) aria-expanded:shadow-(--shadow-pressed) aria-expanded:bg-none aria-expanded:bg-(--fill-recessed) focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)]",
 				secondary: "bg-(--fill-recessed) text-foreground hover:bg-(--fill-recessed-hover) aria-expanded:bg-(--fill-recessed-hover)",
 				// Quiet: toolbars and rows, no surface until hovered.
-				ghost: "text-foreground/80 hover:bg-black/[0.055] hover:text-foreground aria-expanded:bg-black/[0.07] aria-expanded:text-foreground",
+				ghost: "text-foreground/80 hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground",
 				destructive:
 					"bg-destructive/[0.09] text-destructive hover:bg-destructive/[0.15] focus-visible:shadow-[0_0_0_3.5px_color-mix(in_oklch,var(--destructive)_22%,transparent)]",
 				link: "text-primary underline-offset-4 hover:underline active:scale-100",

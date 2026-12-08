@@ -78,7 +78,7 @@ export function Segmented<T extends string>({
 						}}
 						className={cn(
 							"group relative inline-flex h-full items-center rounded-[7px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-[var(--dur-fast)] focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4 [&_svg]:transition-colors",
-							active ? "text-foreground [&_svg]:text-primary" : "text-muted-foreground hover:text-foreground",
+							active ? "text-brand-ink [&_svg]:text-brand" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
 						{hover === option.value && !active && (

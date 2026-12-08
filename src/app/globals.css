@@ -20,8 +20,11 @@
 	--secondary-foreground: oklch(0.205 0 0);
 	--muted: oklch(0.97 0 0);
 	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
+	/* Hover and highlight fills (menu items, list rows) take a tint of the
+	   current app's accent, as does its ink, so every app carries its colour
+	   past the header. Each resolves against the :root --brand the app sets. */
+	--accent: color-mix(in oklch, var(--brand) 9%, white);
+	--accent-foreground: color-mix(in oklch, var(--brand) 62%, black);
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.922 0 0);
@@ -34,6 +37,8 @@
 	--brand-foreground: oklch(0.985 0 0);
 	--brand-subtle: oklch(0.97 0 0);
 	--ring-brand: oklch(0.205 0 0);
+	/* The accent darkened for text: selected labels, headings' icons, links. */
+	--brand-ink: color-mix(in oklch, var(--brand) 72%, black);
 
 	/* Second-neutral surfaces: panels/toolbars (panel) sit above a faintly
 	   recessed page canvas (surface-sunken) so white cards read as raised. */
@@ -142,6 +147,7 @@
 	--color-brand: var(--brand);
 	--color-brand-foreground: var(--brand-foreground);
 	--color-brand-subtle: var(--brand-subtle);
+	--color-brand-ink: var(--brand-ink);
 	--color-ring-brand: var(--ring-brand);
 	--color-panel: var(--panel);
 	--color-panel-foreground: var(--panel-foreground);
@@ -222,8 +228,12 @@
 	--shadow-raised-hover: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 2px 5px -1px rgb(0 0 0 / 0.12);
 	--shadow-pressed: inset 0 1px 2px rgb(0 0 0 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.18);
 	--shadow-pill: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.1), 0 2px 6px -2px rgb(0 0 0 / 0.08);
-	--shadow-card: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 20px -12px rgb(0 0 0 / 0.16);
-	--shadow-card-hover: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.05), 0 14px 32px -14px rgb(0 0 0 / 0.24);
+	--shadow-card:
+		0 0 0 0.5px color-mix(in oklch, var(--brand) 14%, rgb(0 0 0 / 0.08)), 0 1px 2px rgb(0 0 0 / 0.04),
+		0 8px 20px -12px color-mix(in oklch, var(--brand) 18%, rgb(0 0 0 / 0.16));
+	--shadow-card-hover:
+		0 0 0 0.5px color-mix(in oklch, var(--brand) 32%, rgb(0 0 0 / 0.1)), 0 2px 4px rgb(0 0 0 / 0.05),
+		0 14px 32px -14px color-mix(in oklch, var(--brand) 35%, rgb(0 0 0 / 0.24));
 	--focus-ring: 0 0 0 3.5px color-mix(in oklch, var(--ring) 28%, transparent);
 }
 
@@ -260,7 +270,15 @@
 /* The selected segment in a recessed track. */
 @utility pill {
 	background: #fff;
-	box-shadow: var(--shadow-pill);
+	box-shadow:
+		0 0 0 0.5px color-mix(in oklch, var(--brand) 22%, rgb(0 0 0 / 0.1)),
+		0 1px 2px rgb(0 0 0 / 0.1),
+		0 2px 6px -2px color-mix(in oklch, var(--brand) 30%, rgb(0 0 0 / 0.08));
+}
+
+/* An app's page: the header's wash continues faintly down into the content. */
+@utility app-canvas {
+	background: linear-gradient(180deg, color-mix(in oklch, var(--brand) 7%, white), color-mix(in oklch, var(--brand) 1.5%, white) 520px);
 }
 
 /* A checkmark pops in slightly past full size, then settles. */
@@ -408,6 +426,9 @@
 	}
 	body {
 		@apply bg-background text-foreground font-sans;
+	}
+	::selection {
+		background: color-mix(in oklch, var(--brand) 22%, white);
 	}
 	/* Native-app feel: interactive elements keep the default arrow cursor
 	   instead of the pointer hand. */

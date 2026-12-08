@@ -1,4 +1,4 @@
-import { Server, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 
@@ -10,12 +10,6 @@ const SECTIONS = [
 		href: "/admin/users",
 		icon: Users,
 		description: "Create accounts and manage roles.",
-	},
-	{
-		name: "System",
-		href: "/admin/system",
-		icon: Server,
-		description: "Check for and apply updates.",
 	},
 ] as const;
 

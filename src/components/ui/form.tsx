@@ -48,7 +48,7 @@ export interface AppForm<TValues, TOut = TValues> {
 	setValue: <K extends keyof TValues>(name: K, value: TValues[K]) => void;
 }
 
-export function useAppForm<TSchema extends z.ZodType, TValues extends Record<string, unknown> = z.input<TSchema>>(opts: {
+export function useAppForm<TSchema extends z.ZodType<unknown, Record<string, unknown>>, TValues extends Record<string, unknown> = z.input<TSchema>>(opts: {
 	schema: TSchema;
 	defaultValues: TValues;
 }): AppForm<TValues, z.output<TSchema>> {

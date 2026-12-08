@@ -407,12 +407,6 @@
 		radial-gradient(70% 50% at 95% -5%, oklch(0.95 0.035 300 / 0.7), transparent 60%), oklch(0.985 0.003 260);
 }
 
-@property --mark-angle {
-	syntax: "<angle>";
-	inherits: false;
-	initial-value: 200deg;
-}
-
 /* The Trove mark: looking down into an open box whose four walls are the
    sub-apps' colours (public/trove-mark.svg, also the favicon). */
 .trove-mark {

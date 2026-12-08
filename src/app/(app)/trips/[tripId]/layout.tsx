@@ -50,7 +50,7 @@ export default async function TripViewerLayout({ children, params }: { children:
 			contentClassName="app-canvas flex min-h-0 flex-1 overflow-hidden"
 		>
 			<DisplayModeProvider initial={settings.displayMode}>
-				<div className="bg-surface-sunken flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth p-4 sm:p-8">{children}</div>
+				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth p-4 sm:p-8">{children}</div>
 			</DisplayModeProvider>
 		</AppShell>
 	);

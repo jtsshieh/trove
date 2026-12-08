@@ -1,0 +1,40 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import"],
+	"categories": {
+		"correctness": "error"
+	},
+	"env": {
+		"browser": true,
+		"node": true,
+		"es2024": true
+	},
+	"rules": {
+		"react/react-in-jsx-scope": "off",
+		"react-hooks/rules-of-hooks": "error",
+		"react-hooks/exhaustive-deps": "warn",
+		"typescript/no-unused-vars": [
+			"warn",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_"
+			}
+		],
+		"jsx-a11y/prefer-tag-over-role": "off",
+		"jsx-a11y/click-events-have-key-events": "off",
+		"jsx-a11y/no-static-element-interactions": "off",
+		"jsx-a11y/no-noninteractive-element-to-interactive-role": "off"
+	},
+	"ignorePatterns": [
+		".next/**",
+		"out/**",
+		"build/**",
+		"next-env.d.ts",
+		"src/generated/**",
+		"prisma/migrations/**",
+		"data/**",
+		"design/**",
+		"test-results/**",
+		"playwright-report/**"
+	]
+}

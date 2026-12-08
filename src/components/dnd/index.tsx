@@ -2,6 +2,7 @@
 
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { pointerIntersection } from "@dnd-kit/collision";
+import { KeyboardSensor, PointerSensor } from "@dnd-kit/dom";
 import { DragDropProvider, useDragDropMonitor, useDraggable, useDroppable, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -25,6 +26,22 @@ interface DragHandles {
  * `stopPropagation` on pointer-down so they stay clickable.
  */
 const NOOP_HANDLE = () => {};
+
+/** Space starts a keyboard drag; Enter is left to the tile, so a focused tile opens like a button. */
+const SENSORS = [
+	PointerSensor,
+	KeyboardSensor.configure({
+		keyboardCodes: {
+			start: ["Space"],
+			cancel: ["Escape"],
+			end: ["Space", "Tab"],
+			up: ["ArrowUp"],
+			down: ["ArrowDown"],
+			left: ["ArrowLeft"],
+			right: ["ArrowRight"],
+		},
+	}),
+];
 
 /**
  * A sortable, reorderable item that also acts as a drop target inside its zone.
@@ -171,7 +188,7 @@ export function DragBoard({
 		[onDragStart],
 	);
 	return (
-		<DragDropProvider onDragStart={handleDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
+		<DragDropProvider sensors={SENSORS} onDragStart={handleDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
 			{children}
 		</DragDropProvider>
 	);

@@ -3,6 +3,7 @@
 import { Minus, PackagePlus, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { Glider, useGlide } from "@/components/glider";
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -118,12 +119,15 @@ function ConsumableVariantRow({ product, variant }: { product: BathroomProductWi
 }
 
 const QUICK = [2, 3, 6, 12];
+const pickActive = (c: HTMLElement) => c.querySelector("[data-active]");
 
 /** Several at once: a few common amounts one tap away, or type your own. */
 function BuyBatch({ product, variant }: { product: BathroomProductWithVariants; variant: BathroomVariantWithStock }) {
 	const [open, setOpen] = useState(false);
 	const [quantity, setQuantity] = useState(2);
 	const buyBatch = useAddBathroomBatch();
+	const [chips, setChips] = useState<HTMLElement | null>(null);
+	const pill = useGlide(chips, pickActive);
 
 	const name = [product.name, variant.label].filter(Boolean).join(" · ");
 
@@ -156,15 +160,18 @@ function BuyBatch({ product, variant }: { product: BathroomProductWithVariants; 
 						<PopoverTitle className="text-heading">Buy a batch</PopoverTitle>
 						<p className="text-meta text-muted-foreground truncate">{name}</p>
 					</div>
-					<div className="flex items-center gap-1.5">
+					<div ref={setChips} className="relative flex items-center gap-1.5">
+						<Glider state={pill} className="pill rounded-[8px]" />
 						{QUICK.map((n) => (
 							<button
 								key={n}
 								type="button"
+								aria-pressed={quantity === n}
+								data-active={quantity === n || undefined}
 								onClick={() => setQuantity(n)}
 								className={cn(
-									"text-label h-8 flex-1 rounded-[8px] tabular-nums transition-[background,box-shadow,color] duration-(--dur-fast)",
-									quantity === n ? "pill text-brand-ink" : "text-muted-foreground hover:bg-(--fill-recessed)",
+									"text-label relative h-8 flex-1 rounded-[8px] tabular-nums",
+									quantity === n ? "text-brand-ink" : "text-muted-foreground hover:text-foreground",
 								)}
 							>
 								{n}

@@ -2,20 +2,19 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { BathroomNature } from "@/generated/prisma/enums";
 
+import { Glider, useGlide } from "@/components/glider";
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type ItemType, type Zone } from "@/lib/dnd/zone";
 import { imageSrc } from "@/lib/images";
-import { GLIDE, INSTANT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import type { BathroomProductWithVariants } from "./_data/api";
@@ -140,12 +139,14 @@ export function BathroomCatalogList({ products }: BathroomCatalogListProps) {
 	);
 }
 
-/** Filter by type: a row of chips with a pill that slides to the chosen one. */
+/** Filter by type: a row of chips with one pill that slides to the chosen one. */
 function TypeChips({ value, onChange, types }: { value: string; onChange: (value: string) => void; types: string[] }) {
-	const reduce = useReducedMotion();
+	const [el, setEl] = useState<HTMLElement | null>(null);
+	const pill = useGlide(el, pickChecked);
 	const options = [{ value: "all", label: "All" }, ...types.map((t) => ({ value: t, label: t }))];
 	return (
-		<div role="radiogroup" aria-label="Filter by type" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+		<div ref={setEl} role="radiogroup" aria-label="Filter by type" className="relative -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+			<Glider state={pill} className="pill rounded-full" />
 			{options.map((option) => {
 				const active = option.value === value;
 				return (
@@ -156,18 +157,19 @@ function TypeChips({ value, onChange, types }: { value: string; onChange: (value
 						aria-checked={active}
 						onClick={() => onChange(option.value)}
 						className={cn(
-							"text-label relative h-7.5 shrink-0 rounded-full px-3 outline-none transition-colors duration-(--dur-fast) focus-visible:shadow-[var(--focus-ring)]",
-							active ? "text-brand-ink" : "text-muted-foreground hover:text-foreground hover:bg-black/[0.04]",
+							"text-label relative h-7.5 shrink-0 rounded-full px-3 outline-none focus-visible:shadow-[var(--focus-ring)]",
+							active ? "text-brand-ink" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
-						{active && <motion.span layoutId="type-chip" aria-hidden className="pill absolute inset-0 rounded-full" transition={reduce ? INSTANT : GLIDE} />}
-						<span className="relative">{option.label}</span>
+						{option.label}
 					</button>
 				);
 			})}
 		</div>
 	);
 }
+
+const pickChecked = (c: HTMLElement) => c.querySelector('[aria-checked="true"]');
 
 function BathroomProductCard({ product, index, order, zone }: { product: BathroomProductWithVariants; index: number; order: number; zone: Zone }) {
 	const showVolume = product.nature === "Consumable";

@@ -65,7 +65,7 @@ export function SetupWizard() {
 			</Button>
 		</AuthFrame>
 	) : (
-		<AuthFrame title="Create the admin account" description="You can add more people later in Admin." step="account" shake={error ? 1 : 0} done={done}>
+		<AuthFrame title="Create the admin account" description="You can add more people later in Admin." step="account" gathered shake={error ? 1 : 0} done={done}>
 			<form
 				className="flex flex-col gap-4"
 				onSubmit={(e) => {

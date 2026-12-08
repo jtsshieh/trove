@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
 
+import { isSecureRequest } from "@/lib/auth/secure-cookie";
 import { prisma } from "@/lib/db.server";
 
 /** WebAuthn challenges live for 5 minutes (keyed by the `session` cookie). */
@@ -14,7 +15,7 @@ export async function createChallengeSession(challenge: string) {
 	const sessionId = randomBytes(16).toString("base64url");
 	cookieStore.set("session", sessionId, {
 		httpOnly: true,
-		secure: process.env.NODE_ENV === "production",
+		secure: await isSecureRequest(),
 		maxAge: CHALLENGE_TTL_MS / 1000,
 		path: "/",
 	});

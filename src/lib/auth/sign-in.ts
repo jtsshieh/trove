@@ -2,6 +2,7 @@ import { hash, verify } from "argon2";
 import { SignJWT } from "jose";
 import { cookies } from "next/headers";
 
+import { isSecureRequest } from "@/lib/auth/secure-cookie";
 import { prisma } from "@/lib/db.server";
 
 /** Hash a plaintext password (argon2) — used by setup / admin user creation. */
@@ -17,7 +18,7 @@ export async function signIn(userId: string) {
 
 	(await cookies()).set("auth", jwt, {
 		httpOnly: true,
-		secure: process.env.NODE_ENV === "production",
+		secure: await isSecureRequest(),
 		maxAge: 60 * 60 * 24 * 7,
 		path: "/",
 	});

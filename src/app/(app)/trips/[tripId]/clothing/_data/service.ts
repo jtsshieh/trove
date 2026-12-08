@@ -1,22 +1,11 @@
-import { eachDayOfInterval, startOfDay } from 'date-fns';
+import { eachDayOfInterval, startOfDay } from "date-fns";
 
-import { ApiError } from '@/lib/api/errors';
-import {
-	requireClothing,
-	requireOutfit,
-	requireClothingProvision,
-	requireTrip,
-	requireTripOutfit,
-} from '@/lib/api/ownership';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { ProvisionSection } from '@/generated/prisma/enums';
-import {
-	checkPlacement,
-	effectiveBringing,
-	type BringMap,
-	type PlacementLike,
-} from '@/lib/reuse';
+import { ApiError } from "@/lib/api/errors";
+import { requireClothing, requireOutfit, requireClothingProvision, requireTrip, requireTripOutfit } from "@/lib/api/ownership";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { ProvisionSection } from "@/generated/prisma/enums";
+import { checkPlacement, effectiveBringing, type BringMap, type PlacementLike } from "@/lib/reuse";
 
 import type {
 	AssignOutfitToDaysInput,
@@ -26,7 +15,7 @@ import type {
 	MoveTripOutfitToDayInput,
 	SetClothingBringingInput,
 	UpsertTripDayNoteInput,
-} from './schemas';
+} from "./schemas";
 
 /**
  * Server-side write logic for the trip clothing board. Ownership is enforced here
@@ -42,38 +31,29 @@ import type {
  * pieces/outfits append after BOTH. Both fields are lexoranks in the same scope, so
  * the max is a plain string compare. Null when the day is empty.
  */
-async function lastDayEntryRank(
-	tripId: string,
-	day: Date,
-): Promise<string | null> {
+async function lastDayEntryRank(tripId: string, day: Date): Promise<string | null> {
 	const [lastPiece, lastOutfit] = await Promise.all([
 		prisma.clothingProvision.findFirst({
 			where: { tripId, section: ProvisionSection.Day, day, tripOutfitId: null },
-			orderBy: { dayOrder: 'desc' },
+			orderBy: { dayOrder: "desc" },
 			select: { dayOrder: true },
 		}),
 		prisma.tripOutfit.findFirst({
 			where: { tripId, day },
-			orderBy: { order: 'desc' },
+			orderBy: { order: "desc" },
 			select: { order: true },
 		}),
 	]);
-	const ranks = [lastPiece?.dayOrder, lastOutfit?.order].filter(
-		(r): r is string => !!r,
-	);
+	const ranks = [lastPiece?.dayOrder, lastOutfit?.order].filter((r): r is string => !!r);
 	if (ranks.length === 0) return null;
 	return ranks.sort((a, b) => a.localeCompare(b)).at(-1) ?? null;
 }
 
 /** A stored provision → the placement shape the reuse rules reason over. */
-function toPlacement(p: {
-	section: ProvisionSection;
-	day: Date | null;
-}): PlacementLike {
+function toPlacement(p: { section: ProvisionSection; day: Date | null }): PlacementLike {
 	return {
 		section: p.section,
-		dayKey:
-			p.section === ProvisionSection.Day && p.day ? p.day.toISOString() : null,
+		dayKey: p.section === ProvisionSection.Day && p.day ? p.day.toISOString() : null,
 	};
 }
 
@@ -82,12 +62,7 @@ function toPlacement(p: {
  * other current placement of it in the trip (excluding `excludeProvisionId`).
  * Returns a rejection reason, or null when allowed.
  */
-async function validatePlacement(
-	tripId: string,
-	clothingId: string,
-	proposed: PlacementLike,
-	excludeProvisionId?: string,
-): Promise<string | null> {
+async function validatePlacement(tripId: string, clothingId: string, proposed: PlacementLike, excludeProvisionId?: string): Promise<string | null> {
 	const [clothing, others, bring] = await Promise.all([
 		prisma.clothing.findUnique({
 			where: { id: clothingId },
@@ -106,30 +81,21 @@ async function validatePlacement(
 			select: { bringing: true },
 		}),
 	]);
-	if (!clothing) return 'Unknown clothing item';
+	if (!clothing) return "Unknown clothing item";
 
 	const bringMap: BringMap = new Map();
 	if (bring) bringMap.set(clothingId, bring.bringing);
 	const bringing = effectiveBringing(bringMap, clothingId, clothing.quantity);
 
-	return checkPlacement(
-		others.map(toPlacement),
-		proposed,
-		clothing.quantity,
-		bringing,
-	);
+	return checkPlacement(others.map(toPlacement), proposed, clothing.quantity, bringing);
 }
 
 /** Batch-add wardrobe pieces to a day or to the Universal/Backup section. */
-export async function createClothingProvisions(
-	userId: string,
-	tripId: string,
-	{ clothingIds, section, day, tripOutfitId }: CreateClothingProvisionsInput,
-) {
+export async function createClothingProvisions(userId: string, tripId: string, { clothingIds, section, day, tripOutfitId }: CreateClothingProvisionsInput) {
 	await requireTrip(userId, tripId);
 
 	if (section === ProvisionSection.Day && !day) {
-		throw new ApiError(400, 'A day is required for the Day section');
+		throw new ApiError(400, "A day is required for the Day section");
 	}
 	const placementDay = section === ProvisionSection.Day ? day! : null;
 
@@ -139,8 +105,7 @@ export async function createClothingProvisions(
 	});
 	const ownedIds = new Set(owned.map((c) => c.id));
 	const ownedRequested = clothingIds.filter((id) => ownedIds.has(id));
-	if (ownedRequested.length === 0)
-		throw new ApiError(404, 'Clothing not found');
+	if (ownedRequested.length === 0) throw new ApiError(404, "Clothing not found");
 
 	// Enforce the exclusivity + capacity rules per piece. Each accepted id
 	// reserves one more unit of itself within this same call, so a duplicate
@@ -162,8 +127,8 @@ export async function createClothingProvisions(
 
 	if (valid.length === 0) {
 		return {
-			type: 'error' as const,
-			message: firstReason ?? 'That placement breaks the packing rules.',
+			type: "error" as const,
+			message: firstReason ?? "That placement breaks the packing rules.",
 		};
 	}
 
@@ -181,7 +146,7 @@ export async function createClothingProvisions(
 				day: placementDay,
 				tripOutfitId: tripOutfitId ?? null,
 			},
-			orderBy: { dayOrder: 'desc' },
+			orderBy: { dayOrder: "desc" },
 			select: { dayOrder: true },
 		});
 		rank = last?.dayOrder ?? null;
@@ -200,8 +165,8 @@ export async function createClothingProvisions(
 	await prisma.clothingProvision.createMany({ data });
 
 	return {
-		type: 'success' as const,
-		message: `Added ${valid.length} item${valid.length > 1 ? 's' : ''}`,
+		type: "success" as const,
+		message: `Added ${valid.length} item${valid.length > 1 ? "s" : ""}`,
 	};
 }
 
@@ -211,11 +176,7 @@ export async function createClothingProvisions(
  * "add to every day" really means every day — the bring count is not a cap here; any
  * placements beyond it simply read as reuse via the ×N badge).
  */
-export async function addClothingToDays(
-	userId: string,
-	tripId: string,
-	clothingId: string,
-) {
+export async function addClothingToDays(userId: string, tripId: string, clothingId: string) {
 	const trip = await requireTrip(userId, tripId);
 	await requireClothing(userId, clothingId);
 
@@ -241,8 +202,8 @@ export async function addClothingToDays(
 	const candidates = tripDays.filter((d) => !existingKeys.has(d.toISOString()));
 	if (candidates.length === 0) {
 		return {
-			type: 'success' as const,
-			message: 'Already on every day it can be',
+			type: "success" as const,
+			message: "Already on every day it can be",
 		};
 	}
 
@@ -264,8 +225,7 @@ export async function addClothingToDays(
 		if (!day) return;
 		const key = day.toISOString();
 		const current = lastOrderByKey.get(key);
-		if (!current || rank.localeCompare(current) > 0)
-			lastOrderByKey.set(key, rank);
+		if (!current || rank.localeCompare(current) > 0) lastOrderByKey.set(key, rank);
 	};
 	for (const p of looseDay) bump(p.day, p.dayOrder);
 	for (const o of dayOutfits) bump(o.day, o.order);
@@ -281,12 +241,7 @@ export async function addClothingToDays(
 	for (const day of candidates) {
 		const key = day.toISOString();
 		// Respect the exclusivity rule (e.g. a single-quantity piece already in a section).
-		const reason = await validatePlacement(
-			tripId,
-			clothingId,
-			{ section: ProvisionSection.Day, dayKey: key },
-			undefined,
-		);
+		const reason = await validatePlacement(tripId, clothingId, { section: ProvisionSection.Day, dayKey: key }, undefined);
 		if (reason) continue;
 		data.push({
 			tripId,
@@ -300,8 +255,8 @@ export async function addClothingToDays(
 
 	if (data.length === 0) {
 		return {
-			type: 'success' as const,
-			message: 'Already on every day it can be',
+			type: "success" as const,
+			message: "Already on every day it can be",
 		};
 	}
 
@@ -309,17 +264,13 @@ export async function addClothingToDays(
 
 	const n = data.length;
 	return {
-		type: 'success' as const,
-		message: `Added to ${n} day${n === 1 ? '' : 's'}`,
+		type: "success" as const,
+		message: `Added to ${n} day${n === 1 ? "" : "s"}`,
 	};
 }
 
 /** The universal cross-day/section/outfit drop: sets placement + rank in one update. */
-export async function moveClothingProvision(
-	userId: string,
-	provisionId: string,
-	{ section, day, tripOutfitId, dayOrder }: MoveClothingProvisionInput,
-) {
+export async function moveClothingProvision(userId: string, provisionId: string, { section, day, tripOutfitId, dayOrder }: MoveClothingProvisionInput) {
 	const clothingProvision = await requireClothingProvision(userId, provisionId);
 
 	const placementDay = section === ProvisionSection.Day ? (day ?? null) : null;
@@ -331,7 +282,7 @@ export async function moveClothingProvision(
 		{ section, dayKey: placementDay ? placementDay.toISOString() : null },
 		provisionId,
 	);
-	if (reason) return { type: 'error' as const, message: reason };
+	if (reason) return { type: "error" as const, message: reason };
 
 	await prisma.clothingProvision.update({
 		where: { id: provisionId },
@@ -343,15 +294,11 @@ export async function moveClothingProvision(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Moved' };
+	return { type: "success" as const, message: "Moved" };
 }
 
 /** Reorder a piece within its current bucket (day/section/outfit). */
-export async function changeClothingProvisionDayOrder(
-	userId: string,
-	provisionId: string,
-	newOrder: string,
-) {
+export async function changeClothingProvisionDayOrder(userId: string, provisionId: string, newOrder: string) {
 	await requireClothingProvision(userId, provisionId);
 
 	await prisma.clothingProvision.update({
@@ -359,15 +306,11 @@ export async function changeClothingProvisionDayOrder(
 		data: { dayOrder: newOrder },
 	});
 
-	return { type: 'success' as const, message: 'Reordered' };
+	return { type: "success" as const, message: "Reordered" };
 }
 
 /** Remove a piece from the trip, warning first if it's reused elsewhere. */
-export async function deleteClothingProvision(
-	userId: string,
-	provisionId: string,
-	force?: boolean,
-) {
+export async function deleteClothingProvision(userId: string, provisionId: string, force?: boolean) {
 	const clothingProvision = await requireClothingProvision(userId, provisionId);
 
 	if (!force) {
@@ -379,7 +322,7 @@ export async function deleteClothingProvision(
 		});
 		if (count > 1) {
 			return {
-				type: 'warning' as const,
+				type: "warning" as const,
 				message: `This piece is used ${count} times in this trip.`,
 				count,
 			};
@@ -388,15 +331,11 @@ export async function deleteClothingProvision(
 
 	await prisma.clothingProvision.delete({ where: { id: provisionId } });
 
-	return { type: 'success' as const, message: 'Removed' };
+	return { type: "success" as const, message: "Removed" };
 }
 
 /** Set the per-trip "bringing" count for a piece (how many owned units come along). */
-export async function setClothingBringing(
-	userId: string,
-	tripId: string,
-	{ clothingId, bringing }: SetClothingBringingInput,
-) {
+export async function setClothingBringing(userId: string, tripId: string, { clothingId, bringing }: SetClothingBringingInput) {
 	await requireTrip(userId, tripId);
 	await requireClothing(userId, clothingId);
 
@@ -406,15 +345,11 @@ export async function setClothingBringing(
 		create: { tripId, clothingId, bringing },
 	});
 
-	return { type: 'success' as const, message: 'Updated' };
+	return { type: "success" as const, message: "Updated" };
 }
 
 /** Upsert a short per-day note (flight, activity, …). Empty note clears it. */
-export async function upsertTripDayNote(
-	userId: string,
-	tripId: string,
-	{ day, note }: UpsertTripDayNoteInput,
-) {
+export async function upsertTripDayNote(userId: string, tripId: string, { day, note }: UpsertTripDayNoteInput) {
 	await requireTrip(userId, tripId);
 
 	const trimmed = note.trim();
@@ -428,23 +363,19 @@ export async function upsertTripDayNote(
 		});
 	}
 
-	return { type: 'success' as const, message: 'Note saved' };
+	return { type: "success" as const, message: "Note saved" };
 }
 
 /** Materialize a reusable outfit template onto one or more days (snapshot copy). */
-export async function assignOutfitToDays(
-	userId: string,
-	tripId: string,
-	{ outfitId, days }: AssignOutfitToDaysInput,
-) {
+export async function assignOutfitToDays(userId: string, tripId: string, { outfitId, days }: AssignOutfitToDaysInput) {
 	await requireTrip(userId, tripId);
 	await requireOutfit(userId, outfitId);
 
 	const outfit = await prisma.outfit.findUnique({
 		where: { id: outfitId },
-		include: { items: { orderBy: { order: 'asc' } } },
+		include: { items: { orderBy: { order: "asc" } } },
 	});
-	if (!outfit) throw new ApiError(404, 'Outfit not found');
+	if (!outfit) throw new ApiError(404, "Outfit not found");
 
 	await prisma.$transaction(async (tx) => {
 		for (const day of days) {
@@ -478,17 +409,13 @@ export async function assignOutfitToDays(
 	});
 
 	return {
-		type: 'success' as const,
-		message: `Outfit added to ${days.length} day${days.length > 1 ? 's' : ''}`,
+		type: "success" as const,
+		message: `Outfit added to ${days.length} day${days.length > 1 ? "s" : ""}`,
 	};
 }
 
 /** Create an ad-hoc outfit on a day, optionally grouping existing pieces into it. */
-export async function createAdHocTripOutfit(
-	userId: string,
-	tripId: string,
-	{ day, name, clothingProvisionIds }: CreateAdHocTripOutfitInput,
-) {
+export async function createAdHocTripOutfit(userId: string, tripId: string, { day, name, clothingProvisionIds }: CreateAdHocTripOutfitInput) {
 	await requireTrip(userId, tripId);
 
 	// Append after the day's last entry (pieces + outfits) so the new outfit lands at
@@ -513,21 +440,17 @@ export async function createAdHocTripOutfit(
 		});
 	}
 
-	return { type: 'success' as const, message: 'Outfit created' };
+	return { type: "success" as const, message: "Outfit created" };
 }
 
-export async function renameTripOutfit(
-	userId: string,
-	tripOutfitId: string,
-	name: string,
-) {
+export async function renameTripOutfit(userId: string, tripOutfitId: string, name: string) {
 	await requireTripOutfit(userId, tripOutfitId);
 
 	await prisma.tripOutfit.update({
 		where: { id: tripOutfitId },
 		data: { name: name.trim() || null },
 	});
-	return { type: 'success' as const, message: 'Renamed' };
+	return { type: "success" as const, message: "Renamed" };
 }
 
 /** Delete an outfit grouping. Its pieces stay on the day (provisions SetNull). */
@@ -535,18 +458,14 @@ export async function deleteTripOutfit(userId: string, tripOutfitId: string) {
 	await requireTripOutfit(userId, tripOutfitId);
 
 	await prisma.tripOutfit.delete({ where: { id: tripOutfitId } });
-	return { type: 'success' as const, message: 'Outfit ungrouped' };
+	return { type: "success" as const, message: "Outfit ungrouped" };
 }
 
 /**
  * Relocate a whole TripOutfit (the grouping + every piece in it) to another day.
  * The pieces move with it so the outfit stays intact; their day-rank is preserved.
  */
-export async function moveTripOutfitToDay(
-	userId: string,
-	tripOutfitId: string,
-	{ day, order }: MoveTripOutfitToDayInput,
-) {
+export async function moveTripOutfitToDay(userId: string, tripOutfitId: string, { day, order }: MoveTripOutfitToDayInput) {
 	const tripOutfit = await requireTripOutfit(userId, tripOutfitId);
 
 	// Use the dropped slot's rank when provided (drag-to-position across days),
@@ -555,7 +474,7 @@ export async function moveTripOutfitToDay(
 	if (!rank) {
 		const last = await prisma.tripOutfit.findFirst({
 			where: { tripId: tripOutfit.tripId, day },
-			orderBy: { order: 'desc' },
+			orderBy: { order: "desc" },
 			select: { order: true },
 		});
 		rank = rankAfter(last?.order ?? null);
@@ -570,50 +489,42 @@ export async function moveTripOutfitToDay(
 			data: { day },
 		}),
 	]);
-	return { type: 'success' as const, message: 'Outfit moved' };
+	return { type: "success" as const, message: "Outfit moved" };
 }
 
 /** Reorder an outfit within its current day (sets its lexorank among that day's outfits). */
-export async function changeTripOutfitOrder(
-	userId: string,
-	tripOutfitId: string,
-	order: string,
-) {
+export async function changeTripOutfitOrder(userId: string, tripOutfitId: string, order: string) {
 	await requireTripOutfit(userId, tripOutfitId);
 
 	await prisma.tripOutfit.update({
 		where: { id: tripOutfitId },
 		data: { order },
 	});
-	return { type: 'success' as const, message: 'Reordered' };
+	return { type: "success" as const, message: "Reordered" };
 }
 
 /**
  * Snapshot a day's TripOutfit grouping into a reusable Outfit template (a named
  * set of its current clothing), so it can be dropped onto other days/trips later.
  */
-export async function saveTripOutfitAsTemplate(
-	userId: string,
-	tripOutfitId: string,
-	name: string,
-) {
+export async function saveTripOutfitAsTemplate(userId: string, tripOutfitId: string, name: string) {
 	await requireTripOutfit(userId, tripOutfitId);
 
 	const provisions = await prisma.clothingProvision.findMany({
 		where: { tripOutfitId },
-		orderBy: { dayOrder: 'asc' },
+		orderBy: { dayOrder: "asc" },
 		select: { clothingId: true },
 	});
 	if (provisions.length === 0) {
 		return {
-			type: 'error' as const,
-			message: 'Add pieces to this outfit before saving it.',
+			type: "error" as const,
+			message: "Add pieces to this outfit before saving it.",
 		};
 	}
 
 	const last = await prisma.outfit.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 
@@ -633,5 +544,5 @@ export async function saveTripOutfitAsTemplate(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Saved as outfit' };
+	return { type: "success" as const, message: "Saved as outfit" };
 }

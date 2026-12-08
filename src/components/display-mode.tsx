@@ -1,19 +1,13 @@
-'use client';
+"use client";
 
-import { Images, Type, Image as ImageIcon } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import {
-	createContext,
-	useContext,
-	useState,
-	useTransition,
-	type ReactNode,
-} from 'react';
+import { Images, Type, Image as ImageIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 
-import { updateUserSettings } from '@/app/(app)/account/_data/api';
-import { DisplayMode } from '@/generated/prisma/enums';
+import { updateUserSettings } from "@/app/(app)/account/_data/api";
+import { DisplayMode } from "@/generated/prisma/enums";
 
-import { Segmented } from './segmented';
+import { Segmented } from "./segmented";
 
 interface DisplayModeContextValue {
 	mode: DisplayMode;
@@ -25,19 +19,9 @@ const DisplayModeContext = createContext<DisplayModeContextValue>({
 	setMode: () => {},
 });
 
-export function DisplayModeProvider({
-	initial,
-	children,
-}: {
-	initial: DisplayMode;
-	children: ReactNode;
-}) {
+export function DisplayModeProvider({ initial, children }: { initial: DisplayMode; children: ReactNode }) {
 	const [mode, setMode] = useState<DisplayMode>(initial);
-	return (
-		<DisplayModeContext.Provider value={{ mode, setMode }}>
-			{children}
-		</DisplayModeContext.Provider>
-	);
+	return <DisplayModeContext.Provider value={{ mode, setMode }}>{children}</DisplayModeContext.Provider>;
 }
 
 export function useDisplayMode() {
@@ -65,13 +49,13 @@ export function DisplayToggle() {
 			value={mode}
 			onValueChange={change}
 			options={[
-				{ value: DisplayMode.TextOnly, icon: <Type />, title: 'Text only' },
+				{ value: DisplayMode.TextOnly, icon: <Type />, title: "Text only" },
 				{
 					value: DisplayMode.PictureOnly,
 					icon: <ImageIcon />,
-					title: 'Pictures only',
+					title: "Pictures only",
 				},
-				{ value: DisplayMode.Both, icon: <Images />, title: 'Text and pictures' },
+				{ value: DisplayMode.Both, icon: <Images />, title: "Text and pictures" },
 			]}
 		/>
 	);

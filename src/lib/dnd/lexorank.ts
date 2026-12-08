@@ -1,4 +1,4 @@
-import { LexoRank } from 'lexorank';
+import { LexoRank } from "lexorank";
 
 /**
  * Lexorank helpers shared by every drag surface. A single ordered scope (a day,
@@ -12,16 +12,12 @@ export function sortByRank<T>(items: T[], getRank: (item: T) => string): T[] {
 
 /** Append after the last item of an ordered list (used by "add" buttons). */
 export function rankAfter(lastRank?: string | null): string {
-	return lastRank
-		? LexoRank.parse(lastRank).genNext().toString()
-		: LexoRank.middle().toString();
+	return lastRank ? LexoRank.parse(lastRank).genNext().toString() : LexoRank.middle().toString();
 }
 
 /** Prepend before the first item of an ordered list. */
 export function rankBefore(firstRank?: string | null): string {
-	return firstRank
-		? LexoRank.parse(firstRank).genPrev().toString()
-		: LexoRank.middle().toString();
+	return firstRank ? LexoRank.parse(firstRank).genPrev().toString() : LexoRank.middle().toString();
 }
 
 /**
@@ -29,12 +25,7 @@ export function rankBefore(firstRank?: string | null): string {
  * the item at `targetIndex`. `ordered` is the current list (including the source).
  * Mirrors the proven three-case logic used across the app, generalized by getRank.
  */
-export function rankForReorder<T>(
-	ordered: T[],
-	sourceIndex: number,
-	targetIndex: number,
-	getRank: (item: T) => string,
-): string {
+export function rankForReorder<T>(ordered: T[], sourceIndex: number, targetIndex: number, getRank: (item: T) => string): string {
 	const last = ordered.length - 1;
 	if (targetIndex <= 0) {
 		return LexoRank.parse(getRank(ordered[0])).genPrev().toString();
@@ -57,11 +48,7 @@ export function rankForReorder<T>(
  * is always valid. Handles head/tail/empty. Replaces the reorder-vs-insert split
  * for boards driven by `move()`.
  */
-export function rankForNeighbors<T>(
-	ordered: T[],
-	index: number,
-	getRank: (item: T) => string,
-): string {
+export function rankForNeighbors<T>(ordered: T[], index: number, getRank: (item: T) => string): string {
 	// Parse defensively: legacy/backfilled rows can carry an empty or non-lexorank
 	// value (e.g. a column added with a default before it was assigned a real rank),
 	// and `LexoRank.parse('')` throws. Treat any unparseable neighbour as absent so a
@@ -97,18 +84,16 @@ function parseRankOrNull(rank: string | null | undefined): LexoRank | null {
  * destination list (which does NOT contain the moving item). Used for every
  * cross-zone drop (between days/containers/suitcases, closet → day, etc.).
  */
-export function rankForInsert<T>(
-	destOrdered: T[],
-	insertIndex: number,
-	getRank: (item: T) => string,
-): string {
+export function rankForInsert<T>(destOrdered: T[], insertIndex: number, getRank: (item: T) => string): string {
 	const n = destOrdered.length;
 	if (n === 0) return LexoRank.middle().toString();
 	if (insertIndex <= 0) {
 		return LexoRank.parse(getRank(destOrdered[0])).genPrev().toString();
 	}
 	if (insertIndex >= n) {
-		return LexoRank.parse(getRank(destOrdered[n - 1])).genNext().toString();
+		return LexoRank.parse(getRank(destOrdered[n - 1]))
+			.genNext()
+			.toString();
 	}
 	const prev = LexoRank.parse(getRank(destOrdered[insertIndex - 1]));
 	const next = LexoRank.parse(getRank(destOrdered[insertIndex]));

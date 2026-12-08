@@ -1,16 +1,12 @@
-import { LexoRank } from 'lexorank';
+import { LexoRank } from "lexorank";
 
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { EssentialKind } from '@/generated/prisma/enums';
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { EssentialKind } from "@/generated/prisma/enums";
 
-import { essentialItemFk } from '../../[tripId]/_data/essential-item';
-import type {
-	CreateEssentialGroupInput,
-	EditEssentialGroupInput,
-	EssentialItemPick,
-} from './schemas';
+import { essentialItemFk } from "../../[tripId]/_data/essential-item";
+import type { CreateEssentialGroupInput, EditEssentialGroupInput, EssentialItemPick } from "./schemas";
 
 /**
  * Server-side write logic for reusable Essential-group templates (relocated out of
@@ -23,15 +19,13 @@ import type {
 /** Sequential lexoranks for a list of items, starting from the middle. */
 function sequentialRanks(count: number): string[] {
 	let rank = LexoRank.middle();
-	return Array.from({ length: count }, (_, i) =>
-		i === 0 ? rank.toString() : (rank = rank.genNext()).toString(),
-	);
+	return Array.from({ length: count }, (_, i) => (i === 0 ? rank.toString() : (rank = rank.genNext()).toString()));
 }
 
 /** Loads an essential group, 404ing if it doesn't belong to `userId`. */
 async function requireEssentialGroup(userId: string, id: string) {
 	const group = await prisma.essentialGroup.findUnique({ where: { id } });
-	if (group?.userId !== userId) throw new ApiError(404, 'Group not found');
+	if (group?.userId !== userId) throw new ApiError(404, "Group not found");
 	return group;
 }
 
@@ -40,10 +34,7 @@ async function requireEssentialGroup(userId: string, id: string) {
  * preserving order. Each app is scoped by `userId`, so a pick survives iff its
  * (kind, itemId) resolves to a user-owned bathroom variant / electronic / document.
  */
-async function ownedItemPicks(
-	userId: string,
-	picks: EssentialItemPick[],
-): Promise<EssentialItemPick[]> {
+async function ownedItemPicks(userId: string, picks: EssentialItemPick[]): Promise<EssentialItemPick[]> {
 	const byKind = {
 		[EssentialKind.Bathroom]: new Set<string>(),
 		[EssentialKind.Electronic]: new Set<string>(),
@@ -83,18 +74,15 @@ async function ownedItemPicks(
 	return picks.filter((pick) => owned[pick.kind].has(pick.itemId));
 }
 
-export async function createEssentialGroup(
-	userId: string,
-	input: CreateEssentialGroupInput,
-) {
+export async function createEssentialGroup(userId: string, input: CreateEssentialGroupInput) {
 	const items = await ownedItemPicks(userId, input.items);
 	if (items.length === 0) {
-		throw new ApiError(400, 'No valid items selected');
+		throw new ApiError(400, "No valid items selected");
 	}
 
 	const last = await prisma.essentialGroup.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	const ranks = sequentialRanks(items.length);
@@ -114,11 +102,7 @@ export async function createEssentialGroup(
 	});
 }
 
-export async function editEssentialGroup(
-	userId: string,
-	id: string,
-	input: EditEssentialGroupInput,
-) {
+export async function editEssentialGroup(userId: string, id: string, input: EditEssentialGroupInput) {
 	const group = await requireEssentialGroup(userId, id);
 
 	let items: EssentialItemPick[] | null = null;

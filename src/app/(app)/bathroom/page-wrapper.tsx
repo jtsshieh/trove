@@ -1,24 +1,18 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { BathroomNature } from '@/generated/prisma/enums';
+import { BathroomNature } from "@/generated/prisma/enums";
 
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from "@/components/ui/skeleton";
 
-import type {
-	BathroomProductWithVariants,
-	BathroomUnitWithProduct,
-} from './_data/api';
-import {
-	bathroomProductsQueryOptions,
-	bathroomUnitsQueryOptions,
-} from './_data/queries';
-import { BathroomAppliances } from './bathroom-appliances';
-import { BathroomCatalogList } from './bathroom-catalog-list';
-import { BathroomConsumables } from './bathroom-consumables';
-import { BathroomLaunderables } from './bathroom-launderables';
+import type { BathroomProductWithVariants, BathroomUnitWithProduct } from "./_data/api";
+import { bathroomProductsQueryOptions, bathroomUnitsQueryOptions } from "./_data/queries";
+import { BathroomAppliances } from "./bathroom-appliances";
+import { BathroomCatalogList } from "./bathroom-catalog-list";
+import { BathroomConsumables } from "./bathroom-consumables";
+import { BathroomLaunderables } from "./bathroom-launderables";
 
 export function BathroomCatalogContent() {
 	return (

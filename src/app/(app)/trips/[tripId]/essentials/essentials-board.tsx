@@ -1,49 +1,28 @@
-'use client';
+"use client";
 
-import { File, HandSoap, Plug } from '@phosphor-icons/react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Backpack, GripVertical, Layers, Minus, Plus, X } from 'lucide-react';
-import React from 'react';
-import { toast } from 'sonner';
+import { File, HandSoap, Plug } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Backpack, GripVertical, Layers, Minus, Plus, X } from "lucide-react";
+import React from "react";
+import { toast } from "sonner";
 
-import { DragAnnouncer, DragBoard, DropZone, Sortable } from '@/components/dnd';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Input } from '@/components/ui/input';
-import { ItemDisplay } from '@/components/ui/item-display';
-import {
-	MultiSelectCommand,
-	type MultiSelectGroup,
-} from '@/components/ui/multi-select-command';
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '@/components/ui/popover';
-import type {
-	EssentialProvision,
-	TripEssentialGroup,
-} from '@/generated/prisma/client';
-import { EssentialKind } from '@/generated/prisma/enums';
-import { rankForNeighbors, sortByRank } from '@/lib/dnd/lexorank';
-import { useDragBoard, type SortableDrop } from '@/lib/dnd/use-drag-board';
-import {
-	encodeZone,
-	type AcceptPredicate,
-	type ItemData,
-	type Zone,
-} from '@/lib/dnd/zone';
-import { cn } from '@/lib/utils';
+import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { MultiSelectCommand, type MultiSelectGroup } from "@/components/ui/multi-select-command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import type { EssentialProvision, TripEssentialGroup } from "@/generated/prisma/client";
+import { EssentialKind } from "@/generated/prisma/enums";
+import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
+import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
+import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from "@/lib/dnd/zone";
+import { cn } from "@/lib/utils";
 
-import {
-	resolveEssentialItem,
-	type PolymorphicItemRow,
-} from '../_data/essential-item';
-import type { EssentialItemPickOption } from '../_data/essential-catalog';
-import {
-	changeEssentialProvisionDayOrder,
-	moveEssentialProvision,
-} from './_data/api';
+import { resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
+import type { EssentialItemPickOption } from "../_data/essential-catalog";
+import { changeEssentialProvisionDayOrder, moveEssentialProvision } from "./_data/api";
 import {
 	useCreateEssentialProvisions,
 	useCreateTripEssentialGroup,
@@ -51,8 +30,8 @@ import {
 	useDeleteTripEssentialGroup,
 	useImportEssentialGroup,
 	useRenameTripEssentialGroup,
-} from './_data/mutations';
-import { essentialsBoardKeys } from './_data/queries';
+} from "./_data/mutations";
+import { essentialsBoardKeys } from "./_data/queries";
 
 /** A provision with its polymorphic item resolved (bathroom variant / electronic / document). */
 type Provision = EssentialProvision & PolymorphicItemRow;
@@ -70,11 +49,7 @@ interface Stack {
 	count: number;
 }
 
-const APP_ORDER: EssentialKind[] = [
-	EssentialKind.Bathroom,
-	EssentialKind.Document,
-	EssentialKind.Electronic,
-];
+const APP_ORDER: EssentialKind[] = [EssentialKind.Bathroom, EssentialKind.Document, EssentialKind.Electronic];
 
 const APP_ICONS: Record<EssentialKind, React.ReactNode> = {
 	[EssentialKind.Bathroom]: <HandSoap className="size-1/2 opacity-50" />,
@@ -83,9 +58,9 @@ const APP_ICONS: Record<EssentialKind, React.ReactNode> = {
 };
 
 const APP_LABELS: Record<EssentialKind, string> = {
-	[EssentialKind.Bathroom]: 'Bathroom',
-	[EssentialKind.Document]: 'Documents',
-	[EssentialKind.Electronic]: 'Electronics',
+	[EssentialKind.Bathroom]: "Bathroom",
+	[EssentialKind.Document]: "Documents",
+	[EssentialKind.Electronic]: "Electronics",
 };
 
 /** Group identical provisions (same resolved item) into stacks, ordered by dayOrder. */
@@ -106,23 +81,15 @@ function toStacks(provisions: Provision[]): Stack[] {
 }
 
 const appZone = (kind: EssentialKind): Zone => ({
-	kind: 'essentialApp',
+	kind: "essentialApp",
 	ownerId: kind,
 });
 const subgroupZone = (groupId: string): Zone => ({
-	kind: 'essentialSubgroup',
+	kind: "essentialSubgroup",
 	ownerId: groupId,
 });
 
-export function EssentialsBoard({
-	tripId,
-	provisions,
-	subGroups,
-}: {
-	tripId: string;
-	provisions: Provision[];
-	subGroups: TripEssentialGroup[];
-}) {
+export function EssentialsBoard({ tripId, provisions, subGroups }: { tripId: string; provisions: Provision[]; subGroups: TripEssentialGroup[] }) {
 	const queryClient = useQueryClient();
 	const invalidateBoard = React.useCallback(
 		() =>
@@ -180,8 +147,7 @@ export function EssentialsBoard({
 
 	const groupApp = React.useMemo(() => {
 		const map = new Map<string, EssentialKind>();
-		for (const [kind, groups] of subGroupsByApp)
-			for (const g of groups) map.set(g.id, kind);
+		for (const [kind, groups] of subGroupsByApp) for (const g of groups) map.set(g.id, kind);
 		return map;
 	}, [subGroupsByApp]);
 
@@ -194,23 +160,18 @@ export function EssentialsBoard({
 	groupAppRef.current = groupApp;
 
 	/** Resolve a source's app + current sub-group from its zone data. */
-	const resolveSource = React.useCallback(
-		(source: {
-			data?: unknown;
-		}): { app: EssentialKind | undefined; groupId: string | null } => {
-			const z = (source.data as ItemData | undefined)?.zone;
-			if (!z) return { app: undefined, groupId: null };
-			if (z.kind === 'essentialSubgroup') {
-				return {
-					app: groupAppRef.current.get(z.ownerId),
-					groupId: z.ownerId,
-				};
-			}
-			// kind 'essentialApp': ownerId IS the EssentialKind and the source is free.
-			return { app: z.ownerId as EssentialKind, groupId: null };
-		},
-		[],
-	);
+	const resolveSource = React.useCallback((source: { data?: unknown }): { app: EssentialKind | undefined; groupId: string | null } => {
+		const z = (source.data as ItemData | undefined)?.zone;
+		if (!z) return { app: undefined, groupId: null };
+		if (z.kind === "essentialSubgroup") {
+			return {
+				app: groupAppRef.current.get(z.ownerId),
+				groupId: z.ownerId,
+			};
+		}
+		// kind 'essentialApp': ownerId IS the EssentialKind and the source is free.
+		return { app: z.ownerId as EssentialKind, groupId: null };
+	}, []);
 
 	// FREE app bucket: accepts a source iff it shares this app (source may be free OR
 	// in any sub-group of this app).
@@ -252,39 +213,23 @@ export function EssentialsBoard({
 	const stacksByZone = React.useMemo(() => {
 		const map = new Map<string, Stack[]>();
 		for (const kind of APP_ORDER) {
-			map.set(
-				encodeZone(appZone(kind)),
-				toStacks(
-					provisions.filter(
-						(p) =>
-							kindByProvision.get(p.id) === kind &&
-							(p.tripEssentialGroupId ?? null) === null,
-					),
-				),
-			);
+			map.set(encodeZone(appZone(kind)), toStacks(provisions.filter((p) => kindByProvision.get(p.id) === kind && (p.tripEssentialGroupId ?? null) === null)));
 		}
 		for (const g of subGroups) {
-			map.set(
-				encodeZone(subgroupZone(g.id)),
-				toStacks(
-					provisions.filter((p) => (p.tripEssentialGroupId ?? null) === g.id),
-				),
-			);
+			map.set(encodeZone(subgroupZone(g.id)), toStacks(provisions.filter((p) => (p.tripEssentialGroupId ?? null) === g.id)));
 		}
 		return map;
 	}, [provisions, subGroups, kindByProvision]);
 
 	const countById = React.useMemo(() => {
 		const map = new Map<string, number>();
-		for (const stacks of stacksByZone.values())
-			for (const s of stacks) map.set(s.rep.id, s.count);
+		for (const stacks of stacksByZone.values()) for (const s of stacks) map.set(s.rep.id, s.count);
 		return map;
 	}, [stacksByZone]);
 
 	const buildGroups = React.useCallback(() => {
 		const out: Record<string, Provision[]> = {};
-		for (const [key, stacks] of stacksByZone)
-			out[key] = stacks.map((s) => s.rep);
+		for (const [key, stacks] of stacksByZone) out[key] = stacks.map((s) => s.rep);
 		return out;
 	}, [stacksByZone]);
 
@@ -293,25 +238,20 @@ export function EssentialsBoard({
 			const { id, toZone, destItems, index, sameZone } = drop;
 			const rank = rankForNeighbors(destItems, index, (p) => p.dayOrder);
 			if (sameZone) {
-				void persist(
-					() => changeEssentialProvisionDayOrder(id, rank),
-					'Reordered',
-					'Could not reorder essential',
-				);
+				void persist(() => changeEssentialProvisionDayOrder(id, rank), "Reordered", "Could not reorder essential");
 				return;
 			}
 			// Cross-app / cross-subgroup are blocked at the accept level, so the
 			// destination is always a valid bucket for this item.
-			const destGroupId =
-				toZone.kind === 'essentialSubgroup' ? toZone.ownerId : null;
+			const destGroupId = toZone.kind === "essentialSubgroup" ? toZone.ownerId : null;
 			void persist(
 				() =>
 					moveEssentialProvision(id, {
 						tripEssentialGroupId: destGroupId,
 						dayOrder: rank,
 					}),
-				'Moved',
-				'Could not move essential',
+				"Moved",
+				"Could not move essential",
 			);
 		},
 		[persist],
@@ -370,46 +310,28 @@ function AppLane({
 	subGroups: TripEssentialGroup[];
 	stacksFor: (groupId: string) => Stack[];
 }) {
-	const zone: Zone = { kind: 'essentialApp', ownerId: kind };
-	const total =
-		free.reduce((n, s) => n + s.count, 0) +
-		subGroups.reduce(
-			(n, g) => n + stacksFor(g.id).reduce((m, s) => m + s.count, 0),
-			0,
-		);
+	const zone: Zone = { kind: "essentialApp", ownerId: kind };
+	const total = free.reduce((n, s) => n + s.count, 0) + subGroups.reduce((n, g) => n + stacksFor(g.id).reduce((m, s) => m + s.count, 0), 0);
 
 	return (
-		<section
-			data-testid="essential-app-lane"
-			data-app={kind}
-			className="bg-panel text-panel-foreground flex flex-col gap-2 rounded-xl p-2"
-		>
+		<section data-testid="essential-app-lane" data-app={kind} className="bg-panel text-panel-foreground flex flex-col gap-2 rounded-xl p-2">
 			<header className="flex items-center gap-2 px-2 pt-1">
-				<span className="text-muted-foreground flex size-6 items-center justify-center">
-					{APP_ICONS[kind]}
-				</span>
+				<span className="text-muted-foreground flex size-6 items-center justify-center">{APP_ICONS[kind]}</span>
 				<h2 className="flex-1 text-sm font-semibold">{APP_LABELS[kind]}</h2>
-				<span className="text-muted-foreground text-xs tabular-nums">
-					{total}
-				</span>
+				<span className="text-muted-foreground text-xs tabular-nums">{total}</span>
 				<AddSubGroupButton tripId={tripId} />
 			</header>
 
 			{subGroups.map((group) => (
-				<SubGroup
-					key={group.id}
-					group={group}
-					accept={acceptSubgroup(group.id)}
-					stacks={stacksFor(group.id)}
-				/>
+				<SubGroup key={group.id} group={group} accept={acceptSubgroup(group.id)} stacks={stacksFor(group.id)} />
 			))}
 
 			<DropZone
 				zone={zone}
 				accepts={accept}
 				className={cn(
-					'flex min-h-12 flex-1 flex-col gap-1.5 rounded-lg p-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]',
-					'data-[drop-target]:bg-brand-subtle',
+					"flex min-h-12 flex-1 flex-col gap-1.5 rounded-lg p-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
+					"data-[drop-target]:bg-brand-subtle",
 				)}
 			>
 				{free.length === 0 && subGroups.length === 0 ? (
@@ -420,33 +342,15 @@ function AppLane({
 						description="Add items above or import a group."
 					/>
 				) : (
-					free.map((stack, index) => (
-						<StackTile
-							key={stack.rep.id}
-							tripId={tripId}
-							stack={stack}
-							index={index}
-							zone={zone}
-							accept={accept}
-							groupId={null}
-						/>
-					))
+					free.map((stack, index) => <StackTile key={stack.rep.id} tripId={tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={null} />)
 				)}
 			</DropZone>
 		</section>
 	);
 }
 
-function SubGroup({
-	group,
-	accept,
-	stacks,
-}: {
-	group: TripEssentialGroup;
-	accept: AcceptPredicate;
-	stacks: Stack[];
-}) {
-	const zone: Zone = { kind: 'essentialSubgroup', ownerId: group.id };
+function SubGroup({ group, accept, stacks }: { group: TripEssentialGroup; accept: AcceptPredicate; stacks: Stack[] }) {
+	const zone: Zone = { kind: "essentialSubgroup", ownerId: group.id };
 
 	// The WHOLE card is the drop zone (header + items), so dropping anywhere on a
 	// sub-group lands — small sub-groups otherwise had a drop area too thin to hit.
@@ -456,8 +360,8 @@ function SubGroup({
 				zone={zone}
 				accepts={accept}
 				className={cn(
-					'ring-foreground/10 bg-surface-sunken flex flex-col gap-1.5 rounded-lg p-1.5 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]',
-					'data-[drop-target]:bg-brand-subtle',
+					"ring-foreground/10 bg-surface-sunken flex flex-col gap-1.5 rounded-lg p-1.5 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
+					"data-[drop-target]:bg-brand-subtle",
 				)}
 			>
 				<div className="border-foreground/10 flex items-center gap-1 border-b px-0.5 pb-1">
@@ -468,20 +372,10 @@ function SubGroup({
 					<DeleteSubGroupButton group={group} />
 				</div>
 				{stacks.length === 0 ? (
-					<p className="text-muted-foreground px-1 py-2 text-center text-[0.7rem]">
-						Drop items here
-					</p>
+					<p className="text-muted-foreground px-1 py-2 text-center text-[0.7rem]">Drop items here</p>
 				) : (
 					stacks.map((stack, index) => (
-						<StackTile
-							key={stack.rep.id}
-							tripId={group.tripId}
-							stack={stack}
-							index={index}
-							zone={zone}
-							accept={accept}
-							groupId={group.id}
-						/>
+						<StackTile key={stack.rep.id} tripId={group.tripId} stack={stack} index={index} zone={zone} accept={accept} groupId={group.id} />
 					))
 				)}
 			</DropZone>
@@ -517,7 +411,7 @@ function StackTile({
 				tripEssentialGroupId: groupId,
 			});
 		} catch {
-			toast.error('Could not add');
+			toast.error("Could not add");
 		}
 	}
 
@@ -525,28 +419,22 @@ function StackTile({
 		try {
 			await deleteProvision.mutateAsync(rep.id);
 		} catch {
-			toast.error('Could not remove');
+			toast.error("Could not remove");
 		}
 	}
 
 	return (
-		<Sortable
-			id={rep.id}
-			index={index}
-			type="essential"
-			zone={zone}
-			accept={accept}
-		>
+		<Sortable id={rep.id} index={index} type="essential" zone={zone} accept={accept}>
 			{({ ref, handleRef, isDragging }) => (
 				<div
 					ref={ref}
 					data-testid="essential-tile"
 					data-name={item.name}
 					className={cn(
-						'flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-border transition-[opacity,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out)]',
-						'hover-hover:hover:ring-foreground/15',
-						isDragging && 'opacity-50',
-						isPending && 'opacity-60',
+						"flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-border transition-[opacity,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out)]",
+						"hover-hover:hover:ring-foreground/15",
+						isDragging && "opacity-50",
+						isPending && "opacity-60",
 					)}
 				>
 					<div
@@ -564,34 +452,14 @@ function StackTile({
 						meta={count > 1 ? `×${count}` : undefined}
 						className="min-w-0 flex-1"
 					/>
-					<div
-						className="flex shrink-0 items-center gap-0.5"
-						onPointerDown={(e) => e.stopPropagation()}
-					>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon-xs"
-							aria-label="Remove one"
-							disabled={isPending}
-							onClick={removeOne}
-						>
+					<div className="flex shrink-0 items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
+						<Button type="button" variant="ghost" size="icon-xs" aria-label="Remove one" disabled={isPending} onClick={removeOne}>
 							<Minus className="size-3.5" />
 						</Button>
-						<span
-							data-testid="essential-stack-count"
-							className="min-w-5 text-center text-xs font-semibold tabular-nums"
-						>
+						<span data-testid="essential-stack-count" className="min-w-5 text-center text-xs font-semibold tabular-nums">
 							{count}
 						</span>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon-xs"
-							aria-label="Add one"
-							disabled={isPending}
-							onClick={addOne}
-						>
+						<Button type="button" variant="ghost" size="icon-xs" aria-label="Add one" disabled={isPending} onClick={addOne}>
 							<Plus className="size-3.5" />
 						</Button>
 					</div>
@@ -637,8 +505,8 @@ function SubGroupName({ group }: { group: TripEssentialGroup }) {
 				onChange={(e) => setValue(e.target.value)}
 				onBlur={commit}
 				onKeyDown={(e) => {
-					if (e.key === 'Enter') commit();
-					if (e.key === 'Escape') {
+					if (e.key === "Enter") commit();
+					if (e.key === "Escape") {
 						setValue(group.name);
 						setEditing(false);
 					}
@@ -692,9 +560,9 @@ function AddSubGroupButton({ tripId }: { tripId: string }) {
 			loading={pending}
 			onClick={async () => {
 				try {
-					await createGroup.mutateAsync({ name: 'New group' });
+					await createGroup.mutateAsync({ name: "New group" });
 				} catch {
-					toast.error('Could not create group');
+					toast.error("Could not create group");
 				}
 			}}
 			className="text-muted-foreground hover-hover:hover:text-foreground shrink-0"
@@ -723,12 +591,7 @@ export function AddEssentials({
 	// One flat lookup so a selected key resolves back to its (kind, itemId) pick.
 	const byKey = React.useMemo(() => {
 		const map = new Map<string, EssentialItemPickOption>();
-		for (const opt of [
-			...catalog.bathroom,
-			...catalog.electronic,
-			...catalog.document,
-		])
-			map.set(opt.key, opt);
+		for (const opt of [...catalog.bathroom, ...catalog.electronic, ...catalog.document]) map.set(opt.key, opt);
 		return map;
 	}, [catalog]);
 
@@ -760,7 +623,7 @@ export function AddEssentials({
 		try {
 			await createProvisions.mutateAsync({ items });
 		} catch {
-			toast.error('Could not add essentials');
+			toast.error("Could not add essentials");
 			return;
 		}
 		setSelected([]);
@@ -799,18 +662,9 @@ export function AddEssentials({
 							className="max-h-72"
 						/>
 						<div className="border-border flex items-center justify-between gap-2 border-t p-2">
-							<span className="text-muted-foreground pl-1 text-xs">
-								{selected.length} selected
-							</span>
-							<Button
-								type="button"
-								variant="brand"
-								size="sm"
-								loading={isPending}
-								disabled={selected.length === 0}
-								onClick={onAdd}
-							>
-								Add{selected.length > 0 ? ` ${selected.length}` : ''}
+							<span className="text-muted-foreground pl-1 text-xs">{selected.length} selected</span>
+							<Button type="button" variant="brand" size="sm" loading={isPending} disabled={selected.length === 0} onClick={onAdd}>
+								Add{selected.length > 0 ? ` ${selected.length}` : ""}
 							</Button>
 						</div>
 					</>
@@ -820,13 +674,7 @@ export function AddEssentials({
 	);
 }
 
-export function AddGroup({
-	tripId,
-	groups,
-}: {
-	tripId: string;
-	groups: BoardGroup[];
-}) {
+export function AddGroup({ tripId, groups }: { tripId: string; groups: BoardGroup[] }) {
 	const [open, setOpen] = React.useState(false);
 	const [pendingId, setPendingId] = React.useState<string | null>(null);
 	const importGroup_ = useImportEssentialGroup(tripId);
@@ -838,11 +686,11 @@ export function AddGroup({
 			res = await importGroup_.mutateAsync({ groupId: group.id });
 		} catch {
 			setPendingId(null);
-			toast.error('Could not import group');
+			toast.error("Could not import group");
 			return;
 		}
 		setPendingId(null);
-		if (res.type === 'warning') {
+		if (res.type === "warning") {
 			toast.warning(res.message);
 			return;
 		}
@@ -881,9 +729,7 @@ export function AddGroup({
 								className="h-auto justify-between gap-2 px-2 py-1.5 text-left font-normal"
 							>
 								<span className="truncate">{group.name}</span>
-								<span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-									{group.itemCount}
-								</span>
+								<span className="text-muted-foreground shrink-0 text-xs tabular-nums">{group.itemCount}</span>
 							</Button>
 						))}
 					</div>

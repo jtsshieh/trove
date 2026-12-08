@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { LuggageKind } from '@/generated/prisma/enums';
+import { LuggageKind } from "@/generated/prisma/enums";
 
 export const createLuggageProvisionSchema = z.object({
 	luggageId: z.string(),
@@ -42,18 +42,8 @@ export const moveProvisionToLuggageSchema = z.object({
 	luggageOrder: z.string().nullable(),
 });
 
-export type CreateLuggageProvisionInput = z.infer<
-	typeof createLuggageProvisionSchema
->;
-export type MoveContainerProvisionToLuggageInput = z.infer<
-	typeof moveContainerProvisionToLuggageSchema
->;
-export type ChangeLuggageProvisionTripOrderInput = z.infer<
-	typeof changeLuggageProvisionTripOrderSchema
->;
-export type SetLuggageProvisionKindInput = z.infer<
-	typeof setLuggageProvisionKindSchema
->;
-export type MoveProvisionToLuggageInput = z.infer<
-	typeof moveProvisionToLuggageSchema
->;
+export type CreateLuggageProvisionInput = z.infer<typeof createLuggageProvisionSchema>;
+export type MoveContainerProvisionToLuggageInput = z.infer<typeof moveContainerProvisionToLuggageSchema>;
+export type ChangeLuggageProvisionTripOrderInput = z.infer<typeof changeLuggageProvisionTripOrderSchema>;
+export type SetLuggageProvisionKindInput = z.infer<typeof setLuggageProvisionKindSchema>;
+export type MoveProvisionToLuggageInput = z.infer<typeof moveProvisionToLuggageSchema>;

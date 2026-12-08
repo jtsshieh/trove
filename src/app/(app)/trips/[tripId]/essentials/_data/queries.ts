@@ -1,10 +1,10 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import { fetchEssentialsBoard } from './api';
+import { fetchEssentialsBoard } from "./api";
 
 /** Per-trip board query key — every board mutation invalidates exactly this trip's cache. */
 export const essentialsBoardKeys = {
-	board: (tripId: string) => ['trip-essentials-board', tripId] as const,
+	board: (tripId: string) => ["trip-essentials-board", tripId] as const,
 };
 
 export const essentialsBoardQueryOptions = (tripId: string) =>

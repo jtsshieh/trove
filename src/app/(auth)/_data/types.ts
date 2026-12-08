@@ -1,4 +1,4 @@
-import { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/types';
+import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 
 /**
  * Auth response shapes shared between the route/service layer and the browser
@@ -6,42 +6,35 @@ import { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/types';
  * switch on these discriminated unions exactly as they did over server actions.
  */
 
-export type AuthOptions =
-	| AuthOptionsFailure
-	| AuthOptionsPassword
-	| AuthOptionsPasskey;
+export type AuthOptions = AuthOptionsFailure | AuthOptionsPassword | AuthOptionsPasskey;
 interface AuthOptionsFailure {
-	type: 'failure';
+	type: "failure";
 	message: string;
 }
 
 interface AuthOptionsPassword {
-	type: 'password';
+	type: "password";
 }
 
 interface AuthOptionsPasskey {
-	type: 'passkey';
+	type: "passkey";
 	options: PublicKeyCredentialRequestOptionsJSON;
 }
 
-export type VerifyRegistrationResponse =
-	| VerifyRegistrationResponseSuccess
-	| VerifyRegistrationResponseFailure;
+export type VerifyRegistrationResponse = VerifyRegistrationResponseSuccess | VerifyRegistrationResponseFailure;
 interface VerifyRegistrationResponseSuccess {
-	type: 'success';
+	type: "success";
 }
 interface VerifyRegistrationResponseFailure {
-	type: 'failure';
-	code: 'INVALID_PASSKEY' | 'TIME_OUT' | 'UNKNOWN';
+	type: "failure";
+	code: "INVALID_PASSKEY" | "TIME_OUT" | "UNKNOWN";
 }
 
-export type VerifyAuthResponse =
-	| VerifyAuthResponseSuccess
-	| VerifyAuthResponseFailure;
+export type VerifyAuthResponse = VerifyAuthResponseSuccess | VerifyAuthResponseFailure;
 interface VerifyAuthResponseSuccess {
-	type: 'success';
+	type: "success";
 }
 interface VerifyAuthResponseFailure {
-	type: 'failure';
-	code: 'INVALID_PASSKEY' | 'TIME_OUT' | 'UNKNOWN';
+	type: "failure";
+	code: "INVALID_PASSKEY" | "TIME_OUT" | "UNKNOWN";
 }

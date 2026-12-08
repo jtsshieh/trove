@@ -1,17 +1,8 @@
-import {
-	requireClothingProvision,
-	requireContainer,
-	requireContainerProvision,
-	requireEssentialProvision,
-	requireTrip,
-} from '@/lib/api/ownership';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
+import { requireClothingProvision, requireContainer, requireContainerProvision, requireEssentialProvision, requireTrip } from "@/lib/api/ownership";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
 
-import type {
-	CreateContainerProvisionInput,
-	MoveProvisionToContainerInput,
-} from './schemas';
+import type { CreateContainerProvisionInput, MoveProvisionToContainerInput } from "./schemas";
 
 /**
  * Server-side write logic for the containers provisioning board. Ownership is
@@ -27,11 +18,7 @@ import type {
  * free (owned quantity minus the count already on this trip). Each new row gets the
  * next tripOrder rank so the cards keep a stable, reorderable order.
  */
-export async function createContainerProvision(
-	userId: string,
-	tripId: string,
-	{ containerId, count = 1 }: CreateContainerProvisionInput,
-) {
+export async function createContainerProvision(userId: string, tripId: string, { containerId, count = 1 }: CreateContainerProvisionInput) {
 	await requireTrip(userId, tripId);
 	const container = await requireContainer(userId, containerId);
 
@@ -41,15 +28,15 @@ export async function createContainerProvision(
 	const free = Math.max(0, container.quantity - onTrip);
 	if (free === 0) {
 		return {
-			type: 'warning' as const,
-			message: 'Already at the owned quantity for this container',
+			type: "warning" as const,
+			message: "Already at the owned quantity for this container",
 		};
 	}
 	const toAdd = Math.min(count, free);
 
 	const last = await prisma.containerProvision.findFirst({
 		where: { tripId },
-		orderBy: { tripOrder: 'desc' },
+		orderBy: { tripOrder: "desc" },
 		select: { tripOrder: true },
 	});
 	let rank: string | null = last?.tripOrder ?? null;
@@ -60,18 +47,13 @@ export async function createContainerProvision(
 	await prisma.containerProvision.createMany({ data });
 
 	return {
-		type: 'success' as const,
-		message:
-			toAdd === 1 ? 'Container added to trip' : `Added ${toAdd} containers`,
+		type: "success" as const,
+		message: toAdd === 1 ? "Container added to trip" : `Added ${toAdd} containers`,
 	};
 }
 
 /** Reorder a container provision's card within the trip's containers board. */
-export async function changeContainerProvisionTripOrder(
-	userId: string,
-	containerProvisionId: string,
-	tripOrder: string,
-) {
+export async function changeContainerProvisionTripOrder(userId: string, containerProvisionId: string, tripOrder: string) {
 	await requireContainerProvision(userId, containerProvisionId);
 
 	await prisma.containerProvision.update({
@@ -79,7 +61,7 @@ export async function changeContainerProvisionTripOrder(
 		data: { tripOrder },
 	});
 
-	return { type: 'success' as const, message: 'Reordered' };
+	return { type: "success" as const, message: "Reordered" };
 }
 
 /**
@@ -87,10 +69,7 @@ export async function changeContainerProvisionTripOrder(
  * into a container. Clears any container assignment; the piece then shows in the
  * luggage board's pool until dragged into a specific suitcase.
  */
-export async function setClothingProvisionContainerless(
-	userId: string,
-	clothingProvisionId: string,
-) {
+export async function setClothingProvisionContainerless(userId: string, clothingProvisionId: string) {
 	await requireClothingProvision(userId, clothingProvisionId);
 
 	await prisma.clothingProvision.update({
@@ -102,14 +81,11 @@ export async function setClothingProvisionContainerless(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Marked direct-to-luggage' };
+	return { type: "success" as const, message: "Marked direct-to-luggage" };
 }
 
 /** Mark an essential "containerless" — packed directly into a suitcase. */
-export async function setEssentialProvisionContainerless(
-	userId: string,
-	essentialProvisionId: string,
-) {
+export async function setEssentialProvisionContainerless(userId: string, essentialProvisionId: string) {
 	await requireEssentialProvision(userId, essentialProvisionId);
 
 	await prisma.essentialProvision.update({
@@ -121,21 +97,18 @@ export async function setEssentialProvisionContainerless(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Marked direct-to-luggage' };
+	return { type: "success" as const, message: "Marked direct-to-luggage" };
 }
 
 /** Take a container off the trip; its items return to the Unassigned pool (SetNull). */
-export async function deleteContainerProvision(
-	userId: string,
-	containerProvisionId: string,
-) {
+export async function deleteContainerProvision(userId: string, containerProvisionId: string) {
 	await requireContainerProvision(userId, containerProvisionId);
 
 	await prisma.containerProvision.delete({
 		where: { id: containerProvisionId },
 	});
 
-	return { type: 'success' as const, message: 'Container removed' };
+	return { type: "success" as const, message: "Container removed" };
 }
 
 /** Drop a clothing piece into a container at a specific position (drag path). */
@@ -155,15 +128,11 @@ export async function moveClothingProvisionToContainer(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Moved' };
+	return { type: "success" as const, message: "Moved" };
 }
 
 /** Reorder a clothing piece within its current container. */
-export async function changeClothingProvisionContainerOrder(
-	userId: string,
-	clothingProvisionId: string,
-	containerOrder: string,
-) {
+export async function changeClothingProvisionContainerOrder(userId: string, clothingProvisionId: string, containerOrder: string) {
 	await requireClothingProvision(userId, clothingProvisionId);
 
 	await prisma.clothingProvision.update({
@@ -171,7 +140,7 @@ export async function changeClothingProvisionContainerOrder(
 		data: { containerOrder },
 	});
 
-	return { type: 'success' as const, message: 'Reordered' };
+	return { type: "success" as const, message: "Reordered" };
 }
 
 /**
@@ -179,10 +148,7 @@ export async function changeClothingProvisionContainerOrder(
  * "containerless" (direct-to-luggage) state. Fully resets every packing field so the
  * piece is truly unassigned again.
  */
-export async function deleteClothingProvisionFromContainer(
-	userId: string,
-	clothingProvisionId: string,
-) {
+export async function deleteClothingProvisionFromContainer(userId: string, clothingProvisionId: string) {
 	await requireClothingProvision(userId, clothingProvisionId);
 
 	await prisma.clothingProvision.update({
@@ -196,7 +162,7 @@ export async function deleteClothingProvisionFromContainer(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Unpacked' };
+	return { type: "success" as const, message: "Unpacked" };
 }
 
 /** Drop an essential into a container at a specific position (drag path). */
@@ -216,15 +182,11 @@ export async function moveEssentialProvisionToContainer(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Moved' };
+	return { type: "success" as const, message: "Moved" };
 }
 
 /** Reorder an essential within its current container. */
-export async function changeEssentialProvisionContainerOrder(
-	userId: string,
-	essentialProvisionId: string,
-	containerOrder: string,
-) {
+export async function changeEssentialProvisionContainerOrder(userId: string, essentialProvisionId: string, containerOrder: string) {
 	await requireEssentialProvision(userId, essentialProvisionId);
 
 	await prisma.essentialProvision.update({
@@ -232,17 +194,14 @@ export async function changeEssentialProvisionContainerOrder(
 		data: { containerOrder },
 	});
 
-	return { type: 'success' as const, message: 'Reordered' };
+	return { type: "success" as const, message: "Reordered" };
 }
 
 /**
  * Pull an essential back into the Unassigned pool — from a container OR from the
  * "containerless" (direct-to-luggage) state. Fully resets every packing field.
  */
-export async function deleteEssentialProvisionFromContainer(
-	userId: string,
-	essentialProvisionId: string,
-) {
+export async function deleteEssentialProvisionFromContainer(userId: string, essentialProvisionId: string) {
 	await requireEssentialProvision(userId, essentialProvisionId);
 
 	await prisma.essentialProvision.update({
@@ -256,5 +215,5 @@ export async function deleteEssentialProvisionFromContainer(
 		},
 	});
 
-	return { type: 'success' as const, message: 'Unpacked' };
+	return { type: "success" as const, message: "Unpacked" };
 }

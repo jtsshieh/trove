@@ -1,6 +1,6 @@
-import { Layers, Map } from 'lucide-react';
+import { Layers, Map } from "lucide-react";
 
-import type { AppSection } from '@/components/app-shell/app-shell';
+import type { AppSection } from "@/components/app-shell/app-shell";
 
 /**
  * The trips app's top-bar nav: the trips list and the reusable
@@ -8,10 +8,10 @@ import type { AppSection } from '@/components/app-shell/app-shell';
  * stay consistent. (The per-trip board has its own left rail in `[tripId]/trip-nav`.)
  */
 export const TRIP_PLANNER_SECTIONS: AppSection[] = [
-	{ name: 'Trips', href: '/trips', icon: <Map className="size-4" /> },
+	{ name: "Trips", href: "/trips", icon: <Map className="size-4" /> },
 	{
-		name: 'Templates',
-		href: '/trips/templates',
+		name: "Templates",
+		href: "/trips/templates",
 		icon: <Layers className="size-4" />,
 	},
 ];

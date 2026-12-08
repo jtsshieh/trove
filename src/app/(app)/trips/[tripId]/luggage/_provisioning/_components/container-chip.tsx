@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import { GripVertical, Package, X } from 'lucide-react';
+import { GripVertical, Package, X } from "lucide-react";
 
-import { ItemDisplay } from '@/components/ui/item-display';
-import { cn } from '@/lib/utils';
+import { ItemDisplay } from "@/components/ui/item-display";
+import { cn } from "@/lib/utils";
 
-import type { LuggageBoard } from '../_data/fetchers';
+import type { LuggageBoard } from "../_data/fetchers";
 
 /** A container provision row as it appears on the suitcases board. */
-export type BoardContainer = LuggageBoard['containerProvisions'][number];
+export type BoardContainer = LuggageBoard["containerProvisions"][number];
 
 /** Number of clothing + essential items provisioned into this container. */
 export function containerItemCount(cp: BoardContainer): number {
@@ -39,9 +39,9 @@ export function ContainerChip({
 		<div
 			ref={dragRef}
 			className={cn(
-				'group/chip flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)]',
-				'hover-hover:hover:ring-foreground/20',
-				isDragging && 'opacity-50',
+				"group/chip flex items-center gap-1 rounded-lg bg-card p-1.5 ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)]",
+				"hover-hover:hover:ring-foreground/20",
+				isDragging && "opacity-50",
 			)}
 		>
 			<button
@@ -57,7 +57,7 @@ export function ContainerChip({
 				imageKey={cp.container.imageKey}
 				fallbackIcon={<Package className="size-1/2 opacity-40" />}
 				size="panel"
-				meta={count === 1 ? '1 item' : `${count} items`}
+				meta={count === 1 ? "1 item" : `${count} items`}
 				className="min-w-0 flex-1"
 			/>
 			{onRemove && (

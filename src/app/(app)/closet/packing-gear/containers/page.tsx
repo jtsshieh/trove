@@ -1,14 +1,14 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query-client';
+import { Skeleton } from "@/components/ui/skeleton";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getAllContainers } from './_data/fetchers';
-import { containersQueryOptions } from './_data/queries';
-import { ContainerBulkAddDialog } from './container-bulk-add-dialog';
-import { CreateContainerDialog } from './container-dialogs';
-import { ContainerGrid } from './page-wrapper';
+import { getAllContainers } from "./_data/fetchers";
+import { containersQueryOptions } from "./_data/queries";
+import { ContainerBulkAddDialog } from "./container-bulk-add-dialog";
+import { CreateContainerDialog } from "./container-dialogs";
+import { ContainerGrid } from "./page-wrapper";
 
 /**
  * The static toolbar (description + Add buttons) paints instantly — the page title
@@ -21,10 +21,7 @@ export default function ContainersPage() {
 		<>
 			<div className="mb-4 flex items-center justify-between gap-4">
 				<div>
-					<p className="text-base text-neutral-600">
-						Containers are smaller containers, like packing cubes or toiletry
-						bags, that are packed in luggage.
-					</p>
+					<p className="text-base text-neutral-600">Containers are smaller containers, like packing cubes or toiletry bags, that are packed in luggage.</p>
 				</div>
 				<div className="flex gap-2">
 					<ContainerBulkAddDialog />

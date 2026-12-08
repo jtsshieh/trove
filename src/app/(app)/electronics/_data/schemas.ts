@@ -1,14 +1,9 @@
-import { ElectronicKind } from '@/generated/prisma/enums';
-import { z } from 'zod';
+import { ElectronicKind } from "@/generated/prisma/enums";
+import { z } from "zod";
 
 export const createElectronicSchema = z.object({
-	name: z.string().min(1, 'Enter a name'),
-	kind: z.enum([
-		ElectronicKind.Device,
-		ElectronicKind.Cable,
-		ElectronicKind.PowerBank,
-		ElectronicKind.Accessory,
-	]),
+	name: z.string().min(1, "Enter a name"),
+	kind: z.enum([ElectronicKind.Device, ElectronicKind.Cable, ElectronicKind.PowerBank, ElectronicKind.Accessory]),
 	brand: z.string().optional(),
 	model: z.string().optional(),
 	serialNumber: z.string().optional(),
@@ -20,14 +15,7 @@ export const createElectronicSchema = z.object({
 
 export const editElectronicSchema = z.object({
 	name: z.string().optional(),
-	kind: z
-		.enum([
-			ElectronicKind.Device,
-			ElectronicKind.Cable,
-			ElectronicKind.PowerBank,
-			ElectronicKind.Accessory,
-		])
-		.optional(),
+	kind: z.enum([ElectronicKind.Device, ElectronicKind.Cable, ElectronicKind.PowerBank, ElectronicKind.Accessory]).optional(),
 	brand: z.string().optional(),
 	model: z.string().optional(),
 	serialNumber: z.string().optional(),
@@ -58,14 +46,12 @@ export const createElectronicLinkSchema = z.object({
 
 export type CreateElectronicInput = z.infer<typeof createElectronicSchema>;
 export type EditElectronicInput = z.infer<typeof editElectronicSchema>;
-export type CreateElectronicLinkInput = z.infer<
-	typeof createElectronicLinkSchema
->;
+export type CreateElectronicLinkInput = z.infer<typeof createElectronicLinkSchema>;
 
 /** What the LLM scan returns to prefill the create/edit form. All fields optional. */
 export interface ElectronicScanSuggestion {
 	name?: string;
-	kind?: 'Device' | 'Cable' | 'PowerBank' | 'Accessory';
+	kind?: "Device" | "Cable" | "PowerBank" | "Accessory";
 	brand?: string;
 	model?: string;
 }

@@ -1,14 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './api';
-import { wardrobeKeys } from './queries';
-import type { CreateClothingInput, EditClothingInput } from './schemas';
+import * as api from "./api";
+import { wardrobeKeys } from "./queries";
+import type { CreateClothingInput, EditClothingInput } from "./schemas";
 
 function onMutationError(error: unknown) {
-	toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 /** Both the wardrobe grid (types) and the flat clothing list reflect any write. */
@@ -41,8 +41,7 @@ export function useCreateClothingBatch() {
 export function useEditClothing() {
 	const invalidate = useInvalidateClothing();
 	return useMutation({
-		mutationFn: ({ id, input }: { id: string; input: EditClothingInput }) =>
-			api.editClothing(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditClothingInput }) => api.editClothing(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -56,4 +55,3 @@ export function useDeleteClothing() {
 		onError: onMutationError,
 	});
 }
-

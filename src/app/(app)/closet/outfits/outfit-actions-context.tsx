@@ -1,14 +1,6 @@
-'use client';
+"use client";
 
-import {
-	createContext,
-	useContext,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /**
  * Bridges the Outfits "New outfit" trigger (rendered in the wardrobe tab bar)
@@ -20,9 +12,7 @@ interface OutfitActionsContextValue {
 	requestCreate: () => void;
 }
 
-const OutfitActionsContext = createContext<OutfitActionsContextValue | null>(
-	null,
-);
+const OutfitActionsContext = createContext<OutfitActionsContextValue | null>(null);
 
 export function OutfitActionsProvider({ children }: { children: ReactNode }) {
 	const handlerRef = useRef<(() => void) | null>(null);
@@ -39,11 +29,7 @@ export function OutfitActionsProvider({ children }: { children: ReactNode }) {
 		[],
 	);
 
-	return (
-		<OutfitActionsContext.Provider value={value}>
-			{children}
-		</OutfitActionsContext.Provider>
-	);
+	return <OutfitActionsContext.Provider value={value}>{children}</OutfitActionsContext.Provider>;
 }
 
 /** Used by the tab-bar button to trigger the builder's create flow. */

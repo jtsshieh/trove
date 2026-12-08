@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import type { UpdateUserSettingsInput } from './schemas';
+import type { UpdateUserSettingsInput } from "./schemas";
 
 /**
  * Server-side account logic (delete / username / settings), scoped to the authed
@@ -24,15 +24,12 @@ export async function changeUsername(userId: string, newUsername: string) {
 	return { success: true };
 }
 
-export async function updateUserSettings(
-	userId: string,
-	input: UpdateUserSettingsInput,
-) {
+export async function updateUserSettings(userId: string, input: UpdateUserSettingsInput) {
 	await prisma.userSettings.upsert({
 		where: { userId },
 		update: input,
 		create: { userId, ...input },
 	});
 
-	return { type: 'success', message: 'Settings updated' };
+	return { type: "success", message: "Settings updated" };
 }

@@ -1,73 +1,27 @@
-'use client';
+"use client";
 
-import { useQuery } from '@tanstack/react-query';
-import {
-	ImageOff,
-	Loader2,
-	Pencil,
-	Plus,
-	ScanLine,
-	Trash,
-	Upload,
-	X,
-} from 'lucide-react';
-import {
-	FormEvent,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-	type ChangeEvent,
-} from 'react';
-import { toast } from 'sonner';
+import { useQuery } from "@tanstack/react-query";
+import { ImageOff, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
+import { FormEvent, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { toast } from "sonner";
 
-import { BathroomForm, BathroomNature } from '@/generated/prisma/enums';
+import { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
 
-import { ImageEditorDialog } from '@/components/image-editor-dialog';
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormControl,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-	type AppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { brandsQueryOptions } from '@/app/(app)/closet/clothing/brands/_data/queries';
-import { uploadImageFile } from '@/lib/image-pipeline';
-import { imageSrc } from '@/lib/images';
-import {
-	formatVolume,
-	parseVolumeInput,
-	type VolumeUnitKey,
-} from '@/lib/units';
+import { ImageEditorDialog } from "@/components/image-editor-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { brandsQueryOptions } from "@/app/(app)/closet/clothing/brands/_data/queries";
+import { uploadImageFile } from "@/lib/image-pipeline";
+import { imageSrc } from "@/lib/images";
+import { formatVolume, parseVolumeInput, type VolumeUnitKey } from "@/lib/units";
 
-import type {
-	BathroomProductWithVariants,
-	BathroomVariantWithStock,
-} from './_data/api';
-import { scanBathroomImage } from './_data/api';
+import type { BathroomProductWithVariants, BathroomVariantWithStock } from "./_data/api";
+import { scanBathroomImage } from "./_data/api";
 import {
 	useAddBathroomVariant,
 	useCreateBathroomProduct,
@@ -75,12 +29,9 @@ import {
 	useDeleteBathroomVariant,
 	useEditBathroomProduct,
 	useEditBathroomVariant,
-} from './_data/mutations';
-import { bathroomTypesQueryOptions } from './_data/queries';
-import {
-	createBathroomProductSchema,
-	editBathroomProductSchema,
-} from './_data/schemas';
+} from "./_data/mutations";
+import { bathroomTypesQueryOptions } from "./_data/queries";
+import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
 
 interface VariantDraft {
 	label: string;
@@ -91,18 +42,16 @@ export function CreateBathroomProductDialog() {
 	const [open, setOpen] = useState(false);
 	const createProduct = useCreateBathroomProduct();
 	const isPending = createProduct.isPending;
-	const [variants, setVariants] = useState<VariantDraft[]>([
-		{ label: '', capacityMl: null },
-	]);
+	const [variants, setVariants] = useState<VariantDraft[]>([{ label: "", capacityMl: null }]);
 	const form = useAppForm({
 		schema: createBathroomProductSchema,
 		defaultValues: {
-			name: '',
+			name: "",
 			nature: null as BathroomNature | null,
 			form: null as BathroomForm | null,
-			notes: '',
-			type: '',
-			brand: '',
+			notes: "",
+			type: "",
+			brand: "",
 			imageKey: null,
 			variants: [],
 		},
@@ -110,18 +59,18 @@ export function CreateBathroomProductDialog() {
 
 	const reset = () => {
 		form.reset();
-		setVariants([{ label: '', capacityMl: null }]);
+		setVariants([{ label: "", capacityMl: null }]);
 	};
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const values = form.getValues();
 		if (!values.nature) {
-			toast.error('Pick a nature');
+			toast.error("Pick a nature");
 			return;
 		}
 		// Only consumables carry a volume; for the rest a variant is just a label.
-		const hasVolume = values.nature === 'Consumable';
+		const hasVolume = values.nature === "Consumable";
 		const cleaned = variants
 			.map((v) => ({
 				label: v.label.trim() || null,
@@ -133,7 +82,7 @@ export function CreateBathroomProductDialog() {
 			await createProduct.mutateAsync({
 				name: values.name,
 				nature: values.nature,
-				form: values.nature === 'Consumable' ? values.form : null,
+				form: values.nature === "Consumable" ? values.form : null,
 				notes: values.notes || null,
 				type: values.type || null,
 				brand: values.brand || null,
@@ -155,11 +104,7 @@ export function CreateBathroomProductDialog() {
 				setOpen(next);
 			}}
 		>
-			<DialogTrigger
-				render={
-					<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
 				<Plus />
 				<span className="hidden sm:block">Add product</span>
 			</DialogTrigger>
@@ -169,13 +114,7 @@ export function CreateBathroomProductDialog() {
 						<DialogHeader>
 							<DialogTitle>Add bathroom product</DialogTitle>
 						</DialogHeader>
-						<ProductBody
-							form={form}
-							disabled={isPending}
-							variants={variants}
-							setVariants={setVariants}
-							scan
-						/>
+						<ProductBody form={form} disabled={isPending} variants={variants} setVariants={setVariants} scan />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
 								Save changes
@@ -188,11 +127,7 @@ export function CreateBathroomProductDialog() {
 	);
 }
 
-export function EditBathroomProductDialog({
-	product,
-}: {
-	product: BathroomProductWithVariants;
-}) {
+export function EditBathroomProductDialog({ product }: { product: BathroomProductWithVariants }) {
 	const [open, setOpen] = useState(false);
 	const editProduct = useEditBathroomProduct();
 	const isPending = editProduct.isPending;
@@ -202,9 +137,9 @@ export function EditBathroomProductDialog({
 			name: product.name,
 			nature: product.nature as BathroomNature | null,
 			form: product.form as BathroomForm | null,
-			notes: product.notes ?? '',
-			type: product.typeName ?? '',
-			brand: product.brandName ?? '',
+			notes: product.notes ?? "",
+			type: product.typeName ?? "",
+			brand: product.brandName ?? "",
 			imageKey: product.imageKey,
 		},
 	});
@@ -214,21 +149,13 @@ export function EditBathroomProductDialog({
 			name: product.name,
 			nature: product.nature,
 			form: product.form,
-			notes: product.notes ?? '',
-			type: product.typeName ?? '',
-			brand: product.brandName ?? '',
+			notes: product.notes ?? "",
+			type: product.typeName ?? "",
+			brand: product.brandName ?? "",
 			imageKey: product.imageKey,
 		});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [
-		product.name,
-		product.nature,
-		product.form,
-		product.notes,
-		product.typeName,
-		product.brandName,
-		product.imageKey,
-	]);
+	}, [product.name, product.nature, product.form, product.notes, product.typeName, product.brandName, product.imageKey]);
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -239,7 +166,7 @@ export function EditBathroomProductDialog({
 				input: {
 					name: values.name,
 					nature: values.nature ?? undefined,
-					form: values.nature === 'Consumable' ? values.form : null,
+					form: values.nature === "Consumable" ? values.form : null,
 					notes: values.notes || null,
 					type: values.type || null,
 					brand: values.brand || null,
@@ -254,17 +181,13 @@ export function EditBathroomProductDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="secondary" size="sm" />}>
-				Edit
-			</DialogTrigger>
+			<DialogTrigger render={<Button variant="secondary" size="sm" />}>Edit</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
 							<DialogTitle>Edit bathroom product</DialogTitle>
-							<DialogDescription>
-								Add, rename, or remove variants from the product card.
-							</DialogDescription>
+							<DialogDescription>Add, rename, or remove variants from the product card.</DialogDescription>
 						</DialogHeader>
 						<ProductBody form={form} disabled={isPending} />
 						<DialogFooter>
@@ -292,7 +215,7 @@ function ProductBody({
 	setVariants?: (next: VariantDraft[]) => void;
 	scan?: boolean;
 }) {
-	const nature = form.watch('nature') as BathroomNature | null;
+	const nature = form.watch("nature") as BathroomNature | null;
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotoField form={form} disabled={disabled} scan={scan} />
@@ -304,16 +227,12 @@ function ProductBody({
 					render={({ field }) => (
 						<FormItem className="flex flex-col">
 							<FormLabel>Name</FormLabel>
-							<Input
-								disabled={disabled}
-								placeholder="e.g. Daily shampoo"
-								{...field}
-							/>
+							<Input disabled={disabled} placeholder="e.g. Daily shampoo" {...field} />
 							<FormMessage />
 						</FormItem>
 					)}
 				/>
-				{nature === 'Consumable' && (
+				{nature === "Consumable" && (
 					<FormField
 						control={form.control}
 						name="form"
@@ -355,12 +274,7 @@ function ProductBody({
 					render={({ field }) => (
 						<FormItem className="flex flex-col">
 							<FormLabel>Notes</FormLabel>
-							<Textarea
-								disabled={disabled}
-								placeholder="Anything worth remembering"
-								{...field}
-								value={field.value ?? ''}
-							/>
+							<Textarea disabled={disabled} placeholder="Anything worth remembering" {...field} value={field.value ?? ""} />
 							<FormMessage />
 						</FormItem>
 					)}
@@ -372,7 +286,7 @@ function ProductBody({
 						disabled={disabled}
 						// Only consumables have a measurable volume; appliances and
 						// launderables treat a variant as just a label/size.
-						showVolume={nature === 'Consumable'}
+						showVolume={nature === "Consumable"}
 					/>
 				)}
 			</div>
@@ -380,13 +294,7 @@ function ProductBody({
 	);
 }
 
-function NatureField({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function NatureField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
 		<FormField
 			control={form.control}
@@ -424,13 +332,7 @@ function NatureField({
 }
 
 /** Free-form per-user type, backed by a datalist of the user's existing types. */
-function TypeField({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function TypeField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	const listId = useId();
 	const { data: types } = useQuery(bathroomTypesQueryOptions);
 	return (
@@ -440,13 +342,7 @@ function TypeField({
 			render={({ field }) => (
 				<FormItem className="flex flex-col">
 					<FormLabel>Type</FormLabel>
-					<Input
-						disabled={disabled}
-						placeholder="e.g. Shampoo"
-						list={listId}
-						{...field}
-						value={field.value ?? ''}
-					/>
+					<Input disabled={disabled} placeholder="e.g. Shampoo" list={listId} {...field} value={field.value ?? ""} />
 					<datalist id={listId}>
 						{types?.map((type) => (
 							<option key={type.id} value={type.name} />
@@ -460,18 +356,10 @@ function TypeField({
 }
 
 /** Free-form per-user brand, datalist filtered to brands in the Bathroom domain. */
-function BrandField({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function BrandField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	const listId = useId();
 	const { data: brands } = useQuery(brandsQueryOptions);
-	const bathroomBrands = (brands ?? []).filter((brand) =>
-		brand.domains.includes('Bathroom'),
-	);
+	const bathroomBrands = (brands ?? []).filter((brand) => brand.domains.includes("Bathroom"));
 	return (
 		<FormField
 			control={form.control}
@@ -479,13 +367,7 @@ function BrandField({
 			render={({ field }) => (
 				<FormItem className="flex flex-col">
 					<FormLabel>Brand</FormLabel>
-					<Input
-						disabled={disabled}
-						placeholder="e.g. Aesop"
-						list={listId}
-						{...field}
-						value={field.value ?? ''}
-					/>
+					<Input disabled={disabled} placeholder="e.g. Aesop" list={listId} {...field} value={field.value ?? ""} />
 					<datalist id={listId}>
 						{bathroomBrands.map((brand) => (
 							<option key={brand.id} value={brand.name} />
@@ -519,37 +401,24 @@ function VariantEditor({
 			<Label>Variants</Label>
 			<div className="flex flex-col gap-2">
 				{variants.map((variant, index) => (
-					<div
-						key={index}
-						className="flex items-end gap-2 rounded-lg border p-2"
-					>
+					<div key={index} className="flex items-end gap-2 rounded-lg border p-2">
 						<div className="flex flex-1 flex-col gap-1">
 							<Label className="text-xs">Label</Label>
 							<Input
 								disabled={disabled}
 								placeholder="e.g. Travel size"
 								value={variant.label}
-								onChange={(event) =>
-									update(index, { label: event.target.value })
-								}
+								onChange={(event) => update(index, { label: event.target.value })}
 							/>
 						</div>
-						{showVolume && (
-							<VolumeField
-								value={variant.capacityMl}
-								disabled={disabled}
-								onChange={(ml) => update(index, { capacityMl: ml })}
-							/>
-						)}
+						{showVolume && <VolumeField value={variant.capacityMl} disabled={disabled} onChange={(ml) => update(index, { capacityMl: ml })} />}
 						{variants.length > 1 && (
 							<Button
 								type="button"
 								size="icon"
 								variant="ghost"
 								disabled={disabled}
-								onClick={() =>
-									setVariants(variants.filter((_, i) => i !== index))
-								}
+								onClick={() => setVariants(variants.filter((_, i) => i !== index))}
 								aria-label="Remove variant"
 							>
 								<X />
@@ -558,15 +427,7 @@ function VariantEditor({
 					</div>
 				))}
 			</div>
-			<Button
-				type="button"
-				size="sm"
-				variant="outline"
-				disabled={disabled}
-				onClick={() =>
-					setVariants([...variants, { label: '', capacityMl: null }])
-				}
-			>
+			<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setVariants([...variants, { label: "", capacityMl: null }])}>
 				<Plus /> Add variant
 			</Button>
 		</div>
@@ -578,25 +439,17 @@ function VariantEditor({
  * milliliters (via `parseVolumeInput`); switching units re-renders the same canonical
  * value formatted for the chosen unit, so toggling never loses precision.
  */
-function VolumeField({
-	value,
-	disabled,
-	onChange,
-}: {
-	value: number | null;
-	disabled: boolean;
-	onChange: (ml: number | null) => void;
-}) {
-	const [unit, setUnit] = useState<VolumeUnitKey>('Milliliters');
-	const [raw, setRaw] = useState('');
+function VolumeField({ value, disabled, onChange }: { value: number | null; disabled: boolean; onChange: (ml: number | null) => void }) {
+	const [unit, setUnit] = useState<VolumeUnitKey>("Milliliters");
+	const [raw, setRaw] = useState("");
 
 	// Reflect the canonical mL into the displayed field for the active unit.
 	useEffect(() => {
 		if (value == null) {
-			setRaw('');
+			setRaw("");
 			return;
 		}
-		setRaw(formatVolume(value, unit).replace(/ (mL|fl oz)$/, ''));
+		setRaw(formatVolume(value, unit).replace(/ (mL|fl oz)$/, ""));
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [unit, value]);
 
@@ -613,11 +466,7 @@ function VolumeField({
 					value={raw}
 					onChange={(event) => {
 						setRaw(event.target.value);
-						onChange(
-							event.target.value === ''
-								? null
-								: parseVolumeInput(event.target.value, unit),
-						);
+						onChange(event.target.value === "" ? null : parseVolumeInput(event.target.value, unit));
 					}}
 				/>
 				<Select
@@ -628,8 +477,8 @@ function VolumeField({
 					// short "mL"/"fl oz" — pass `items` so the trigger shows the label, not
 					// the raw key.
 					items={[
-						{ value: 'Milliliters', label: 'mL' },
-						{ value: 'FluidOunces', label: 'fl oz' },
+						{ value: "Milliliters", label: "mL" },
+						{ value: "FluidOunces", label: "fl oz" },
 					]}
 				>
 					<SelectTrigger className="w-24 shrink-0">
@@ -649,28 +498,20 @@ function VolumeField({
  * Large photo upload field. Uploads immediately; the "Edit" step opens the image
  * editor (crop, erase, remove background). Mirrors the essentials PhotoField.
  */
-function PhotoField({
-	form,
-	disabled,
-	scan,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-	scan?: boolean;
-}) {
+function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: boolean; scan?: boolean }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [file, setFile] = useState<File | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [scanning, setScanning] = useState(false);
-	const imageKey = form.watch('imageKey') as string | null | undefined;
+	const imageKey = form.watch("imageKey") as string | null | undefined;
 
 	async function uploadFile(toUpload: File, onSet: (key: string) => void) {
 		setBusy(true);
 		try {
 			onSet(await uploadImageFile(toUpload));
 		} catch {
-			toast.error('Upload failed');
+			toast.error("Upload failed");
 		} finally {
 			setBusy(false);
 		}
@@ -683,27 +524,24 @@ function PhotoField({
 		setScanning(true);
 		try {
 			const res = await scanBathroomImage(imageKey);
-			const suggestion = res.suggestion as
-				| Record<string, unknown>
-				| null
-				| undefined;
+			const suggestion = res.suggestion as Record<string, unknown> | null | undefined;
 			if (!suggestion) {
 				toast.error("Couldn't read that photo. Fill it in manually.");
 				return;
 			}
 			const set = (name: string, value: unknown) => {
-				if (value !== undefined && value !== null && value !== '') {
+				if (value !== undefined && value !== null && value !== "") {
 					form.setValue(name as never, value as never);
 				}
 			};
-			set('name', suggestion.name);
-			set('nature', suggestion.nature);
-			set('form', suggestion.form);
-			set('type', suggestion.type);
-			set('brand', suggestion.brand);
-			toast.success('Scanned. Check the details.');
+			set("name", suggestion.name);
+			set("nature", suggestion.nature);
+			set("form", suggestion.form);
+			set("type", suggestion.type);
+			set("brand", suggestion.brand);
+			toast.success("Scanned. Check the details.");
 		} catch {
-			toast.error('Scan failed');
+			toast.error("Scan failed");
 		} finally {
 			setScanning(false);
 		}
@@ -719,7 +557,7 @@ function PhotoField({
 					if (!selected) return;
 					setFile(selected);
 					void uploadFile(selected, (key) => field.onChange(key));
-					event.target.value = '';
+					event.target.value = "";
 				}
 
 				const canEdit = !!file || !!field.value;
@@ -734,16 +572,12 @@ function PhotoField({
 										type="button"
 										onClick={() => canEdit && setEditing(true)}
 										disabled={!canEdit || busy || disabled}
-										aria-label={canEdit ? 'Edit photo' : undefined}
+										aria-label={canEdit ? "Edit photo" : undefined}
 										className="group block size-full"
 									>
 										{field.value ? (
 											// eslint-disable-next-line @next/next/no-img-element
-											<img
-												src={imageSrc(field.value)}
-												alt=""
-												className="size-full object-cover"
-											/>
+											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
 										) : (
 											<div className="flex size-full flex-col items-center justify-center gap-2">
 												<ImageOff className="size-8 opacity-40" />
@@ -773,23 +607,10 @@ function PhotoField({
 										</Button>
 									)}
 								</div>
-								<input
-									ref={inputRef}
-									type="file"
-									accept="image/*"
-									capture="environment"
-									className="hidden"
-									onChange={onSelect}
-								/>
+								<input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onSelect} />
 								<div className="flex flex-wrap gap-1.5">
-									<Button
-										type="button"
-										size="sm"
-										variant="outline"
-										onClick={() => inputRef.current?.click()}
-										disabled={busy || disabled}
-									>
-										<Upload /> {field.value ? 'Replace' : 'Add photo'}
+									<Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy || disabled}>
+										<Upload /> {field.value ? "Replace" : "Add photo"}
 									</Button>
 									<Button
 										type="button"
@@ -835,11 +656,7 @@ function PhotoField({
 	);
 }
 
-export function DeleteBathroomProductDialog({
-	product,
-}: {
-	product: BathroomProductWithVariants;
-}) {
+export function DeleteBathroomProductDialog({ product }: { product: BathroomProductWithVariants }) {
 	const [open, setOpen] = useState(false);
 	const deleteProduct = useDeleteBathroomProduct();
 	const isPending = deleteProduct.isPending;
@@ -862,8 +679,7 @@ export function DeleteBathroomProductDialog({
 				<DialogHeader>
 					<DialogTitle>Delete product</DialogTitle>
 					<DialogDescription>
-						Are you sure you want to delete {product.name}? This removes its
-						variants, batches, and units. This action is irreversible.
+						Are you sure you want to delete {product.name}? This removes its variants, batches, and units. This action is irreversible.
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
@@ -910,37 +726,22 @@ function VariantFields({
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-col gap-2">
 				<Label>Label</Label>
-				<Input
-					disabled={disabled}
-					placeholder="e.g. Travel size"
-					value={label}
-					onChange={(event) => setLabel(event.target.value)}
-				/>
+				<Input disabled={disabled} placeholder="e.g. Travel size" value={label} onChange={(event) => setLabel(event.target.value)} />
 			</div>
-			{showVolume && (
-				<VolumeField
-					value={capacityMl}
-					disabled={disabled}
-					onChange={setCapacityMl}
-				/>
-			)}
+			{showVolume && <VolumeField value={capacityMl} disabled={disabled} onChange={setCapacityMl} />}
 		</div>
 	);
 }
 
-export function AddBathroomVariantDialog({
-	product,
-}: {
-	product: BathroomProductWithVariants;
-}) {
+export function AddBathroomVariantDialog({ product }: { product: BathroomProductWithVariants }) {
 	const [open, setOpen] = useState(false);
-	const [label, setLabel] = useState('');
+	const [label, setLabel] = useState("");
 	const [capacityMl, setCapacityMl] = useState<number | null>(null);
 	const addVariant = useAddBathroomVariant();
-	const showVolume = product.nature === 'Consumable';
+	const showVolume = product.nature === "Consumable";
 
 	const reset = () => {
-		setLabel('');
+		setLabel("");
 		setCapacityMl(null);
 	};
 
@@ -975,9 +776,7 @@ export function AddBathroomVariantDialog({
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Add variant</DialogTitle>
-					<DialogDescription>
-						A new variation of {product.name}.
-					</DialogDescription>
+					<DialogDescription>A new variation of {product.name}.</DialogDescription>
 				</DialogHeader>
 				<VariantFields
 					label={label}
@@ -997,25 +796,17 @@ export function AddBathroomVariantDialog({
 	);
 }
 
-export function EditBathroomVariantDialog({
-	product,
-	variant,
-}: {
-	product: BathroomProductWithVariants;
-	variant: BathroomVariantWithStock;
-}) {
+export function EditBathroomVariantDialog({ product, variant }: { product: BathroomProductWithVariants; variant: BathroomVariantWithStock }) {
 	const [open, setOpen] = useState(false);
-	const [label, setLabel] = useState(variant.label ?? '');
-	const [capacityMl, setCapacityMl] = useState<number | null>(
-		variant.capacityMl,
-	);
+	const [label, setLabel] = useState(variant.label ?? "");
+	const [capacityMl, setCapacityMl] = useState<number | null>(variant.capacityMl);
 	const editVariant = useEditBathroomVariant();
-	const showVolume = product.nature === 'Consumable';
+	const showVolume = product.nature === "Consumable";
 
 	// Re-seed from the variant whenever the dialog (re)opens.
 	useEffect(() => {
 		if (open) {
-			setLabel(variant.label ?? '');
+			setLabel(variant.label ?? "");
 			setCapacityMl(variant.capacityMl);
 		}
 	}, [open, variant.label, variant.capacityMl]);
@@ -1038,11 +829,7 @@ export function EditBathroomVariantDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger
-				render={
-					<Button size="icon-sm" variant="ghost" aria-label="Edit variant" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Edit variant" />}>
 				<Pencil />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
@@ -1067,13 +854,7 @@ export function EditBathroomVariantDialog({
 	);
 }
 
-export function DeleteBathroomVariantDialog({
-	variant,
-	label,
-}: {
-	variant: BathroomVariantWithStock;
-	label: string;
-}) {
+export function DeleteBathroomVariantDialog({ variant, label }: { variant: BathroomVariantWithStock; label: string }) {
 	const [open, setOpen] = useState(false);
 	const deleteVariant = useDeleteBathroomVariant();
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -1088,20 +869,13 @@ export function DeleteBathroomVariantDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger
-				render={
-					<Button size="icon-sm" variant="ghost" aria-label="Delete variant" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Delete variant" />}>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Delete variant</DialogTitle>
-					<DialogDescription>
-						Delete {label}? This removes its batches and units. This action is
-						irreversible.
-					</DialogDescription>
+					<DialogDescription>Delete {label}? This removes its batches and units. This action is irreversible.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button

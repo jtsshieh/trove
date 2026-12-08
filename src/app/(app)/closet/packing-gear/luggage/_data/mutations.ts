@@ -1,14 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './api';
-import { luggageKeys } from './queries';
-import type { CreateLuggageInput, EditLuggageInput } from './schemas';
+import * as api from "./api";
+import { luggageKeys } from "./queries";
+import type { CreateLuggageInput, EditLuggageInput } from "./schemas";
 
 function onMutationError(error: unknown) {
-	toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 function useInvalidateLuggage() {
@@ -30,8 +30,7 @@ export function useCreateLuggage() {
 export function useEditLuggage() {
 	const invalidate = useInvalidateLuggage();
 	return useMutation({
-		mutationFn: ({ id, input }: { id: string; input: EditLuggageInput }) =>
-			api.editLuggage(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditLuggageInput }) => api.editLuggage(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

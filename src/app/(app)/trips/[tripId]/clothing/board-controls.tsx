@@ -1,19 +1,12 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import {
-	createContext,
-	startTransition,
-	useCallback,
-	useContext,
-	useState,
-	type ReactNode,
-} from 'react';
+import { useRouter } from "next/navigation";
+import { createContext, startTransition, useCallback, useContext, useState, type ReactNode } from "react";
 
-import { updateUserSettings } from '@/app/(app)/account/_data/api';
-import { PieceSize, ProvisionView } from '@/generated/prisma/enums';
+import { updateUserSettings } from "@/app/(app)/account/_data/api";
+import { PieceSize, ProvisionView } from "@/generated/prisma/enums";
 
-const CLOSET_PREF = 'pkl:clothing-closet';
+const CLOSET_PREF = "pkl:clothing-closet";
 
 /**
  * The clothing board's view-level UI state (list/calendar, piece size, closet
@@ -35,9 +28,7 @@ interface ClothingBoardControls {
 	restoreCloset: () => void;
 }
 
-const ClothingBoardControlsContext = createContext<ClothingBoardControls | null>(
-	null,
-);
+const ClothingBoardControlsContext = createContext<ClothingBoardControls | null>(null);
 
 export function ClothingBoardControlsProvider({
 	initialView,
@@ -58,12 +49,12 @@ export function ClothingBoardControlsProvider({
 	// boundary) would flip the state before the board hydrates and mismatch.
 	const [closetOpen, setClosetOpen] = useState(false);
 	const restoreCloset = useCallback(() => {
-		if (localStorage.getItem(CLOSET_PREF) === 'open') setClosetOpen(true);
+		if (localStorage.getItem(CLOSET_PREF) === "open") setClosetOpen(true);
 	}, []);
 
 	function toggleCloset() {
 		setClosetOpen((open) => {
-			localStorage.setItem(CLOSET_PREF, open ? 'closed' : 'open');
+			localStorage.setItem(CLOSET_PREF, open ? "closed" : "open");
 			return !open;
 		});
 	}
@@ -103,9 +94,6 @@ export function ClothingBoardControlsProvider({
 
 export function useClothingBoardControls(): ClothingBoardControls {
 	const ctx = useContext(ClothingBoardControlsContext);
-	if (!ctx)
-		throw new Error(
-			'useClothingBoardControls must be used within a ClothingBoardControlsProvider',
-		);
+	if (!ctx) throw new Error("useClothingBoardControls must be used within a ClothingBoardControlsProvider");
 	return ctx;
 }

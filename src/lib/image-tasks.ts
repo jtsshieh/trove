@@ -7,9 +7,7 @@
  * boundary via structured clone and arrive as plain `Uint8Array`; a Node
  * `Buffer` (a `Uint8Array` subclass) satisfies this on the sending side too.
  */
-export type ImageTask =
-	| { kind: 'remove-background'; input: Uint8Array; keepMask?: Uint8Array }
-	| { kind: 'inpaint'; input: Uint8Array; mask: Uint8Array };
+export type ImageTask = { kind: "remove-background"; input: Uint8Array; keepMask?: Uint8Array } | { kind: "inpaint"; input: Uint8Array; mask: Uint8Array };
 
 /** Worker result: encoded PNG bytes. */
 export type ImageResult = Uint8Array;

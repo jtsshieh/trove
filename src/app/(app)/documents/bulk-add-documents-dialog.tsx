@@ -1,46 +1,22 @@
-'use client';
+"use client";
 
-import { useQueryClient } from '@tanstack/react-query';
-import {
-	AlertCircle,
-	Check,
-	CheckCircle2,
-	Layers,
-	Loader2,
-	ScanLine,
-	Upload,
-	X,
-} from 'lucide-react';
-import {
-	useEffect,
-	useId,
-	useRef,
-	useState,
-	type ChangeEvent,
-	type DragEvent,
-} from 'react';
-import { toast } from 'sonner';
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, Check, CheckCircle2, Layers, Loader2, ScanLine, Upload, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { uploadImageFile } from '@/lib/image-pipeline';
-import { cn } from '@/lib/utils';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { uploadImageFile } from "@/lib/image-pipeline";
+import { cn } from "@/lib/utils";
 
-import { createDocumentBatch, scanDocumentImage } from './_data/api';
-import { documentsKeys } from './_data/queries';
+import { createDocumentBatch, scanDocumentImage } from "./_data/api";
+import { documentsKeys } from "./_data/queries";
 
 /** Where one row's scan stands. Documents have no background removal — scan only. */
-type OpState = 'idle' | 'running' | 'done' | 'error';
+type OpState = "idle" | "running" | "done" | "error";
 
 /** A single dropped photo as it moves through upload → scan → create. */
 interface BulkItem {
@@ -65,7 +41,7 @@ export function BulkAddDocumentsDialog() {
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [items, setItems] = useState<BulkItem[]>([]);
-	const [stage, setStage] = useState<'select' | 'review'>('select');
+	const [stage, setStage] = useState<"select" | "review">("select");
 	const [dragOver, setDragOver] = useState(false);
 	const [creating, setCreating] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -88,7 +64,7 @@ export function BulkAddDocumentsDialog() {
 			for (const item of prev) URL.revokeObjectURL(item.previewUrl);
 			return [];
 		});
-		setStage('select');
+		setStage("select");
 		setCreating(false);
 	}
 
@@ -96,18 +72,18 @@ export function BulkAddDocumentsDialog() {
 		if (!fileList) return;
 		const next: BulkItem[] = [];
 		for (const file of Array.from(fileList)) {
-			if (!file.type.startsWith('image/')) continue;
+			if (!file.type.startsWith("image/")) continue;
 			next.push({
 				id: nextId(),
 				file,
 				previewUrl: URL.createObjectURL(file),
-				scan: 'idle',
+				scan: "idle",
 				created: false,
-				name: '',
+				name: "",
 			});
 		}
 		if (next.length === 0) {
-			toast.error('Drop image files to add them');
+			toast.error("Drop image files to add them");
 			return;
 		}
 		setItems((prev) => [...prev, ...next]);
@@ -115,7 +91,7 @@ export function BulkAddDocumentsDialog() {
 
 	function onSelect(event: ChangeEvent<HTMLInputElement>) {
 		addFiles(event.target.files);
-		event.target.value = '';
+		event.target.value = "";
 	}
 
 	function onDrop(event: DragEvent<HTMLDivElement>) {
@@ -141,8 +117,8 @@ export function BulkAddDocumentsDialog() {
 	// manual entry.
 	async function scanOne(id: string) {
 		const target = itemsRef.current.find((i) => i.id === id);
-		if (!target || target.scan === 'running' || target.created) return;
-		patch(id, (i) => ({ ...i, scan: 'running', scanError: undefined }));
+		if (!target || target.scan === "running" || target.created) return;
+		patch(id, (i) => ({ ...i, scan: "running", scanError: undefined }));
 
 		let imageKey: string;
 		try {
@@ -150,8 +126,8 @@ export function BulkAddDocumentsDialog() {
 		} catch {
 			patch(id, (i) => ({
 				...i,
-				scan: 'error',
-				scanError: 'Upload failed. Retry.',
+				scan: "error",
+				scanError: "Upload failed. Retry.",
 			}));
 			return;
 		}
@@ -161,19 +137,16 @@ export function BulkAddDocumentsDialog() {
 			const name = res.suggestion?.name;
 			patch(id, (i) => ({
 				...i,
-				scan: 'done',
+				scan: "done",
 				scanError: undefined,
 				// Only overwrite an empty name so a user's hand-typed value isn't clobbered.
-				name:
-					typeof name === 'string' && name.trim() !== '' && i.name.trim() === ''
-						? name
-						: i.name,
+				name: typeof name === "string" && name.trim() !== "" && i.name.trim() === "" ? name : i.name,
 			}));
 		} catch {
 			patch(id, (i) => ({
 				...i,
-				scan: 'error',
-				scanError: 'Scan failed. Type the name by hand.',
+				scan: "error",
+				scanError: "Scan failed. Type the name by hand.",
 			}));
 		}
 	}
@@ -192,43 +165,39 @@ export function BulkAddDocumentsDialog() {
 	}
 
 	function isReady(i: BulkItem) {
-		return !i.created && i.name.trim() !== '';
+		return !i.created && i.name.trim() !== "";
 	}
 
 	async function createAll() {
 		const ready = items.filter(isReady);
 		if (ready.length === 0) {
-			toast.error('Give at least one document a name');
+			toast.error("Give at least one document a name");
 			return;
 		}
 		setCreating(true);
 		try {
-			const data = await createDocumentBatch(
-				ready.map((i) => ({ name: i.name.trim() })),
-			);
+			const data = await createDocumentBatch(ready.map((i) => ({ name: i.name.trim() })));
 			const failedIdx = new Set(data.failed);
 			setItems((prev) =>
 				prev.map((i) => {
 					const pos = ready.findIndex((r) => r.id === i.id);
 					if (pos === -1) return i;
 					if (failedIdx.has(pos)) {
-						return { ...i, createError: 'Create failed. Retry.' };
+						return { ...i, createError: "Create failed. Retry." };
 					}
 					return { ...i, created: true, createError: undefined };
 				}),
 			);
 			await queryClient.invalidateQueries({ queryKey: documentsKeys.all });
 			if (failedIdx.size === 0) {
-				toast.success(
-					`Added ${data.created} document${data.created === 1 ? '' : 's'}`,
-				);
+				toast.success(`Added ${data.created} document${data.created === 1 ? "" : "s"}`);
 				setOpen(false);
 				reset();
 			} else {
 				toast.warning(`Added ${data.created}, ${data.failed.length} failed`);
 			}
 		} catch {
-			toast.error('Could not create documents');
+			toast.error("Could not create documents");
 		} finally {
 			setCreating(false);
 		}
@@ -244,37 +213,22 @@ export function BulkAddDocumentsDialog() {
 				if (!next) reset();
 			}}
 		>
-			<DialogTrigger
-				render={
-					<Button
-						variant="outline"
-						size="icon"
-						className="gap-1 sm:w-auto sm:px-4 sm:py-2"
-						data-testid="bulk-add-trigger"
-					/>
-				}
-			>
+			<DialogTrigger render={<Button variant="outline" size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" data-testid="bulk-add-trigger" />}>
 				<Layers />
 				<span className="hidden sm:block">Bulk add</span>
 			</DialogTrigger>
-			<DialogContent
-				className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
-				data-testid="bulk-add-dialog"
-			>
+			<DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl" data-testid="bulk-add-dialog">
 				<DialogHeader className="border-b p-4">
 					<DialogTitle>Bulk add documents</DialogTitle>
 					<DialogDescription>
-						{stage === 'select'
-							? 'Drop or pick several photos. Add or remove any, then continue.'
-							: 'Scan all the photos for names at once or one at a time, then create them.'}
+						{stage === "select"
+							? "Drop or pick several photos. Add or remove any, then continue."
+							: "Scan all the photos for names at once or one at a time, then create them."}
 					</DialogDescription>
 				</DialogHeader>
 
-				<div
-					className="min-h-0 flex-1 overflow-y-auto p-4"
-					data-testid="bulk-add-body"
-				>
-					{stage === 'select' ? (
+				<div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="bulk-add-body">
+					{stage === "select" ? (
 						<SelectStage
 							items={items}
 							dragOver={dragOver}
@@ -290,43 +244,21 @@ export function BulkAddDocumentsDialog() {
 							onRemove={removeItem}
 						/>
 					) : (
-						<ReviewStage
-							items={items}
-							onRun={runBatch}
-							onPatchName={patchName}
-							onScan={scanOne}
-							onRemove={removeItem}
-						/>
+						<ReviewStage items={items} onRun={runBatch} onPatchName={patchName} onScan={scanOne} onRemove={removeItem} />
 					)}
 				</div>
 
 				<DialogFooter className="mx-0 mb-0 rounded-none border-t">
-					{stage === 'select' ? (
-						<Button
-							type="button"
-							disabled={items.length === 0}
-							onClick={() => setStage('review')}
-							data-testid="bulk-continue"
-						>
+					{stage === "select" ? (
+						<Button type="button" disabled={items.length === 0} onClick={() => setStage("review")} data-testid="bulk-continue">
 							Continue ({items.length})
 						</Button>
 					) : (
 						<>
-							<Button
-								type="button"
-								variant="secondary"
-								disabled={creating}
-								onClick={() => setStage('select')}
-							>
+							<Button type="button" variant="secondary" disabled={creating} onClick={() => setStage("select")}>
 								Back
 							</Button>
-							<Button
-								type="button"
-								loading={creating}
-								disabled={readyCount === 0}
-								onClick={createAll}
-								data-testid="bulk-create-all"
-							>
+							<Button type="button" loading={creating} disabled={readyCount === 0} onClick={createAll} data-testid="bulk-create-all">
 								Create all ({readyCount})
 							</Button>
 						</>
@@ -365,53 +297,26 @@ function SelectStage({
 				onDragOver={onDragOver}
 				onDragLeave={onDragLeave}
 				className={cn(
-					'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors',
-					dragOver ? 'border-ring bg-muted' : 'border-input',
+					"flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors",
+					dragOver ? "border-ring bg-muted" : "border-input",
 				)}
 				data-testid="bulk-dropzone"
 			>
 				<Upload className="size-6 text-muted-foreground" />
 				<p className="text-sm font-medium">Drop photos here</p>
-				<p className="text-xs text-muted-foreground">
-					or pick several from your device
-				</p>
-				<input
-					ref={inputRef}
-					type="file"
-					accept="image/*"
-					multiple
-					className="hidden"
-					onChange={onSelect}
-					data-testid="bulk-file-input"
-				/>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="mt-1"
-					onClick={onPick}
-				>
+				<p className="text-xs text-muted-foreground">or pick several from your device</p>
+				<input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={onSelect} data-testid="bulk-file-input" />
+				<Button type="button" variant="outline" size="sm" className="mt-1" onClick={onPick}>
 					<Upload /> Choose photos
 				</Button>
 			</div>
 
 			{items.length > 0 && (
-				<div
-					className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-					data-testid="bulk-grid"
-				>
+				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="bulk-grid">
 					{items.map((item) => (
-						<div
-							key={item.id}
-							data-testid="bulk-tile"
-							className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken"
-						>
+						<div key={item.id} data-testid="bulk-tile" className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken">
 							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img
-								src={item.previewUrl}
-								alt=""
-								className="size-full object-contain"
-							/>
+							<img src={item.previewUrl} alt="" className="size-full object-contain" />
 							<Button
 								type="button"
 								size="icon-sm"
@@ -446,32 +351,16 @@ function ReviewStage({
 }) {
 	return (
 		<div className="flex flex-col gap-3" data-testid="bulk-review">
-			<div
-				className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2"
-				data-testid="bulk-review-toolbar"
-			>
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2" data-testid="bulk-review-toolbar">
 				<span className="text-sm font-medium">
-					{items.length} document{items.length === 1 ? '' : 's'}
+					{items.length} document{items.length === 1 ? "" : "s"}
 				</span>
-				<Button
-					type="button"
-					size="sm"
-					className="ml-auto"
-					disabled={items.length === 0}
-					onClick={onRun}
-					data-testid="bulk-run"
-				>
+				<Button type="button" size="sm" className="ml-auto" disabled={items.length === 0} onClick={onRun} data-testid="bulk-run">
 					<ScanLine /> Scan all
 				</Button>
 			</div>
 			{items.map((item) => (
-				<DraftRow
-					key={item.id}
-					item={item}
-					onPatchName={onPatchName}
-					onScan={onScan}
-					onRemove={onRemove}
-				/>
+				<DraftRow key={item.id} item={item} onPatchName={onPatchName} onScan={onScan} onRemove={onRemove} />
 			))}
 		</div>
 	);
@@ -490,7 +379,7 @@ function DraftRow({
 }) {
 	const id = useId();
 	const { scan, created } = item;
-	const scanRunning = scan === 'running';
+	const scanRunning = scan === "running";
 	const fieldsDisabled = scanRunning || created;
 	const error = item.scanError || item.createError;
 
@@ -499,19 +388,11 @@ function DraftRow({
 			data-testid="bulk-draft-row"
 			data-scan={scan}
 			data-created={created || undefined}
-			className={cn(
-				'flex gap-3 rounded-xl border p-3',
-				created && 'border-brand/40 bg-brand-subtle/30',
-				item.createError && 'border-destructive/40',
-			)}
+			className={cn("flex gap-3 rounded-xl border p-3", created && "border-brand/40 bg-brand-subtle/30", item.createError && "border-destructive/40")}
 		>
 			<div className="relative aspect-square w-20 shrink-0 overflow-hidden rounded-lg bg-surface-sunken sm:w-24">
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img
-					src={item.previewUrl}
-					alt=""
-					className="size-full object-contain"
-				/>
+				<img src={item.previewUrl} alt="" className="size-full object-contain" />
 				{created && (
 					<div className="absolute inset-0 grid place-content-center bg-background/60">
 						<CheckCircle2 className="size-5 text-brand" />
@@ -543,36 +424,20 @@ function DraftRow({
 							title="Scan"
 							data-testid="bulk-row-scan"
 						>
-							{scanRunning ? (
-								<Loader2 className="animate-spin" />
-							) : scan === 'done' ? (
-								<Check />
-							) : (
-								<ScanLine />
-							)}
+							{scanRunning ? <Loader2 className="animate-spin" /> : scan === "done" ? <Check /> : <ScanLine />}
 						</Button>
 					</div>
 				</div>
 				<div className="flex items-center justify-between gap-2">
 					{error ? (
-						<span
-							className="flex items-center gap-1 text-xs text-destructive"
-							data-testid="bulk-row-error"
-						>
+						<span className="flex items-center gap-1 text-xs text-destructive" data-testid="bulk-row-error">
 							<AlertCircle className="size-3.5" /> {error}
 						</span>
 					) : (
 						<span />
 					)}
 					{!created && (
-						<Button
-							type="button"
-							size="icon-sm"
-							variant="ghost"
-							onClick={() => onRemove(item.id)}
-							aria-label="Remove draft"
-							data-testid="bulk-draft-remove"
-						>
+						<Button type="button" size="icon-sm" variant="ghost" onClick={() => onRemove(item.id)} aria-label="Remove draft" data-testid="bulk-draft-remove">
 							<X />
 						</Button>
 					)}

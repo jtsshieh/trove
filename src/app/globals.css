@@ -1,6 +1,6 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 /* Hover-capable pointers only (so hover-reveal affordances don't get stuck
@@ -179,16 +179,16 @@
 	/* Native-app feel: interactive elements keep the default arrow cursor
 	   instead of the pointer hand. */
 	button,
-	[role='button'],
+	[role="button"],
 	a,
 	label,
 	summary,
 	select,
-	[role='tab'],
-	[role='option'],
-	[role='menuitem'],
-	[role='switch'],
-	[role='checkbox'] {
+	[role="tab"],
+	[role="option"],
+	[role="menuitem"],
+	[role="switch"],
+	[role="checkbox"] {
 		cursor: default;
 	}
 	/* Native-app feel: text isn't selectable by default. Set directly on every
@@ -196,13 +196,13 @@
 	   user-select). `:where()` keeps specificity at 0 so the opt-ins below win.
 	   Real text inputs — and anything tagged `.select-text` — stay selectable so
 	   typing and copy-out still work. */
-	*:where(:not(input):not(textarea):not([contenteditable='true'])) {
+	*:where(:not(input):not(textarea):not([contenteditable="true"])) {
 		-webkit-user-select: none;
 		user-select: none;
 	}
 	input,
 	textarea,
-	[contenteditable='true'],
+	[contenteditable="true"],
 	.select-text,
 	.select-text * {
 		-webkit-user-select: text;

@@ -1,8 +1,8 @@
-import path from 'node:path';
+import path from "node:path";
 
-import { Piscina } from 'piscina';
+import { Piscina } from "piscina";
 
-import type { ImageResult, ImageTask } from '@/lib/image-tasks';
+import type { ImageResult, ImageTask } from "@/lib/image-tasks";
 
 // Trace anchor — NEVER executed. The worker (workers/image-worker.ts) imports
 // these at runtime, but it lives outside Next's module graph, so without a
@@ -11,9 +11,9 @@ import type { ImageResult, ImageTask } from '@/lib/image-tasks';
 // @huggingface/jinja, …). The env guard is never set, so the heavy native libs
 // load only inside the worker thread, never in this main process. This
 // reproduces the dependency trace the route handlers produced before the move.
-if (process.env.__TRACE_IMAGE_WORKER_DEPS__ === '1') {
-	void import('onnxruntime-node');
-	void import('@huggingface/transformers');
+if (process.env.__TRACE_IMAGE_WORKER_DEPS__ === "1") {
+	void import("onnxruntime-node");
+	void import("@huggingface/transformers");
 }
 
 /**
@@ -28,10 +28,7 @@ if (process.env.__TRACE_IMAGE_WORKER_DEPS__ === '1') {
 const MAX_THREADS = Math.max(1, Number(process.env.IMAGE_WORKER_THREADS ?? 1) || 1);
 // Keep a worker (and its loaded models) warm through an editing session, then let
 // it exit so the ~hundreds of MB of model memory is reclaimed when idle.
-const IDLE_TIMEOUT_MS = Math.max(
-	0,
-	Number(process.env.IMAGE_WORKER_IDLE_MS ?? 5 * 60_000) || 0,
-);
+const IDLE_TIMEOUT_MS = Math.max(0, Number(process.env.IMAGE_WORKER_IDLE_MS ?? 5 * 60_000) || 0);
 // Backpressure: with one worker doing one task at a time, a deep queue would just
 // blow past the route's maxDuration. Reject early so the route fast-fails (503).
 const MAX_QUEUE = Math.max(1, Number(process.env.IMAGE_WORKER_MAX_QUEUE ?? 8) || 1);
@@ -46,7 +43,7 @@ const globalForPool = globalThis as unknown as {
 function getPool(): Piscina<ImageTask, ImageResult> {
 	if (!globalForPool.imagePool) {
 		globalForPool.imagePool = new Piscina<ImageTask, ImageResult>({
-			filename: path.join(process.cwd(), 'workers', 'image-worker.ts'),
+			filename: path.join(process.cwd(), "workers", "image-worker.ts"),
 			maxThreads: MAX_THREADS,
 			minThreads: 0,
 			concurrentTasksPerWorker: 1,
@@ -57,16 +54,10 @@ function getPool(): Piscina<ImageTask, ImageResult> {
 	return globalForPool.imagePool;
 }
 
-export function runRemoveBackground(
-	input: Uint8Array,
-	keepMask?: Uint8Array,
-): Promise<ImageResult> {
-	return getPool().run({ kind: 'remove-background', input, keepMask });
+export function runRemoveBackground(input: Uint8Array, keepMask?: Uint8Array): Promise<ImageResult> {
+	return getPool().run({ kind: "remove-background", input, keepMask });
 }
 
-export function runInpaint(
-	input: Uint8Array,
-	mask: Uint8Array,
-): Promise<ImageResult> {
-	return getPool().run({ kind: 'inpaint', input, mask });
+export function runInpaint(input: Uint8Array, mask: Uint8Array): Promise<ImageResult> {
+	return getPool().run({ kind: "inpaint", input, mask });
 }

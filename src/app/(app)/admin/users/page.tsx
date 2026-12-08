@@ -1,7 +1,7 @@
-import { getCurrentUserSafe } from '@/lib/auth';
-import { getAllUsers } from '@/lib/domains/admin/users';
+import { getCurrentUserSafe } from "@/lib/auth";
+import { getAllUsers } from "@/lib/domains/admin/users";
 
-import { UsersManager } from './users-manager';
+import { UsersManager } from "./users-manager";
 
 export default async function AdminUsersPage() {
 	const me = await getCurrentUserSafe();

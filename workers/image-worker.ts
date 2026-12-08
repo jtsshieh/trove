@@ -14,13 +14,13 @@
  * Models are loaded lazily and cached for the life of the worker; with the pool's
  * idleTimeout the worker (and its model memory) is reclaimed when editing stops.
  */
-import { existsSync } from 'node:fs';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
 
-import sharp from 'sharp';
+import sharp from "sharp";
 
-import type { ImageResult, ImageTask } from '@/lib/image-tasks';
+import type { ImageResult, ImageTask } from "@/lib/image-tasks";
 
 // Cap ONNX threading so a single inference doesn't saturate every core — the
 // target NAS is a 2-core box that must keep serving pages during inference.
@@ -33,24 +33,21 @@ const ORT_THREADS = Math.max(1, Number(process.env.IMAGE_ORT_THREADS ?? 1) || 1)
 
 let sessionPromise:
 	| Promise<{
-			ort: typeof import('onnxruntime-node');
-			session: import('onnxruntime-node').InferenceSession;
+			ort: typeof import("onnxruntime-node");
+			session: import("onnxruntime-node").InferenceSession;
 	  }>
 	| undefined;
 
 // Carve's LaMa ONNX export (fp32). Override with LAMA_MODEL_URL, or point
 // LAMA_MODEL_PATH at a pre-downloaded local file to skip the fetch entirely.
-const MODEL_URL =
-	process.env.LAMA_MODEL_URL ??
-	'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx';
+const MODEL_URL = process.env.LAMA_MODEL_URL ?? "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
 
 async function resolveModelPath(): Promise<string> {
 	const explicit = process.env.LAMA_MODEL_PATH;
 	if (explicit) return explicit;
 
-	const dir =
-		process.env.LAMA_CACHE_DIR ?? path.join(process.cwd(), '.cache', 'lama');
-	const file = path.join(dir, 'lama.onnx');
+	const dir = process.env.LAMA_CACHE_DIR ?? path.join(process.cwd(), ".cache", "lama");
+	const file = path.join(dir, "lama.onnx");
 	if (existsSync(file)) return file;
 
 	await fs.mkdir(dir, { recursive: true });
@@ -65,15 +62,12 @@ async function resolveModelPath(): Promise<string> {
 async function loadSession() {
 	if (!sessionPromise) {
 		sessionPromise = (async () => {
-			const ort = await import('onnxruntime-node');
-			const session = await ort.InferenceSession.create(
-				await resolveModelPath(),
-				{
-					intraOpNumThreads: ORT_THREADS,
-					interOpNumThreads: 1,
-					executionMode: 'sequential',
-				},
-			);
+			const ort = await import("onnxruntime-node");
+			const session = await ort.InferenceSession.create(await resolveModelPath(), {
+				intraOpNumThreads: ORT_THREADS,
+				interOpNumThreads: 1,
+				executionMode: "sequential",
+			});
 			return { ort, session };
 		})();
 	}
@@ -81,7 +75,7 @@ async function loadSession() {
 }
 
 /** Tensor inputs as `{ name, shape }`, dropping any non-tensor metadata. */
-function tensorInputs(session: import('onnxruntime-node').InferenceSession) {
+function tensorInputs(session: import("onnxruntime-node").InferenceSession) {
 	const out: { name: string; shape: ReadonlyArray<number | string> }[] = [];
 	for (const m of session.inputMetadata) {
 		if (m.isTensor) out.push({ name: m.name, shape: m.shape });
@@ -94,28 +88,17 @@ function tensorInputs(session: import('onnxruntime-node').InferenceSession) {
  * expected spatial size. LaMa needs H/W as multiples of 8; symbolic (dynamic) dims
  * fall back to LAMA_SIZE (default 512, the size Carve's export was traced at).
  */
-function describeModel(session: import('onnxruntime-node').InferenceSession) {
+function describeModel(session: import("onnxruntime-node").InferenceSession) {
 	const tensors = tensorInputs(session);
-	const fallback = Math.max(
-		64,
-		Math.round(Number(process.env.LAMA_SIZE ?? 512) / 8) * 8,
-	);
-	const dim = (v: number | string | undefined) =>
-		typeof v === 'number' && v > 0 ? v : fallback;
+	const fallback = Math.max(64, Math.round(Number(process.env.LAMA_SIZE ?? 512) / 8) * 8);
+	const dim = (v: number | string | undefined) => (typeof v === "number" && v > 0 ? v : fallback);
 
-	const image =
-		tensors.find((t) => t.shape[1] === 3) ??
-		tensors.find((t) => t.name.toLowerCase().includes('image')) ??
-		tensors[0];
-	const mask =
-		tensors.find((t) => t.shape[1] === 1) ??
-		tensors.find((t) => t.name.toLowerCase().includes('mask')) ??
-		tensors[1] ??
-		tensors[0];
+	const image = tensors.find((t) => t.shape[1] === 3) ?? tensors.find((t) => t.name.toLowerCase().includes("image")) ?? tensors[0];
+	const mask = tensors.find((t) => t.shape[1] === 1) ?? tensors.find((t) => t.name.toLowerCase().includes("mask")) ?? tensors[1] ?? tensors[0];
 
 	return {
-		imageName: image?.name ?? 'image',
-		maskName: mask?.name ?? 'mask',
+		imageName: image?.name ?? "image",
+		maskName: mask?.name ?? "mask",
 		height: dim(image?.shape[2]),
 		width: dim(image?.shape[3]),
 	};
@@ -131,14 +114,11 @@ async function inpaint(input: Uint8Array, maskInput: Uint8Array): Promise<Buffer
 	// there's nothing to gain from compositing at full phone-camera resolution.
 	// `.rotate()` bakes in EXIF orientation so the mask (painted on the displayed,
 	// already-upright image) lines up with the pixels — same lesson as RMBG.
-	const base = await sharp(input)
-		.rotate()
-		.resize(1024, 1024, { fit: 'inside', withoutEnlargement: true })
-		.toBuffer();
+	const base = await sharp(input).rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).toBuffer();
 	const meta = await sharp(base).metadata();
 	const baseW = meta.width ?? 0;
 	const baseH = meta.height ?? 0;
-	if (!baseW || !baseH) throw new Error('inpaint: could not read image size');
+	if (!baseW || !baseH) throw new Error("inpaint: could not read image size");
 
 	const mw = model.width;
 	const mh = model.height;
@@ -147,11 +127,7 @@ async function inpaint(input: Uint8Array, maskInput: Uint8Array): Promise<Buffer
 	// Image → CHW float. LaMa's standard preprocessing normalizes to [0, 1]; a few
 	// exports want raw [0, 255] instead — set LAMA_IMAGE_DIV=1 if output looks washed.
 	const div = Number(process.env.LAMA_IMAGE_DIV ?? 255) || 255;
-	const rgb = await sharp(base)
-		.resize(mw, mh, { fit: 'fill' })
-		.flatten({ background: '#ffffff' })
-		.raw()
-		.toBuffer();
+	const rgb = await sharp(base).resize(mw, mh, { fit: "fill" }).flatten({ background: "#ffffff" }).raw().toBuffer();
 	const imgData = new Float32Array(3 * mp);
 	for (let i = 0; i < mp; i++) {
 		imgData[i] = rgb[i * 3] / div;
@@ -160,18 +136,13 @@ async function inpaint(input: Uint8Array, maskInput: Uint8Array): Promise<Buffer
 	}
 
 	// Mask → 1×1×H×W float, binarized (white painted = erase = 1).
-	const maskRaw = await sharp(maskInput)
-		.resize(mw, mh, { fit: 'fill' })
-		.removeAlpha()
-		.greyscale()
-		.raw()
-		.toBuffer();
+	const maskRaw = await sharp(maskInput).resize(mw, mh, { fit: "fill" }).removeAlpha().greyscale().raw().toBuffer();
 	const maskData = new Float32Array(mp);
 	for (let i = 0; i < mp; i++) maskData[i] = maskRaw[i] > 127 ? 1 : 0;
 
-	const feeds: Record<string, import('onnxruntime-node').Tensor> = {
-		[model.imageName]: new ort.Tensor('float32', imgData, [1, 3, mh, mw]),
-		[model.maskName]: new ort.Tensor('float32', maskData, [1, 1, mh, mw]),
+	const feeds: Record<string, import("onnxruntime-node").Tensor> = {
+		[model.imageName]: new ort.Tensor("float32", imgData, [1, 3, mh, mw]),
+		[model.maskName]: new ort.Tensor("float32", maskData, [1, 1, mh, mw]),
 	};
 	const result = await session.run(feeds);
 	const outTensor = result[session.outputNames[0]];
@@ -192,22 +163,13 @@ async function inpaint(input: Uint8Array, maskInput: Uint8Array): Promise<Buffer
 	// Composite only the masked pixels back over the full-res base so untouched
 	// areas keep their original sharpness. A soft (blurred) mask feathers the seam.
 	const filled = await sharp(outRgb, { raw: { width: mw, height: mh, channels: 3 } })
-		.resize(baseW, baseH, { fit: 'fill' })
+		.resize(baseW, baseH, { fit: "fill" })
 		.raw()
 		.toBuffer();
 	// Flatten transparency onto white (not the black that `removeAlpha` leaves) so
 	// inpainting a cutout never bleeds black into the result.
-	const baseRgb = await sharp(base)
-		.flatten({ background: '#ffffff' })
-		.raw()
-		.toBuffer();
-	const alpha = await sharp(maskInput)
-		.resize(baseW, baseH, { fit: 'fill' })
-		.removeAlpha()
-		.greyscale()
-		.blur(2)
-		.raw()
-		.toBuffer();
+	const baseRgb = await sharp(base).flatten({ background: "#ffffff" }).raw().toBuffer();
+	const alpha = await sharp(maskInput).resize(baseW, baseH, { fit: "fill" }).removeAlpha().greyscale().blur(2).raw().toBuffer();
 
 	const composed = Buffer.alloc(baseW * baseH * 3);
 	for (let i = 0; i < baseW * baseH; i++) {
@@ -227,17 +189,13 @@ async function inpaint(input: Uint8Array, maskInput: Uint8Array): Promise<Buffer
 // Background removal (BRIA RMBG via @huggingface/transformers)
 // ---------------------------------------------------------------------------
 
-let pipelinePromise:
-	| Promise<{ model: any; processor: any; RawImage: any }>
-	| undefined;
+let pipelinePromise: Promise<{ model: any; processor: any; RawImage: any }> | undefined;
 
 async function loadPipeline() {
 	if (!pipelinePromise) {
 		pipelinePromise = (async () => {
-			const { AutoModel, AutoProcessor, RawImage } = await import(
-				'@huggingface/transformers'
-			);
-			const id = process.env.RMBG_MODEL ?? 'briaai/RMBG-1.4';
+			const { AutoModel, AutoProcessor, RawImage } = await import("@huggingface/transformers");
+			const id = process.env.RMBG_MODEL ?? "briaai/RMBG-1.4";
 			const model = await AutoModel.from_pretrained(id, {
 				session_options: {
 					intraOpNumThreads: ORT_THREADS,
@@ -251,10 +209,7 @@ async function loadPipeline() {
 	return pipelinePromise;
 }
 
-async function removeBackground(
-	input: Uint8Array,
-	keepMask?: Uint8Array,
-): Promise<Buffer> {
+async function removeBackground(input: Uint8Array, keepMask?: Uint8Array): Promise<Buffer> {
 	const { model, processor, RawImage } = await loadPipeline();
 
 	// Normalize EXIF orientation FIRST: physically rotate to upright and strip the
@@ -267,9 +222,7 @@ async function removeBackground(
 	const image = await RawImage.fromBlob(new Blob([new Uint8Array(upright)]));
 	const { pixel_values } = await processor(image);
 	const { output } = await model({ input: pixel_values });
-	const mask = await RawImage.fromTensor(
-		output[0].mul(255).to('uint8'),
-	).resize(image.width, image.height);
+	const mask = await RawImage.fromTensor(output[0].mul(255).to("uint8")).resize(image.width, image.height);
 
 	const width: number = image.width;
 	const height: number = image.height;
@@ -326,23 +279,14 @@ async function removeBackground(
 	const kept = new Set<number>();
 	if (best) kept.add(best);
 	if (keepMask) {
-		const keep = await sharp(keepMask)
-			.resize(width, height, { fit: 'fill' })
-			.removeAlpha()
-			.greyscale()
-			.raw()
-			.toBuffer();
+		const keep = await sharp(keepMask).resize(width, height, { fit: "fill" }).removeAlpha().greyscale().raw().toBuffer();
 		for (let i = 0; i < N; i++) {
 			if (keep[i] > 127 && fg[i]) kept.add(label[i]);
 		}
 	}
 	for (let i = 0; i < N; i++) if (!kept.has(label[i])) mask.data[i] = 0;
 
-	const rgb = await sharp(upright)
-		.resize(width, height, { fit: 'fill' })
-		.removeAlpha()
-		.raw()
-		.toBuffer();
+	const rgb = await sharp(upright).resize(width, height, { fit: "fill" }).removeAlpha().raw().toBuffer();
 
 	const rgba = Buffer.alloc(width * height * 4);
 	for (let i = 0; i < width * height; i++) {
@@ -352,7 +296,9 @@ async function removeBackground(
 		rgba[i * 4 + 3] = mask.data[i];
 	}
 
-	return sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+	return sharp(rgba, { raw: { width, height, channels: 4 } })
+		.png()
+		.toBuffer();
 }
 
 // ---------------------------------------------------------------------------
@@ -361,9 +307,9 @@ async function removeBackground(
 
 export default async function run(task: ImageTask): Promise<ImageResult> {
 	switch (task.kind) {
-		case 'inpaint':
+		case "inpaint":
 			return inpaint(task.input, task.mask);
-		case 'remove-background':
+		case "remove-background":
 			return removeBackground(task.input, task.keepMask);
 	}
 }

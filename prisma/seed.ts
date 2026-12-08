@@ -1,12 +1,12 @@
-import 'dotenv/config';
+import "dotenv/config";
 
-import { PrismaPg } from '@prisma/adapter-pg';
-import { hash } from 'argon2';
-import { startOfDay } from 'date-fns';
-import { LexoRank } from 'lexorank';
+import { PrismaPg } from "@prisma/adapter-pg";
+import { hash } from "argon2";
+import { startOfDay } from "date-fns";
+import { LexoRank } from "lexorank";
 
-import { essentialItemFk } from '../src/app/(app)/trips/[tripId]/_data/essential-item';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { essentialItemFk } from "../src/app/(app)/trips/[tripId]/_data/essential-item";
+import { PrismaClient } from "../src/generated/prisma/client";
 import {
 	BathroomForm,
 	BathroomNature,
@@ -18,7 +18,7 @@ import {
 	LuggageKind,
 	ProvisionSection,
 	UserRole,
-} from '../src/generated/prisma/enums';
+} from "../src/generated/prisma/enums";
 
 const prisma = new PrismaClient({
 	adapter: new PrismaPg(process.env.DATABASE_URL!),
@@ -26,48 +26,48 @@ const prisma = new PrismaClient({
 
 const clothingTypes: { name: string; category: ClothingCategory }[] = [
 	// Tops
-	{ name: 'T-shirt', category: ClothingCategory.Top },
-	{ name: 'Long Sleeve Shirt', category: ClothingCategory.Top },
-	{ name: 'Tank Top', category: ClothingCategory.Top },
-	{ name: 'Polo', category: ClothingCategory.Top },
-	{ name: 'Dress Shirt', category: ClothingCategory.Top },
-	{ name: 'Flannel', category: ClothingCategory.Top },
-	{ name: 'Hoodie', category: ClothingCategory.Top },
-	{ name: 'Sweater', category: ClothingCategory.Top },
-	{ name: 'Sweatshirt', category: ClothingCategory.Top },
-	{ name: 'Jacket', category: ClothingCategory.Top },
-	{ name: 'Coat', category: ClothingCategory.Top },
+	{ name: "T-shirt", category: ClothingCategory.Top },
+	{ name: "Long Sleeve Shirt", category: ClothingCategory.Top },
+	{ name: "Tank Top", category: ClothingCategory.Top },
+	{ name: "Polo", category: ClothingCategory.Top },
+	{ name: "Dress Shirt", category: ClothingCategory.Top },
+	{ name: "Flannel", category: ClothingCategory.Top },
+	{ name: "Hoodie", category: ClothingCategory.Top },
+	{ name: "Sweater", category: ClothingCategory.Top },
+	{ name: "Sweatshirt", category: ClothingCategory.Top },
+	{ name: "Jacket", category: ClothingCategory.Top },
+	{ name: "Coat", category: ClothingCategory.Top },
 	// Bottoms
-	{ name: 'Jeans', category: ClothingCategory.Bottom },
-	{ name: 'Chinos', category: ClothingCategory.Bottom },
-	{ name: 'Dress Pants', category: ClothingCategory.Bottom },
-	{ name: 'Shorts', category: ClothingCategory.Bottom },
-	{ name: 'Sweatpants', category: ClothingCategory.Bottom },
-	{ name: 'Joggers', category: ClothingCategory.Bottom },
-	{ name: 'Leggings', category: ClothingCategory.Bottom },
-	{ name: 'Skirt', category: ClothingCategory.Bottom },
+	{ name: "Jeans", category: ClothingCategory.Bottom },
+	{ name: "Chinos", category: ClothingCategory.Bottom },
+	{ name: "Dress Pants", category: ClothingCategory.Bottom },
+	{ name: "Shorts", category: ClothingCategory.Bottom },
+	{ name: "Sweatpants", category: ClothingCategory.Bottom },
+	{ name: "Joggers", category: ClothingCategory.Bottom },
+	{ name: "Leggings", category: ClothingCategory.Bottom },
+	{ name: "Skirt", category: ClothingCategory.Bottom },
 	// Accessories
-	{ name: 'Socks', category: ClothingCategory.Accessory },
-	{ name: 'Underwear', category: ClothingCategory.Accessory },
-	{ name: 'Hat', category: ClothingCategory.Accessory },
-	{ name: 'Beanie', category: ClothingCategory.Accessory },
-	{ name: 'Belt', category: ClothingCategory.Accessory },
-	{ name: 'Scarf', category: ClothingCategory.Accessory },
-	{ name: 'Gloves', category: ClothingCategory.Accessory },
-	{ name: 'Tie', category: ClothingCategory.Accessory },
-	{ name: 'Sunglasses', category: ClothingCategory.Accessory },
+	{ name: "Socks", category: ClothingCategory.Accessory },
+	{ name: "Underwear", category: ClothingCategory.Accessory },
+	{ name: "Hat", category: ClothingCategory.Accessory },
+	{ name: "Beanie", category: ClothingCategory.Accessory },
+	{ name: "Belt", category: ClothingCategory.Accessory },
+	{ name: "Scarf", category: ClothingCategory.Accessory },
+	{ name: "Gloves", category: ClothingCategory.Accessory },
+	{ name: "Tie", category: ClothingCategory.Accessory },
+	{ name: "Sunglasses", category: ClothingCategory.Accessory },
 ];
 
-const brands = ['Uniqlo', 'Nike', 'Adidas', 'Patagonia', 'Away', "Levi's"];
+const brands = ["Uniqlo", "Nike", "Adidas", "Patagonia", "Away", "Levi's"];
 
 export async function runSeed() {
-	const password = await hash('jtsshieh');
+	const password = await hash("jtsshieh");
 	const user = await prisma.user.upsert({
-		where: { username: 'jtsshieh' },
+		where: { username: "jtsshieh" },
 		update: { password, role: UserRole.ADMIN },
-		create: { username: 'jtsshieh', password, role: UserRole.ADMIN },
+		create: { username: "jtsshieh", password, role: UserRole.ADMIN },
 	});
-	console.log('seeded dev user (jtsshieh)');
+	console.log("seeded dev user (jtsshieh)");
 
 	// Brands + clothing types are now per-user — create them owned by the dev user.
 	for (const type of clothingTypes) {
@@ -100,12 +100,7 @@ export async function runSeed() {
 			}))
 		);
 	}
-	async function ensureContainer(
-		name: string,
-		type: ContainerType,
-		order: string,
-		quantity = 1,
-	) {
+	async function ensureContainer(name: string, type: ContainerType, order: string, quantity = 1) {
 		const found = await prisma.container.findFirst({
 			where: { userId: user.id, name },
 		});
@@ -122,9 +117,7 @@ export async function runSeed() {
 		const existing = await prisma.brand.findUnique({
 			where: { userId_name: { userId: user.id, name } },
 		});
-		const domains = existing
-			? Array.from(new Set([...existing.domains, domain]))
-			: [domain];
+		const domains = existing ? Array.from(new Set([...existing.domains, domain])) : [domain];
 		return prisma.brand.upsert({
 			where: { userId_name: { userId: user.id, name } },
 			update: { domains },
@@ -134,12 +127,7 @@ export async function runSeed() {
 	// Manual wardrobe order is a single per-user lexorank scope; seed pieces get
 	// incrementing ranks in creation order so drag-to-reorder has well-spaced values.
 	let clothingRank = LexoRank.middle();
-	async function ensureClothing(c: {
-		brandName: string;
-		typeName: string;
-		color: string;
-		quantity?: number;
-	}) {
+	async function ensureClothing(c: { brandName: string; typeName: string; color: string; quantity?: number }) {
 		const found = await prisma.clothing.findFirst({
 			where: {
 				userId: user.id,
@@ -174,21 +162,12 @@ export async function runSeed() {
 
 	let lr = LexoRank.middle();
 	// Carry-on owns 3 so the trip can hold multiple Carry-on suitcases (quantity flow).
-	await ensureLuggage('Carry-on', (lr = lr.genNext()).toString(), 3);
-	await ensureLuggage('Weekender Duffel', (lr = lr.genNext()).toString());
+	await ensureLuggage("Carry-on", (lr = lr.genNext()).toString(), 3);
+	await ensureLuggage("Weekender Duffel", (lr = lr.genNext()).toString());
 	let cr = LexoRank.middle();
-	await ensureContainer(
-		'Toiletry Pouch',
-		ContainerType.Essentials,
-		(cr = cr.genNext()).toString(),
-	);
+	await ensureContainer("Toiletry Pouch", ContainerType.Essentials, (cr = cr.genNext()).toString());
 	// Packing Cube owns 3 so the trip can hold multiple Packing Cubes (quantity flow).
-	await ensureContainer(
-		'Packing Cube',
-		ContainerType.Clothes,
-		(cr = cr.genNext()).toString(),
-		3,
-	);
+	await ensureContainer("Packing Cube", ContainerType.Clothes, (cr = cr.genNext()).toString(), 3);
 
 	// ——— Bathroom catalog ———
 	// Each catalog kind owns a per-user lexorank scope so its app grid renders in a
@@ -220,12 +199,7 @@ export async function runSeed() {
 			},
 		});
 	}
-	async function ensureBathroomVariant(v: {
-		productId: string;
-		label: string;
-		capacityMl?: number;
-		order: string;
-	}) {
+	async function ensureBathroomVariant(v: { productId: string; label: string; capacityMl?: number; order: string }) {
 		const found = await prisma.bathroomVariant.findFirst({
 			where: { productId: v.productId, label: v.label },
 		});
@@ -245,21 +219,21 @@ export async function runSeed() {
 	// Shampoo: a consumable liquid with a full-size (over-100mL) + a travel variant.
 	// The full-size variant gets a batch that spawns InStock units.
 	const shampoo = await ensureBathroomProduct({
-		name: 'Shampoo',
+		name: "Shampoo",
 		nature: BathroomNature.Consumable,
 		form: BathroomForm.Liquid,
-		brandName: 'Aesop',
+		brandName: "Aesop",
 	});
 	let shampooVariantRank = LexoRank.middle();
 	const shampooFull = await ensureBathroomVariant({
 		productId: shampoo.id,
-		label: '250 mL',
+		label: "250 mL",
 		capacityMl: 250,
 		order: (shampooVariantRank = shampooVariantRank.genNext()).toString(),
 	});
 	await ensureBathroomVariant({
 		productId: shampoo.id,
-		label: '100 mL Travel',
+		label: "100 mL Travel",
 		capacityMl: 100,
 		order: (shampooVariantRank = shampooVariantRank.genNext()).toString(),
 	});
@@ -283,25 +257,25 @@ export async function runSeed() {
 
 	// Toothbrush: an appliance (durable device, no form/liquid tracking).
 	const toothbrush = await ensureBathroomProduct({
-		name: 'Toothbrush',
+		name: "Toothbrush",
 		nature: BathroomNature.Appliance,
 	});
 	let toothbrushVariantRank = LexoRank.middle();
 	await ensureBathroomVariant({
 		productId: toothbrush.id,
-		label: 'Standard',
+		label: "Standard",
 		order: (toothbrushVariantRank = toothbrushVariantRank.genNext()).toString(),
 	});
 
 	// Bath Towel: a launderable item with a single unit set Dirty (mid clean/dirty cycle).
 	const towel = await ensureBathroomProduct({
-		name: 'Bath Towel',
+		name: "Bath Towel",
 		nature: BathroomNature.Launderable,
 	});
 	let towelVariantRank = LexoRank.middle();
 	const towelVariant = await ensureBathroomVariant({
 		productId: towel.id,
-		label: 'Bath',
+		label: "Bath",
 		order: (towelVariantRank = towelVariantRank.genNext()).toString(),
 	});
 	const towelUnitCount = await prisma.bathroomUnit.count({
@@ -319,11 +293,7 @@ export async function runSeed() {
 
 	// ——— Electronics catalog ———
 	let electronicRank = LexoRank.middle();
-	async function ensureElectronic(e: {
-		name: string;
-		kind: (typeof ElectronicKind)[keyof typeof ElectronicKind];
-		brandName?: string;
-	}) {
+	async function ensureElectronic(e: { name: string; kind: (typeof ElectronicKind)[keyof typeof ElectronicKind]; brandName?: string }) {
 		const found = await prisma.electronic.findFirst({
 			where: { userId: user.id, name: e.name },
 		});
@@ -344,14 +314,14 @@ export async function runSeed() {
 		});
 	}
 	const charger = await ensureElectronic({
-		name: 'Phone Charger',
+		name: "Phone Charger",
 		kind: ElectronicKind.Cable,
-		brandName: 'Anker',
+		brandName: "Anker",
 	});
 	const ipad = await ensureElectronic({
-		name: 'iPad',
+		name: "iPad",
 		kind: ElectronicKind.Device,
-		brandName: 'Apple',
+		brandName: "Apple",
 	});
 	// Associate the charger (accessory) with the iPad (device).
 	await prisma.electronicLink.upsert({
@@ -379,44 +349,44 @@ export async function runSeed() {
 			}))
 		);
 	}
-	await ensureDocument('Passport');
-	await ensureDocument('Insurance card');
+	await ensureDocument("Passport");
+	await ensureDocument("Insurance card");
 
 	const hoodie = await ensureClothing({
-		brandName: 'Uniqlo',
-		typeName: 'Hoodie',
-		color: 'Black',
+		brandName: "Uniqlo",
+		typeName: "Hoodie",
+		color: "Black",
 	});
 	const tee = await ensureClothing({
-		brandName: 'Uniqlo',
-		typeName: 'T-shirt',
-		color: 'White',
+		brandName: "Uniqlo",
+		typeName: "T-shirt",
+		color: "White",
 	});
 	const jeans = await ensureClothing({
 		brandName: "Levi's",
-		typeName: 'Jeans',
-		color: 'Blue',
+		typeName: "Jeans",
+		color: "Blue",
 	});
 	await ensureClothing({
-		brandName: 'Uniqlo',
-		typeName: 'Chinos',
-		color: 'Beige',
+		brandName: "Uniqlo",
+		typeName: "Chinos",
+		color: "Beige",
 	});
 	// A 2nd Chinos so the wardrobe + trip closet panel have same-type items whose
 	// manual order can be reordered and verified (Chinos avoids the count assertions
 	// other specs make on Hoodie/T-shirt/Jeans).
 	await ensureClothing({
-		brandName: 'Uniqlo',
-		typeName: 'Chinos',
-		color: 'Gray',
+		brandName: "Uniqlo",
+		typeName: "Chinos",
+		color: "Gray",
 	});
 	const socks = await ensureClothing({
-		brandName: 'Nike',
-		typeName: 'Socks',
-		color: 'White',
+		brandName: "Nike",
+		typeName: "Socks",
+		color: "White",
 		quantity: 12,
 	});
-	console.log('seeded catalog');
+	console.log("seeded catalog");
 
 	// Reset display prefs to defaults on every (re)seed so e2e runs are deterministic
 	// — without this, a display/piece-size/calendar test's change persists across the
@@ -424,22 +394,22 @@ export async function runSeed() {
 	await prisma.userSettings.upsert({
 		where: { userId: user.id },
 		update: {
-			displayMode: 'Both',
-			defaultProvisionView: 'List',
-			pieceSize: 'Compact',
-			volumeUnit: 'Milliliters',
+			displayMode: "Both",
+			defaultProvisionView: "List",
+			pieceSize: "Compact",
+			volumeUnit: "Milliliters",
 		},
 		create: { userId: user.id },
 	});
 
 	const existingOutfit = await prisma.outfit.findFirst({
-		where: { userId: user.id, name: 'Casual Day' },
+		where: { userId: user.id, name: "Casual Day" },
 	});
 	if (!existingOutfit) {
 		let oi = LexoRank.middle();
 		await prisma.outfit.create({
 			data: {
-				name: 'Casual Day',
+				name: "Casual Day",
 				order: LexoRank.middle().toString(),
 				userId: user.id,
 				items: {
@@ -454,14 +424,14 @@ export async function runSeed() {
 
 	// Trip + a couple of provisions so the boards have draggable data.
 	let trip = await prisma.trip.findFirst({
-		where: { userId: user.id, name: 'Test Trip' },
+		where: { userId: user.id, name: "Test Trip" },
 	});
 	if (!trip) {
 		trip = await prisma.trip.create({
 			data: {
-				name: 'Test Trip',
-				start: new Date('2026-07-01T00:00:00Z'),
-				end: new Date('2026-07-07T00:00:00Z'),
+				name: "Test Trip",
+				start: new Date("2026-07-01T00:00:00Z"),
+				end: new Date("2026-07-07T00:00:00Z"),
 				userId: user.id,
 			},
 		});
@@ -513,7 +483,7 @@ export async function runSeed() {
 				section: ProvisionSection.Universal,
 				day: null,
 				dayOrder: (er = er.genNext()).toString(),
-				...essentialItemFk('Bathroom', shampooFull.id),
+				...essentialItemFk("Bathroom", shampooFull.id),
 			},
 		});
 		await prisma.essentialProvision.create({
@@ -522,7 +492,7 @@ export async function runSeed() {
 				section: ProvisionSection.Universal,
 				day: null,
 				dayOrder: (er = er.genNext()).toString(),
-				...essentialItemFk('Electronic', charger.id),
+				...essentialItemFk("Electronic", charger.id),
 			},
 		});
 
@@ -530,10 +500,10 @@ export async function runSeed() {
 		// boards have cards to pack into. The over-100mL Shampoo gets packed directly
 		// into the carry-on (containerless) to exercise the liquids-compliance flow.
 		const cube = await prisma.container.findFirst({
-			where: { userId: user.id, name: 'Packing Cube' },
+			where: { userId: user.id, name: "Packing Cube" },
 		});
 		const carryOn = await prisma.luggage.findFirst({
-			where: { userId: user.id, name: 'Carry-on' },
+			where: { userId: user.id, name: "Carry-on" },
 		});
 		if (cube) {
 			await prisma.containerProvision.create({
@@ -567,7 +537,7 @@ export async function runSeed() {
 		update: { bringing: 6 },
 		create: { tripId: trip.id, clothingId: socks.id, bringing: 6 },
 	});
-	console.log('seeded outfit + settings + trip + provisions');
+	console.log("seeded outfit + settings + trip + provisions");
 }
 
 // Auto-run only when invoked directly (e.g. `prisma db seed`), not when imported

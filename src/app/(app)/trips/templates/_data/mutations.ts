@@ -1,19 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './api';
-import { templatesKeys } from './queries';
-import type {
-	CreateEssentialGroupInput,
-	EditEssentialGroupInput,
-} from './schemas';
+import * as api from "./api";
+import { templatesKeys } from "./queries";
+import type { CreateEssentialGroupInput, EditEssentialGroupInput } from "./schemas";
 
 function onMutationError(error: unknown) {
-	toast.error(
-		error instanceof ApiError ? error.message : 'Something went wrong',
-	);
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 /** The templates list reflects any group write. */
@@ -27,8 +22,7 @@ function useInvalidateTemplates() {
 export function useCreateEssentialGroup() {
 	const invalidate = useInvalidateTemplates();
 	return useMutation({
-		mutationFn: (input: CreateEssentialGroupInput) =>
-			api.createEssentialGroup(input),
+		mutationFn: (input: CreateEssentialGroupInput) => api.createEssentialGroup(input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -37,8 +31,7 @@ export function useCreateEssentialGroup() {
 export function useEditEssentialGroup() {
 	const invalidate = useInvalidateTemplates();
 	return useMutation({
-		mutationFn: ({ id, input }: { id: string; input: EditEssentialGroupInput }) =>
-			api.editEssentialGroup(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditEssentialGroupInput }) => api.editEssentialGroup(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

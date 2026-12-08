@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { Backpack, GripVertical, X } from 'lucide-react';
-import { TShirt } from '@phosphor-icons/react';
+import { Backpack, GripVertical, X } from "lucide-react";
+import { TShirt } from "@phosphor-icons/react";
 
-import { Sortable } from '@/components/dnd';
-import { ItemDisplay } from '@/components/ui/item-display';
-import type { ItemType, Zone } from '@/lib/dnd/zone';
-import { cn } from '@/lib/utils';
+import { Sortable } from "@/components/dnd";
+import { ItemDisplay } from "@/components/ui/item-display";
+import type { ItemType, Zone } from "@/lib/dnd/zone";
+import { cn } from "@/lib/utils";
 
 /** A clothing or essential provision, normalized for the board (pool + containers). */
 export interface BoardItem {
 	id: string;
-	type: Extract<ItemType, 'clothing' | 'essential'>;
+	type: Extract<ItemType, "clothing" | "essential">;
 	name: string;
 	imageKey?: string | null;
 }
@@ -37,34 +37,28 @@ export function ProvisionTile({
 	 * the mixed Unassigned pool / containerless card pass both so clothing and
 	 * essentials reorder freely past each other.
 	 */
-	accept?: Extract<ItemType, 'clothing' | 'essential'>[];
+	accept?: Extract<ItemType, "clothing" | "essential">[];
 	/** When packed in a container, an explicit unpack-to-pool affordance. */
 	onRemove?: () => void;
 }) {
 	return (
-		<Sortable
-			id={item.id}
-			index={index}
-			type={item.type}
-			zone={zone}
-			accept={accept ?? [item.type]}
-		>
+		<Sortable id={item.id} index={index} type={item.type} zone={zone} accept={accept ?? [item.type]}>
 			{({ ref, isDragging, isDropTarget }) => (
 				<div
 					ref={ref}
 					data-drop-target={isDropTarget || undefined}
 					className={cn(
-						'group/tile relative flex items-center gap-1 rounded-lg bg-card p-1.5 pr-2.5 ring-1 ring-foreground/10',
-						'transition-shadow duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20',
-						isDragging && 'opacity-50',
-						isDropTarget && 'bg-brand-subtle',
+						"group/tile relative flex items-center gap-1 rounded-lg bg-card p-1.5 pr-2.5 ring-1 ring-foreground/10",
+						"transition-shadow duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20",
+						isDragging && "opacity-50",
+						isDropTarget && "bg-brand-subtle",
 					)}
 				>
 					<span
 						aria-hidden
 						className={cn(
-							'flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60',
-							'transition-colors duration-[var(--dur-fast)] hover-hover:hover:text-muted-foreground active:cursor-grabbing',
+							"flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60",
+							"transition-colors duration-[var(--dur-fast)] hover-hover:hover:text-muted-foreground active:cursor-grabbing",
 						)}
 					>
 						<GripVertical className="size-4" />
@@ -73,13 +67,7 @@ export function ProvisionTile({
 						name={item.name}
 						imageKey={item.imageKey}
 						size="panel"
-						fallbackIcon={
-							item.type === 'clothing' ? (
-								<TShirt className="size-1/2 opacity-40" />
-							) : (
-								<Backpack className="size-1/2 opacity-40" />
-							)
-						}
+						fallbackIcon={item.type === "clothing" ? <TShirt className="size-1/2 opacity-40" /> : <Backpack className="size-1/2 opacity-40" />}
 						className="min-w-0 flex-1"
 					/>
 					{onRemove && (

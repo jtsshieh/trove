@@ -1,9 +1,9 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import { fetchBrands } from './api';
+import { fetchBrands } from "./api";
 
 export const brandKeys = {
-	all: ['brands'] as const,
+	all: ["brands"] as const,
 };
 
 export const brandsQueryOptions = queryOptions({

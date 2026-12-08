@@ -1,71 +1,37 @@
-'use client';
+"use client";
 
-import { useQueryClient } from '@tanstack/react-query';
-import {
-	AlertCircle,
-	Check,
-	CheckCircle2,
-	ImageOff,
-	Layers,
-	Loader2,
-	Pencil,
-	ScanLine,
-	Sparkles,
-	Upload,
-	X,
-} from 'lucide-react';
-import {
-	useEffect,
-	useId,
-	useRef,
-	useState,
-	type ChangeEvent,
-	type DragEvent,
-	type RefObject,
-} from 'react';
-import { toast } from 'sonner';
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, Check, CheckCircle2, ImageOff, Layers, Loader2, Pencil, ScanLine, Sparkles, Upload, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
+import { toast } from "sonner";
 
-import { ElectronicKind } from '@/generated/prisma/enums';
+import { ElectronicKind } from "@/generated/prisma/enums";
 
-import { ImageEditorDialog } from '@/components/image-editor-dialog';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
-import { removeImageBackground, uploadImageFile } from '@/lib/image-pipeline';
-import { imageSrc } from '@/lib/images';
-import { cn } from '@/lib/utils';
+import { ImageEditorDialog } from "@/components/image-editor-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { removeImageBackground, uploadImageFile } from "@/lib/image-pipeline";
+import { imageSrc } from "@/lib/images";
+import { cn } from "@/lib/utils";
 
-import { createElectronic, scanElectronicImage } from './_data/api';
-import { electronicsKeys } from './_data/queries';
-import { brandKeys } from '@/app/(app)/closet/clothing/brands/_data/queries';
+import { createElectronic, scanElectronicImage } from "./_data/api";
+import { electronicsKeys } from "./_data/queries";
+import { brandKeys } from "@/app/(app)/closet/clothing/brands/_data/queries";
 
 const KIND_LABELS: Record<ElectronicKind, string> = {
-	[ElectronicKind.Device]: 'Device',
-	[ElectronicKind.Cable]: 'Cable',
-	[ElectronicKind.PowerBank]: 'Power Bank',
-	[ElectronicKind.Accessory]: 'Accessory',
+	[ElectronicKind.Device]: "Device",
+	[ElectronicKind.Cable]: "Cable",
+	[ElectronicKind.PowerBank]: "Power Bank",
+	[ElectronicKind.Accessory]: "Accessory",
 };
 
 /** Independent per-operation state so background removal and scan can run at the
  *  same time on one item and each updates its own slice of the UI. */
-type OpState = 'idle' | 'running' | 'done' | 'error';
+type OpState = "idle" | "running" | "done" | "error";
 
 /** A single dropped photo as it moves through upload → process → create. */
 interface BulkItem {
@@ -88,22 +54,20 @@ interface BulkItem {
 
 interface Draft {
 	name: string;
-	kind: ElectronicKind | '';
+	kind: ElectronicKind | "";
 	brand: string;
 	model: string;
 }
 
 function emptyDraft(): Draft {
-	return { name: '', kind: '', brand: '', model: '' };
+	return { name: "", kind: "", brand: "", model: "" };
 }
 
 /** Overwrite the scannable fields from a fresh suggestion. */
-function applySuggestion(
-	suggestion: Record<string, unknown> | null | undefined,
-): Draft {
+function applySuggestion(suggestion: Record<string, unknown> | null | undefined): Draft {
 	const d = emptyDraft();
 	if (suggestion) {
-		if (typeof suggestion.name === 'string') d.name = suggestion.name;
+		if (typeof suggestion.name === "string") d.name = suggestion.name;
 		if (
 			suggestion.kind === ElectronicKind.Device ||
 			suggestion.kind === ElectronicKind.Cable ||
@@ -112,8 +76,8 @@ function applySuggestion(
 		) {
 			d.kind = suggestion.kind;
 		}
-		if (typeof suggestion.brand === 'string') d.brand = suggestion.brand;
-		if (typeof suggestion.model === 'string') d.model = suggestion.model;
+		if (typeof suggestion.brand === "string") d.brand = suggestion.brand;
+		if (typeof suggestion.model === "string") d.model = suggestion.model;
 	}
 	return d;
 }
@@ -128,7 +92,7 @@ export function BulkAddElectronicsDialog() {
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [items, setItems] = useState<BulkItem[]>([]);
-	const [stage, setStage] = useState<'select' | 'review'>('select');
+	const [stage, setStage] = useState<"select" | "review">("select");
 	const [dragOver, setDragOver] = useState(false);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	// Which operations the "Run on all" button kicks off. Both on by default so the
@@ -156,7 +120,7 @@ export function BulkAddElectronicsDialog() {
 			for (const item of prev) URL.revokeObjectURL(item.previewUrl);
 			return [];
 		});
-		setStage('select');
+		setStage("select");
 		setCreating(false);
 	}
 
@@ -164,21 +128,21 @@ export function BulkAddElectronicsDialog() {
 		if (!fileList) return;
 		const next: BulkItem[] = [];
 		for (const file of Array.from(fileList)) {
-			if (!file.type.startsWith('image/')) continue;
+			if (!file.type.startsWith("image/")) continue;
 			next.push({
 				id: nextId(),
 				file,
 				originalFile: file,
 				previewUrl: URL.createObjectURL(file),
 				imageKey: undefined,
-				bg: 'idle',
-				scan: 'idle',
+				bg: "idle",
+				scan: "idle",
 				created: false,
 				draft: emptyDraft(),
 			});
 		}
 		if (next.length === 0) {
-			toast.error('Drop image files to add them');
+			toast.error("Drop image files to add them");
 			return;
 		}
 		setItems((prev) => [...prev, ...next]);
@@ -186,7 +150,7 @@ export function BulkAddElectronicsDialog() {
 
 	function onSelect(event: ChangeEvent<HTMLInputElement>) {
 		addFiles(event.target.files);
-		event.target.value = '';
+		event.target.value = "";
 	}
 
 	function onDrop(event: DragEvent<HTMLDivElement>) {
@@ -212,16 +176,16 @@ export function BulkAddElectronicsDialog() {
 	// is greyed while this runs. Failures fail their own row.
 	async function removeBgOne(id: string) {
 		const target = itemsRef.current.find((i) => i.id === id);
-		if (!target || target.bg === 'running' || target.created) return;
-		patch(id, (i) => ({ ...i, bg: 'running', bgError: undefined }));
+		if (!target || target.bg === "running" || target.created) return;
+		patch(id, (i) => ({ ...i, bg: "running", bgError: undefined }));
 		let cutout: File;
 		try {
 			cutout = await removeImageBackground(target.originalFile);
 		} catch {
 			patch(id, (i) => ({
 				...i,
-				bg: 'error',
-				bgError: 'Background removal failed. Retry.',
+				bg: "error",
+				bgError: "Background removal failed. Retry.",
 			}));
 			return;
 		}
@@ -233,7 +197,7 @@ export function BulkAddElectronicsDialog() {
 				previewUrl: URL.createObjectURL(cutout),
 				// The image changed, so any uploaded key is stale.
 				imageKey: null,
-				bg: 'done',
+				bg: "done",
 				bgError: undefined,
 			};
 		});
@@ -244,9 +208,9 @@ export function BulkAddElectronicsDialog() {
 	// runs. Failures keep the uploaded photo for manual entry.
 	async function scanOne(id: string) {
 		const target = itemsRef.current.find((i) => i.id === id);
-		if (!target || target.scan === 'running' || target.created) return;
+		if (!target || target.scan === "running" || target.created) return;
 		const fileAtScan = target.file;
-		patch(id, (i) => ({ ...i, scan: 'running', scanError: undefined }));
+		patch(id, (i) => ({ ...i, scan: "running", scanError: undefined }));
 
 		let imageKey: string;
 		try {
@@ -254,25 +218,21 @@ export function BulkAddElectronicsDialog() {
 		} catch {
 			patch(id, (i) => ({
 				...i,
-				scan: 'error',
-				scanError: 'Upload failed. Retry.',
+				scan: "error",
+				scanError: "Upload failed. Retry.",
 			}));
 			return;
 		}
 
 		// Adopt the uploaded key only if the row's image is still the one we scanned —
 		// a parallel background removal may have swapped the file and nulled the key.
-		const keyIfCurrent = (i: BulkItem) =>
-			i.file === fileAtScan ? imageKey : i.imageKey;
+		const keyIfCurrent = (i: BulkItem) => (i.file === fileAtScan ? imageKey : i.imageKey);
 		try {
 			const res = await scanElectronicImage(imageKey);
-			const suggestion = res.suggestion as
-				| Record<string, unknown>
-				| null
-				| undefined;
+			const suggestion = res.suggestion as Record<string, unknown> | null | undefined;
 			patch(id, (i) => ({
 				...i,
-				scan: 'done',
+				scan: "done",
 				scanError: undefined,
 				imageKey: keyIfCurrent(i),
 				draft: applySuggestion(suggestion),
@@ -280,8 +240,8 @@ export function BulkAddElectronicsDialog() {
 		} catch {
 			patch(id, (i) => ({
 				...i,
-				scan: 'error',
-				scanError: 'Scan failed. Fill it in by hand.',
+				scan: "error",
+				scanError: "Scan failed. Fill it in by hand.",
 				imageKey: keyIfCurrent(i),
 			}));
 		}
@@ -326,7 +286,7 @@ export function BulkAddElectronicsDialog() {
 	async function createAll() {
 		const ready = items.filter(isReady);
 		if (ready.length === 0) {
-			toast.error('Fill name and kind on at least one item');
+			toast.error("Fill name and kind on at least one item");
 			return;
 		}
 		setCreating(true);
@@ -356,7 +316,7 @@ export function BulkAddElectronicsDialog() {
 			prev.map((i) => {
 				if (!ready.some((r) => r.id === i.id)) return i;
 				if (failed.has(i.id)) {
-					return { ...i, createError: 'Create failed. Retry.' };
+					return { ...i, createError: "Create failed. Retry." };
 				}
 				return { ...i, created: true, createError: undefined };
 			}),
@@ -368,9 +328,7 @@ export function BulkAddElectronicsDialog() {
 		await queryClient.invalidateQueries({ queryKey: brandKeys.all });
 		setCreating(false);
 		if (failed.size === 0) {
-			toast.success(
-				`Added ${createdCount} electronic${createdCount === 1 ? '' : 's'}`,
-			);
+			toast.success(`Added ${createdCount} electronic${createdCount === 1 ? "" : "s"}`);
 			setOpen(false);
 			reset();
 		} else {
@@ -388,37 +346,22 @@ export function BulkAddElectronicsDialog() {
 				if (!next) reset();
 			}}
 		>
-			<DialogTrigger
-				render={
-					<Button
-						variant="outline"
-						size="icon"
-						className="gap-1 sm:w-auto sm:px-4 sm:py-2"
-						data-testid="bulk-add-trigger"
-					/>
-				}
-			>
+			<DialogTrigger render={<Button variant="outline" size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" data-testid="bulk-add-trigger" />}>
 				<Layers />
 				<span className="hidden sm:block">Bulk add</span>
 			</DialogTrigger>
-			<DialogContent
-				className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
-				data-testid="bulk-add-dialog"
-			>
+			<DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl" data-testid="bulk-add-dialog">
 				<DialogHeader className="border-b p-4">
 					<DialogTitle>Bulk add electronics</DialogTitle>
 					<DialogDescription>
-						{stage === 'select'
-							? 'Drop or pick several photos. Add or remove any, then continue.'
-							: 'Remove backgrounds and scan, all at once or one at a time, then create them.'}
+						{stage === "select"
+							? "Drop or pick several photos. Add or remove any, then continue."
+							: "Remove backgrounds and scan, all at once or one at a time, then create them."}
 					</DialogDescription>
 				</DialogHeader>
 
-				<div
-					className="min-h-0 flex-1 overflow-y-auto p-4"
-					data-testid="bulk-add-body"
-				>
-					{stage === 'select' ? (
+				<div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="bulk-add-body">
+					{stage === "select" ? (
 						<SelectStage
 							items={items}
 							dragOver={dragOver}
@@ -451,32 +394,16 @@ export function BulkAddElectronicsDialog() {
 				</div>
 
 				<DialogFooter className="mx-0 mb-0 rounded-none border-t">
-					{stage === 'select' ? (
-						<Button
-							type="button"
-							disabled={items.length === 0}
-							onClick={() => setStage('review')}
-							data-testid="bulk-continue"
-						>
+					{stage === "select" ? (
+						<Button type="button" disabled={items.length === 0} onClick={() => setStage("review")} data-testid="bulk-continue">
 							Continue ({items.length})
 						</Button>
 					) : (
 						<>
-							<Button
-								type="button"
-								variant="secondary"
-								disabled={creating}
-								onClick={() => setStage('select')}
-							>
+							<Button type="button" variant="secondary" disabled={creating} onClick={() => setStage("select")}>
 								Back
 							</Button>
-							<Button
-								type="button"
-								loading={creating}
-								disabled={readyCount === 0}
-								onClick={createAll}
-								data-testid="bulk-create-all"
-							>
+							<Button type="button" loading={creating} disabled={readyCount === 0} onClick={createAll} data-testid="bulk-create-all">
 								Create all ({readyCount})
 							</Button>
 						</>
@@ -489,9 +416,7 @@ export function BulkAddElectronicsDialog() {
 					if (!next) setEditingId(null);
 				}}
 				file={items.find((i) => i.id === editingId)?.file ?? null}
-				originalFile={
-					items.find((i) => i.id === editingId)?.originalFile ?? null
-				}
+				originalFile={items.find((i) => i.id === editingId)?.originalFile ?? null}
 				onApply={(working, base) => {
 					if (editingId) applyEdit(editingId, working, base);
 				}}
@@ -528,53 +453,26 @@ function SelectStage({
 				onDragOver={onDragOver}
 				onDragLeave={onDragLeave}
 				className={cn(
-					'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors',
-					dragOver ? 'border-ring bg-muted' : 'border-input',
+					"flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors",
+					dragOver ? "border-ring bg-muted" : "border-input",
 				)}
 				data-testid="bulk-dropzone"
 			>
 				<Upload className="size-6 text-muted-foreground" />
 				<p className="text-sm font-medium">Drop photos here</p>
-				<p className="text-xs text-muted-foreground">
-					or pick several from your device
-				</p>
-				<input
-					ref={inputRef}
-					type="file"
-					accept="image/*"
-					multiple
-					className="hidden"
-					onChange={onSelect}
-					data-testid="bulk-file-input"
-				/>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					className="mt-1"
-					onClick={onPick}
-				>
+				<p className="text-xs text-muted-foreground">or pick several from your device</p>
+				<input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={onSelect} data-testid="bulk-file-input" />
+				<Button type="button" variant="outline" size="sm" className="mt-1" onClick={onPick}>
 					<Upload /> Choose photos
 				</Button>
 			</div>
 
 			{items.length > 0 && (
-				<div
-					className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-					data-testid="bulk-grid"
-				>
+				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="bulk-grid">
 					{items.map((item) => (
-						<div
-							key={item.id}
-							data-testid="bulk-tile"
-							className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken"
-						>
+						<div key={item.id} data-testid="bulk-tile" className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken">
 							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img
-								src={item.previewUrl}
-								alt=""
-								className="size-full object-contain"
-							/>
+							<img src={item.previewUrl} alt="" className="size-full object-contain" />
 							<Button
 								type="button"
 								size="icon-sm"
@@ -621,50 +519,24 @@ function ReviewStage({
 }) {
 	return (
 		<div className="flex flex-col gap-3" data-testid="bulk-review">
-			<div
-				className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2"
-				data-testid="bulk-review-toolbar"
-			>
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2" data-testid="bulk-review-toolbar">
 				<span className="text-sm font-medium">
-					{items.length} item{items.length === 1 ? '' : 's'}
+					{items.length} item{items.length === 1 ? "" : "s"}
 				</span>
 				<label className="flex cursor-default items-center gap-2 text-sm select-none">
-					<Checkbox
-						checked={runBg}
-						onCheckedChange={(c) => onRunBgChange(c === true)}
-						data-testid="bulk-runbg"
-					/>
+					<Checkbox checked={runBg} onCheckedChange={(c) => onRunBgChange(c === true)} data-testid="bulk-runbg" />
 					Remove backgrounds
 				</label>
 				<label className="flex cursor-default items-center gap-2 text-sm select-none">
-					<Checkbox
-						checked={runScan}
-						onCheckedChange={(c) => onRunScanChange(c === true)}
-						data-testid="bulk-runscan"
-					/>
+					<Checkbox checked={runScan} onCheckedChange={(c) => onRunScanChange(c === true)} data-testid="bulk-runscan" />
 					Scan
 				</label>
-				<Button
-					type="button"
-					size="sm"
-					className="ml-auto"
-					disabled={(!runBg && !runScan) || items.length === 0}
-					onClick={onRun}
-					data-testid="bulk-run"
-				>
+				<Button type="button" size="sm" className="ml-auto" disabled={(!runBg && !runScan) || items.length === 0} onClick={onRun} data-testid="bulk-run">
 					Run on all
 				</Button>
 			</div>
 			{items.map((item) => (
-				<DraftRow
-					key={item.id}
-					item={item}
-					onPatch={onPatch}
-					onRemoveBg={onRemoveBg}
-					onScan={onScan}
-					onRemove={onRemove}
-					onEdit={onEdit}
-				/>
+				<DraftRow key={item.id} item={item} onPatch={onPatch} onRemoveBg={onRemoveBg} onScan={onScan} onRemove={onRemove} onEdit={onEdit} />
 			))}
 		</div>
 	);
@@ -689,8 +561,8 @@ function DraftRow({
 	const { draft, bg, scan, created } = item;
 	// The picture greys only while background removal runs; the text greys only
 	// while the scan runs. They are independent so both can happen at once.
-	const bgRunning = bg === 'running';
-	const scanRunning = scan === 'running';
+	const bgRunning = bg === "running";
+	const scanRunning = scan === "running";
 	const fieldsDisabled = scanRunning || created;
 	// Edit is blocked only while the PICTURE is busy (background removal swaps the
 	// file). A running scan greys the text but leaves the photo editable.
@@ -704,11 +576,7 @@ function DraftRow({
 			data-bg={bg}
 			data-scan={scan}
 			data-created={created || undefined}
-			className={cn(
-				'flex gap-3 rounded-xl border p-3',
-				created && 'border-brand/40 bg-brand-subtle/30',
-				item.createError && 'border-destructive/40',
-			)}
+			className={cn("flex gap-3 rounded-xl border p-3", created && "border-brand/40 bg-brand-subtle/30", item.createError && "border-destructive/40")}
 		>
 			<div className="flex w-28 shrink-0 flex-col gap-1.5 sm:w-32">
 				<button
@@ -721,15 +589,7 @@ function DraftRow({
 				>
 					{src ? (
 						// eslint-disable-next-line @next/next/no-img-element
-						<img
-							src={src}
-							alt=""
-							className={cn(
-								'size-full object-contain transition-opacity',
-								bgRunning && 'opacity-25',
-							)}
-							data-testid="bulk-row-image"
-						/>
+						<img src={src} alt="" className={cn("size-full object-contain transition-opacity", bgRunning && "opacity-25")} data-testid="bulk-row-image" />
 					) : (
 						<ImageOff className="absolute inset-0 m-auto size-5 text-muted-foreground" />
 					)}
@@ -761,13 +621,7 @@ function DraftRow({
 						title="Remove background"
 						data-testid="bulk-row-removebg"
 					>
-						{bgRunning ? (
-							<Loader2 className="animate-spin" />
-						) : bg === 'done' ? (
-							<Check />
-						) : (
-							<Sparkles />
-						)}
+						{bgRunning ? <Loader2 className="animate-spin" /> : bg === "done" ? <Check /> : <Sparkles />}
 					</Button>
 					<Button
 						type="button"
@@ -779,25 +633,13 @@ function DraftRow({
 						title="Scan"
 						data-testid="bulk-row-scan"
 					>
-						{scanRunning ? (
-							<Loader2 className="animate-spin" />
-						) : scan === 'done' ? (
-							<Check />
-						) : (
-							<ScanLine />
-						)}
+						{scanRunning ? <Loader2 className="animate-spin" /> : scan === "done" ? <Check /> : <ScanLine />}
 					</Button>
 				</div>
 			</div>
 
 			<div className="flex min-w-0 flex-1 flex-col gap-2">
-				<div
-					className={cn(
-						'grid grid-cols-2 gap-2 transition-opacity',
-						scanRunning && 'opacity-50',
-					)}
-					data-testid="bulk-row-fields"
-				>
+				<div className={cn("grid grid-cols-2 gap-2 transition-opacity", scanRunning && "opacity-50")} data-testid="bulk-row-fields">
 					<div className="flex flex-col gap-1 sm:col-span-2">
 						<Label htmlFor={`${id}-name`} className="text-xs">
 							Name
@@ -817,9 +659,7 @@ function DraftRow({
 						</Label>
 						<Select
 							value={draft.kind || null}
-							onValueChange={(v) =>
-								onPatch(item.id, { kind: (v as ElectronicKind) ?? '' })
-							}
+							onValueChange={(v) => onPatch(item.id, { kind: (v as ElectronicKind) ?? "" })}
 							disabled={fieldsDisabled}
 							items={Object.keys(ElectronicKind).map((kind) => ({
 								value: kind,
@@ -867,23 +707,14 @@ function DraftRow({
 				</div>
 				<div className="flex items-center justify-between gap-2">
 					{error ? (
-						<span
-							className="flex items-center gap-1 text-xs text-destructive"
-							data-testid="bulk-row-error"
-						>
+						<span className="flex items-center gap-1 text-xs text-destructive" data-testid="bulk-row-error">
 							<AlertCircle className="size-3.5" /> {error}
 						</span>
 					) : (
 						<span />
 					)}
 					{!created && (
-						<Button
-							type="button"
-							size="icon-sm"
-							variant="ghost"
-							onClick={() => onRemove(item.id)}
-							aria-label="Remove draft"
-						>
+						<Button type="button" size="icon-sm" variant="ghost" onClick={() => onRemove(item.id)} aria-label="Remove draft">
 							<X />
 						</Button>
 					)}

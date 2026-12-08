@@ -1,25 +1,17 @@
-'use client';
+"use client";
 
-import { Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-import type { Container } from '@/generated/prisma/client';
-import { ContainerType } from '@/generated/prisma/enums';
+import type { Container } from "@/generated/prisma/client";
+import { ContainerType } from "@/generated/prisma/enums";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import { MultiSelectCommand } from '@/components/ui/multi-select-command';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { MultiSelectCommand } from "@/components/ui/multi-select-command";
 
-import { useCreateContainerProvision } from '../_data/mutations';
+import { useCreateContainerProvision } from "../_data/mutations";
 
 /** A catalog container with how many units are still free to add to this trip. */
 type AvailableContainer = Container & { remaining: number };
@@ -29,13 +21,7 @@ type AvailableContainer = Container & { remaining: number };
  * container is offered while the user still has free units of it; for a multi-owned
  * container you can pick how many to add, each becoming its own card.
  */
-export function AddContainerDialog({
-	tripId,
-	containers,
-}: {
-	tripId: string;
-	containers: AvailableContainer[];
-}) {
+export function AddContainerDialog({ tripId, containers }: { tripId: string; containers: AvailableContainer[] }) {
 	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState<string[]>([]);
 	// Per-container chosen count (defaults to 1 when first selected).
@@ -74,16 +60,8 @@ export function AddContainerDialog({
 
 	async function onAdd() {
 		try {
-			await Promise.all(
-				selected.map((containerId) =>
-					create.mutateAsync({ containerId, count: counts[containerId] ?? 1 }),
-				),
-			);
-			toast.success(
-				totalToAdd === 1
-					? 'Container added to trip'
-					: `${totalToAdd} containers added to trip`,
-			);
+			await Promise.all(selected.map((containerId) => create.mutateAsync({ containerId, count: counts[containerId] ?? 1 })));
+			toast.success(totalToAdd === 1 ? "Container added to trip" : `${totalToAdd} containers added to trip`);
 			onOpenChange(false);
 		} catch {
 			// useCreateContainerProvision surfaces the error via a toast.
@@ -92,36 +70,24 @@ export function AddContainerDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogTrigger
-				render={
-					<Button
-						variant="brand"
-						size="sm"
-						disabled={containers.length === 0}
-					/>
-				}
-			>
+			<DialogTrigger render={<Button variant="brand" size="sm" disabled={containers.length === 0} />}>
 				<Plus />
 				Add container
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle>Add containers</DialogTitle>
-					<DialogDescription>
-						Pick the bags and packing cubes you&rsquo;re bringing on this trip.
-					</DialogDescription>
+					<DialogDescription>Pick the bags and packing cubes you&rsquo;re bringing on this trip.</DialogDescription>
 				</DialogHeader>
 				<MultiSelectCommand
 					groups={[
 						{
-							heading: 'Clothes containers',
+							heading: "Clothes containers",
 							items: containers.filter((c) => c.type === ContainerType.Clothes),
 						},
 						{
-							heading: 'Essentials containers',
-							items: containers.filter(
-								(c) => c.type === ContainerType.Essentials,
-							),
+							heading: "Essentials containers",
+							items: containers.filter((c) => c.type === ContainerType.Essentials),
 						},
 					]}
 					getKey={(c) => c.id}
@@ -134,24 +100,14 @@ export function AddContainerDialog({
 					className="ring-foreground/10 rounded-lg ring-1"
 				/>
 				{selected.some((id) => (byId.get(id)?.remaining ?? 1) > 1) && (
-					<div
-						className="flex flex-col gap-1.5"
-						data-testid="container-qty-steppers"
-					>
+					<div className="flex flex-col gap-1.5" data-testid="container-qty-steppers">
 						{selected
 							.map((id) => byId.get(id))
 							.filter((c): c is AvailableContainer => !!c && c.remaining > 1)
 							.map((c) => (
-								<div
-									key={c.id}
-									data-testid="container-qty"
-									data-name={c.name}
-									className="flex items-center gap-2 text-sm"
-								>
+								<div key={c.id} data-testid="container-qty" data-name={c.name} className="flex items-center gap-2 text-sm">
 									<span className="min-w-0 flex-1 truncate">{c.name}</span>
-									<span className="text-muted-foreground text-xs">
-										{c.remaining} owned free
-									</span>
+									<span className="text-muted-foreground text-xs">{c.remaining} owned free</span>
 									<div className="flex items-center gap-1">
 										<Button
 											type="button"
@@ -163,10 +119,7 @@ export function AddContainerDialog({
 										>
 											<Minus />
 										</Button>
-										<span
-											data-testid="container-qty-value"
-											className="w-6 text-center text-sm font-semibold tabular-nums"
-										>
+										<span data-testid="container-qty-value" className="w-6 text-center text-sm font-semibold tabular-nums">
 											{counts[c.id] ?? 1}
 										</span>
 										<Button
@@ -185,14 +138,8 @@ export function AddContainerDialog({
 					</div>
 				)}
 				<DialogFooter>
-					<Button
-						type="button"
-						variant="brand"
-						loading={create.isPending}
-						disabled={selected.length === 0}
-						onClick={onAdd}
-					>
-						Add{totalToAdd > 0 ? ` ${totalToAdd}` : ''}
+					<Button type="button" variant="brand" loading={create.isPending} disabled={selected.length === 0} onClick={onAdd}>
+						Add{totalToAdd > 0 ? ` ${totalToAdd}` : ""}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

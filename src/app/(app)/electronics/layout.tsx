@@ -1,12 +1,10 @@
-import { Cpu } from 'lucide-react';
-import { PropsWithChildren } from 'react';
+import { Cpu } from "lucide-react";
+import { PropsWithChildren } from "react";
 
-import { AppShell } from '@/components/app-shell/app-shell';
-import { getCurrentUserSafe, isAdmin } from '@/lib/auth';
+import { AppShell } from "@/components/app-shell/app-shell";
+import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
-export default async function ElectronicsLayout({
-	children,
-}: PropsWithChildren) {
+export default async function ElectronicsLayout({ children }: PropsWithChildren) {
 	const user = await getCurrentUserSafe();
 	return (
 		<AppShell
@@ -15,8 +13,8 @@ export default async function ElectronicsLayout({
 			isAdmin={isAdmin(user)}
 			sections={[
 				{
-					name: 'Electronics',
-					href: '/electronics',
+					name: "Electronics",
+					href: "/electronics",
 					icon: <Cpu className="size-4" />,
 				},
 			]}

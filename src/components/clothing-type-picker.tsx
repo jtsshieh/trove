@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
-import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import React, { useState } from "react";
 
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-import { ClothingCategory } from '@/generated/prisma/enums';
+import { ClothingCategory } from "@/generated/prisma/enums";
 
 export interface PickerType {
 	name: string;
@@ -38,36 +38,21 @@ export function ClothingTypePicker({
 	lockedKeep?: (name: string) => boolean;
 	busy?: boolean;
 }) {
-	const [name, setName] = useState('');
-	const [category, setCategory] = useState<ClothingCategory>(
-		ClothingCategory.Top,
-	);
+	const [name, setName] = useState("");
+	const [category, setCategory] = useState<ClothingCategory>(ClothingCategory.Top);
 
 	const add = () => {
 		const trimmed = name.trim();
 		if (!trimmed) return;
 		onAdd({ name: trimmed, category });
-		setName('');
+		setName("");
 	};
 
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="grid grid-cols-2 gap-3">
-				<Column
-					title="Keep"
-					items={keep}
-					direction="out"
-					onMove={onMoveToExclude}
-					locked={lockedKeep}
-					busy={busy}
-				/>
-				<Column
-					title="Don't include"
-					items={exclude}
-					direction="in"
-					onMove={onMoveToKeep}
-					busy={busy}
-				/>
+				<Column title="Keep" items={keep} direction="out" onMove={onMoveToExclude} locked={lockedKeep} busy={busy} />
+				<Column title="Don't include" items={exclude} direction="in" onMove={onMoveToKeep} busy={busy} />
 			</div>
 			<div className="flex items-end gap-2 border-t pt-4">
 				<div className="flex flex-1 flex-col gap-1">
@@ -77,7 +62,7 @@ export function ClothingTypePicker({
 						onChange={(e) => setName(e.target.value)}
 						placeholder="e.g. Raincoat"
 						onKeyDown={(e) => {
-							if (e.key === 'Enter') {
+							if (e.key === "Enter") {
 								e.preventDefault();
 								add();
 							}
@@ -114,7 +99,7 @@ function Column({
 }: {
 	title: string;
 	items: PickerType[];
-	direction: 'in' | 'out';
+	direction: "in" | "out";
 	onMove: (name: string) => void;
 	locked?: (name: string) => boolean;
 	busy?: boolean;
@@ -130,36 +115,25 @@ function Column({
 			</div>
 			<ScrollArea className="h-72">
 				<div className="flex flex-col gap-3 p-3">
-					{groups.length === 0 && (
-						<div className="text-xs text-neutral-400">Nothing here.</div>
-					)}
+					{groups.length === 0 && <div className="text-xs text-neutral-400">Nothing here.</div>}
 					{groups.map(({ cat, list }) => (
 						<div key={cat}>
-							<div className="mb-1 text-xs font-medium text-neutral-500">
-								{cat}
-							</div>
+							<div className="mb-1 text-xs font-medium text-neutral-500">{cat}</div>
 							<div className="flex flex-col gap-1">
 								{list.map((item) => {
-									const isLocked = direction === 'out' && !!locked?.(item.name);
+									const isLocked = direction === "out" && !!locked?.(item.name);
 									return (
-										<div
-											key={item.name}
-											className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-neutral-100"
-										>
+										<div key={item.name} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-neutral-100">
 											<span>{item.name}</span>
 											<Button
 												variant="ghost"
 												size="icon"
 												className="size-7"
 												disabled={busy || isLocked}
-												title={isLocked ? 'In use — cannot remove' : undefined}
+												title={isLocked ? "In use — cannot remove" : undefined}
 												onClick={() => onMove(item.name)}
 											>
-												{direction === 'out' ? (
-													<ArrowRight className="size-4" />
-												) : (
-													<ArrowLeft className="size-4" />
-												)}
+												{direction === "out" ? <ArrowRight className="size-4" /> : <ArrowLeft className="size-4" />}
 											</Button>
 										</div>
 									);

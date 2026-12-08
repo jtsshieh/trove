@@ -1,9 +1,9 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getAllOutfits } from '@/app/(app)/closet/outfits/_data/fetchers';
-import { prisma } from '@/lib/db.server';
+import { getAllOutfits } from "@/app/(app)/closet/outfits/_data/fetchers";
+import { prisma } from "@/lib/db.server";
 
-import { getCurrentUserSafe } from '@/lib/auth';
+import { getCurrentUserSafe } from "@/lib/auth";
 
 /**
  * The full clothing board for a trip: every provision (ordered by section → day →
@@ -18,18 +18,16 @@ export const getTripClothingBoard = cache(async (tripId: string) => {
 		include: {
 			clothingProvisions: {
 				include: { clothing: { include: { type: true } } },
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
-			tripOutfits: { orderBy: [{ day: 'asc' }, { order: 'asc' }] },
+			tripOutfits: { orderBy: [{ day: "asc" }, { order: "asc" }] },
 			dayNotes: true,
 			clothingBrings: true,
 		},
 	});
 });
 
-export type TripClothingBoard = NonNullable<
-	Awaited<ReturnType<typeof getTripClothingBoard>>
->;
+export type TripClothingBoard = NonNullable<Awaited<ReturnType<typeof getTripClothingBoard>>>;
 
 /** The wardrobe payload for the closet side-panel (catalog, grouped by type client-side). */
 export const getClosetClothing = cache(async () => {
@@ -40,7 +38,7 @@ export const getClosetClothing = cache(async () => {
 		include: { type: true },
 		// Honor the user's manual wardrobe order (lexorank) so the trip closet panel
 		// matches the order set by drag-to-reorder in the wardrobe.
-		orderBy: [{ order: 'asc' }],
+		orderBy: [{ order: "asc" }],
 	});
 });
 
@@ -51,15 +49,9 @@ export const getClosetClothing = cache(async () => {
  * so all three refresh together. Null when the trip isn't found / owned.
  */
 export const getClothingBoardData = cache(async (tripId: string) => {
-	const [board, closet, outfits] = await Promise.all([
-		getTripClothingBoard(tripId),
-		getClosetClothing(),
-		getAllOutfits(),
-	]);
+	const [board, closet, outfits] = await Promise.all([getTripClothingBoard(tripId), getClosetClothing(), getAllOutfits()]);
 	if (!board) return null;
 	return { board, closet, outfits };
 });
 
-export type ClothingBoardData = NonNullable<
-	Awaited<ReturnType<typeof getClothingBoardData>>
->;
+export type ClothingBoardData = NonNullable<Awaited<ReturnType<typeof getClothingBoardData>>>;

@@ -1,52 +1,36 @@
-'use client';
+"use client";
 
-import type { Clothing, Trip } from '@/generated/prisma/client';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import {
-	CalendarPlus,
-	GripVertical,
-	MoreHorizontal,
-	Pencil,
-	Plus,
-	Shirt,
-	Trash,
-} from 'lucide-react';
-import { useCallback, useState } from 'react';
-import { toast } from 'sonner';
+import type { Clothing, Trip } from "@/generated/prisma/client";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { CalendarPlus, GripVertical, MoreHorizontal, Pencil, Plus, Shirt, Trash } from "lucide-react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
 
-import { DragAnnouncer, DragBoard, DropZone, Sortable } from '@/components/dnd';
-import { DisplayToggle } from '@/components/display-mode';
-import { Button } from '@/components/ui/button';
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { EmptyState } from '@/components/ui/empty-state';
-import { rankForNeighbors, sortByRank } from '@/lib/dnd/lexorank';
-import { useDragBoard, type SortableDrop } from '@/lib/dnd/use-drag-board';
-import { encodeZone, type Zone } from '@/lib/dnd/zone';
-import { cn } from '@/lib/utils';
+import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
+import { DisplayToggle } from "@/components/display-mode";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
+import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
+import { encodeZone, type Zone } from "@/lib/dnd/zone";
+import { cn } from "@/lib/utils";
 
-import { reorderOutfit } from './_data/api';
-import type { OutfitWithItems } from './_data/fetchers';
-import { outfitsQueryOptions } from './_data/queries';
-import { useRegisterOutfitCreate } from './outfit-actions-context';
-import { AssignToDaysDialog } from './_components/assign-to-days-dialog';
-import { DeleteOutfitDialog } from './_components/delete-outfit-dialog';
-import { OutfitEditorDialog } from './_components/outfit-editor-dialog';
-import { OutfitMontage } from './_components/outfit-montage';
+import { reorderOutfit } from "./_data/api";
+import type { OutfitWithItems } from "./_data/fetchers";
+import { outfitsQueryOptions } from "./_data/queries";
+import { useRegisterOutfitCreate } from "./outfit-actions-context";
+import { AssignToDaysDialog } from "./_components/assign-to-days-dialog";
+import { DeleteOutfitDialog } from "./_components/delete-outfit-dialog";
+import { OutfitEditorDialog } from "./_components/outfit-editor-dialog";
+import { OutfitMontage } from "./_components/outfit-montage";
 
 // The library is one self-contained ordered scope; this zone only groups the
 // sortables (no cross-zone moves), so a stable synthetic identity is enough.
-const LIBRARY_ZONE: Zone = { kind: 'closet', ownerId: 'outfit-library' };
+const LIBRARY_ZONE: Zone = { kind: "closet", ownerId: "outfit-library" };
 
 /** One controlled group; array order = display order. */
-function buildGroups(
-	outfits: OutfitWithItems[],
-): Record<string, OutfitWithItems[]> {
+function buildGroups(outfits: OutfitWithItems[]): Record<string, OutfitWithItems[]> {
 	return {
 		[encodeZone(LIBRARY_ZONE)]: sortByRank(outfits, (o) => o.order),
 	};
@@ -80,9 +64,9 @@ export function OutfitBuilder({
 			void (async () => {
 				try {
 					await reorderOutfit(drop.id, order);
-					toast.success('Reordered');
+					toast.success("Reordered");
 				} catch {
-					toast.error('Could not reorder');
+					toast.error("Could not reorder");
 				} finally {
 					await queryClient.invalidateQueries({
 						queryKey: outfitsQueryOptions.queryKey,
@@ -120,9 +104,7 @@ export function OutfitBuilder({
 				<header className="mb-4 flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 					<div className="min-w-0 flex-1">
 						<h1 className="text-2xl font-bold sm:text-3xl">Outfits</h1>
-						<h2 className="text-sm text-muted-foreground sm:text-base">
-							Reusable looks you can drop onto any trip day.
-						</h2>
+						<h2 className="text-sm text-muted-foreground sm:text-base">Reusable looks you can drop onto any trip day.</h2>
 					</div>
 					<div className="flex shrink-0 items-center gap-2">
 						<DisplayToggle />
@@ -150,20 +132,9 @@ export function OutfitBuilder({
 			) : (
 				<DragBoard {...props}>
 					<DragAnnouncer />
-					<DropZone
-						zone={LIBRARY_ZONE}
-						accepts={['clothing']}
-						className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-					>
+					<DropZone zone={LIBRARY_ZONE} accepts={["clothing"]} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 						{ordered.map((outfit, index) => (
-							<Sortable
-								key={outfit.id}
-								id={outfit.id}
-								index={index}
-								type="clothing"
-								zone={LIBRARY_ZONE}
-								accept={['clothing']}
-							>
+							<Sortable key={outfit.id} id={outfit.id} index={index} type="clothing" zone={LIBRARY_ZONE} accept={["clothing"]}>
 								{({ ref, handleRef, isDragging }) => (
 									<OutfitCard
 										ref={ref}
@@ -181,27 +152,9 @@ export function OutfitBuilder({
 				</DragBoard>
 			)}
 
-			<OutfitEditorDialog
-				open={editorOpen}
-				onOpenChange={setEditorOpen}
-				outfit={editing ?? undefined}
-				wardrobe={wardrobe}
-			/>
-			{assigning && (
-				<AssignToDaysDialog
-					open
-					onOpenChange={(open) => !open && setAssigning(null)}
-					outfit={assigning}
-					trips={trips}
-				/>
-			)}
-			{deleting && (
-				<DeleteOutfitDialog
-					open
-					onOpenChange={(open) => !open && setDeleting(null)}
-					outfit={deleting}
-				/>
-			)}
+			<OutfitEditorDialog open={editorOpen} onOpenChange={setEditorOpen} outfit={editing ?? undefined} wardrobe={wardrobe} />
+			{assigning && <AssignToDaysDialog open onOpenChange={(open) => !open && setAssigning(null)} outfit={assigning} trips={trips} />}
+			{deleting && <DeleteOutfitDialog open onOpenChange={(open) => !open && setDeleting(null)} outfit={deleting} />}
 		</>
 	);
 }
@@ -229,8 +182,8 @@ function OutfitCard({
 		<div
 			ref={ref}
 			className={cn(
-				'group/outfit relative flex flex-col overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20',
-				isDragging && 'opacity-50',
+				"group/outfit relative flex flex-col overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20",
+				isDragging && "opacity-50",
 			)}
 		>
 			<button
@@ -243,7 +196,7 @@ function OutfitCard({
 				<div className="flex flex-col gap-0.5 p-2.5">
 					<span className="truncate text-sm font-medium">{outfit.name}</span>
 					<span className="text-muted-foreground text-xs">
-						{pieceCount} {pieceCount === 1 ? 'piece' : 'pieces'}
+						{pieceCount} {pieceCount === 1 ? "piece" : "pieces"}
 					</span>
 				</div>
 			</button>
@@ -262,12 +215,7 @@ function OutfitCard({
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								className="bg-card/80 ring-foreground/10 ring-1 backdrop-blur-sm"
-								aria-label={`${outfit.name} actions`}
-							/>
+							<Button variant="ghost" size="icon-sm" className="bg-card/80 ring-foreground/10 ring-1 backdrop-blur-sm" aria-label={`${outfit.name} actions`} />
 						}
 					>
 						<MoreHorizontal />

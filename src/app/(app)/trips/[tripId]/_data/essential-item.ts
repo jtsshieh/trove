@@ -3,7 +3,7 @@
 // matching its `kind`. These helpers centralise the include shape, display
 // resolution, and the create-data FK so every trips consumer agrees.
 
-import type { EssentialKind } from '@/generated/prisma/enums';
+import type { EssentialKind } from "@/generated/prisma/enums";
 
 // Prisma `include` for resolving a provision/group-item's polymorphic item.
 export const essentialItemInclude = {
@@ -22,13 +22,11 @@ export interface ResolvedEssentialItem {
 // Structural shape produced by `essentialItemInclude` (works for both
 // EssentialProvision and EssentialGroupItem rows).
 export interface PolymorphicItemRow {
-	bathroomVariant:
-		| {
-				id: string;
-				label: string | null;
-				product: { name: string; imageKey: string | null };
-		  }
-		| null;
+	bathroomVariant: {
+		id: string;
+		label: string | null;
+		product: { name: string; imageKey: string | null };
+	} | null;
 	electronic: { id: string; name: string; imageKey: string | null } | null;
 	document: { id: string; name: string } | null;
 }
@@ -37,7 +35,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	if (row.bathroomVariant) {
 		const v = row.bathroomVariant;
 		return {
-			kind: 'Bathroom',
+			kind: "Bathroom",
 			itemId: v.id,
 			name: v.label ? `${v.product.name} · ${v.label}` : v.product.name,
 			imageKey: v.product.imageKey,
@@ -45,7 +43,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	}
 	if (row.electronic) {
 		return {
-			kind: 'Electronic',
+			kind: "Electronic",
 			itemId: row.electronic.id,
 			name: row.electronic.name,
 			imageKey: row.electronic.imageKey,
@@ -53,21 +51,21 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	}
 	if (row.document) {
 		return {
-			kind: 'Document',
+			kind: "Document",
 			itemId: row.document.id,
 			name: row.document.name,
 			imageKey: null,
 		};
 	}
-	throw new Error('Essential provision has no item');
+	throw new Error("Essential provision has no item");
 }
 
 // Build the create-data polymorphic FK (+ kind) from a (kind, itemId) pair.
 export function essentialItemFk(kind: EssentialKind, itemId: string) {
 	return {
 		kind,
-		bathroomVariantId: kind === 'Bathroom' ? itemId : null,
-		electronicId: kind === 'Electronic' ? itemId : null,
-		documentId: kind === 'Document' ? itemId : null,
+		bathroomVariantId: kind === "Bathroom" ? itemId : null,
+		electronicId: kind === "Electronic" ? itemId : null,
+		documentId: kind === "Document" ? itemId : null,
 	};
 }

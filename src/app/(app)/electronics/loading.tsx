@@ -1,6 +1,6 @@
-import { ElectronicKind } from '@/generated/prisma/enums';
+import { ElectronicKind } from "@/generated/prisma/enums";
 
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
 	return (

@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
-import React from 'react';
+import { useSuspenseQuery } from "@tanstack/react-query";
+import React from "react";
 
-import { luggagePackingBoardQueryOptions } from './_data/queries';
-import { LuggagePackList } from './luggage-pack-list';
+import { luggagePackingBoardQueryOptions } from "./_data/queries";
+import { LuggagePackList } from "./luggage-pack-list";
 
 /**
  * The streamed header actions for the luggage packing board — the ready/total tally,
@@ -12,9 +12,7 @@ import { LuggagePackList } from './luggage-pack-list';
  * the count stays in sync.
  */
 export function LuggagePackingActions({ tripId }: { tripId: string }) {
-	const { data: trip } = useSuspenseQuery(
-		luggagePackingBoardQueryOptions(tripId),
-	);
+	const { data: trip } = useSuspenseQuery(luggagePackingBoardQueryOptions(tripId));
 
 	const packed = trip.luggageProvisions.reduce((prev, luggageProvision) => {
 		const items = luggageProvision.containerProvisions;
@@ -28,8 +26,7 @@ export function LuggagePackingActions({ tripId }: { tripId: string }) {
 
 	return (
 		<span className="text-muted-foreground text-sm tabular-nums">
-			<span className="text-foreground font-semibold">{packed}</span> / {toPack}{' '}
-			ready
+			<span className="text-foreground font-semibold">{packed}</span> / {toPack} ready
 		</span>
 	);
 }
@@ -41,9 +38,7 @@ export function LuggagePackingActions({ tripId }: { tripId: string }) {
  * no prop-drilled server snapshot.
  */
 export function LuggagePackingContent({ tripId }: { tripId: string }) {
-	const { data: trip } = useSuspenseQuery(
-		luggagePackingBoardQueryOptions(tripId),
-	);
+	const { data: trip } = useSuspenseQuery(luggagePackingBoardQueryOptions(tripId));
 
 	return <LuggagePackList tripId={tripId} trip={trip} />;
 }

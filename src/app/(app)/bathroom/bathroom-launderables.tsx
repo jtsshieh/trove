@@ -1,25 +1,13 @@
-'use client';
+"use client";
 
-import { ArrowUpFromLine, Droplets, WashingMachine } from 'lucide-react';
+import { ArrowUpFromLine, Droplets, WashingMachine } from "lucide-react";
 
-import { Button } from '@/components/ui/button';
-import { EmptyList } from '@/components/empty-list';
+import { Button } from "@/components/ui/button";
+import { EmptyList } from "@/components/empty-list";
 
-import type {
-	BathroomProductWithVariants,
-	BathroomUnitWithProduct,
-} from './_data/api';
-import {
-	useCheckOutBathroomUnit,
-	useMarkBathroomUnitDirty,
-	useMarkBathroomUnitWashed,
-} from './_data/mutations';
-import {
-	ProductStockCard,
-	StockSummary,
-	unitLabel,
-	unitsByVariant,
-} from './bathroom-stock-shared';
+import type { BathroomProductWithVariants, BathroomUnitWithProduct } from "./_data/api";
+import { useCheckOutBathroomUnit, useMarkBathroomUnitDirty, useMarkBathroomUnitWashed } from "./_data/mutations";
+import { ProductStockCard, StockSummary, unitLabel, unitsByVariant } from "./bathroom-stock-shared";
 
 interface BathroomLaunderablesProps {
 	products: BathroomProductWithVariants[];
@@ -27,26 +15,18 @@ interface BathroomLaunderablesProps {
 }
 
 const STATE_LABEL: Record<string, string> = {
-	InStock: 'Clean',
-	InUse: 'In use',
-	Dirty: 'Dirty',
+	InStock: "Clean",
+	InUse: "In use",
+	Dirty: "Dirty",
 };
 
 /**
  * Launderable stock board. Per launderable: clean / in-use / dirty summary, a "+ Buy"
  * to add a unit, and per-unit laundry cycle (use → mark dirty → mark washed → clean).
  */
-export function BathroomLaunderables({
-	products,
-	units,
-}: BathroomLaunderablesProps) {
+export function BathroomLaunderables({ products, units }: BathroomLaunderablesProps) {
 	if (products.length === 0)
-		return (
-			<EmptyList
-				main="No launderables yet"
-				sub="Add a launderable in the Catalog tab, then buy units to run them through the wash."
-			/>
-		);
+		return <EmptyList main="No launderables yet" sub="Add a launderable in the Catalog tab, then buy units to run them through the wash." />;
 
 	const byVariant = unitsByVariant(units);
 
@@ -60,9 +40,9 @@ export function BathroomLaunderables({
 					summary={(variant) => (
 						<StockSummary
 							parts={[
-								{ label: 'clean', value: variant.stock.inStock },
-								{ label: 'in use', value: variant.stock.inUse },
-								{ label: 'dirty', value: variant.stock.dirty },
+								{ label: "clean", value: variant.stock.inStock },
+								{ label: "in use", value: variant.stock.inUse },
+								{ label: "dirty", value: variant.stock.dirty },
 							]}
 						/>
 					)}
@@ -84,33 +64,18 @@ function LaunderableUnitRow({ unit }: { unit: BathroomUnitWithProduct }) {
 				{unitLabel(unit)} · {STATE_LABEL[unit.state] ?? unit.state}
 			</p>
 			<div className="flex shrink-0 items-center gap-1.5">
-				{unit.state === 'InStock' && (
-					<Button
-						size="sm"
-						variant="secondary"
-						loading={checkOut.isPending}
-						onClick={() => checkOut.mutate({ id: unit.id })}
-					>
+				{unit.state === "InStock" && (
+					<Button size="sm" variant="secondary" loading={checkOut.isPending} onClick={() => checkOut.mutate({ id: unit.id })}>
 						<ArrowUpFromLine /> Use
 					</Button>
 				)}
-				{unit.state === 'InUse' && (
-					<Button
-						size="sm"
-						variant="outline"
-						loading={markDirty.isPending}
-						onClick={() => markDirty.mutate(unit.id)}
-					>
+				{unit.state === "InUse" && (
+					<Button size="sm" variant="outline" loading={markDirty.isPending} onClick={() => markDirty.mutate(unit.id)}>
 						<Droplets /> Mark dirty
 					</Button>
 				)}
-				{unit.state === 'Dirty' && (
-					<Button
-						size="sm"
-						variant="secondary"
-						loading={markWashed.isPending}
-						onClick={() => markWashed.mutate(unit.id)}
-					>
+				{unit.state === "Dirty" && (
+					<Button size="sm" variant="secondary" loading={markWashed.isPending} onClick={() => markWashed.mutate(unit.id)}>
 						<WashingMachine /> Mark washed
 					</Button>
 				)}

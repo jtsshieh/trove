@@ -1,9 +1,9 @@
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
 export const getUserPasskeys = async (userId: string) => {
 	return prisma.passkey.findMany({
 		where: { userId },
-		orderBy: { createdAt: 'asc' },
+		orderBy: { createdAt: "asc" },
 	});
 };
 

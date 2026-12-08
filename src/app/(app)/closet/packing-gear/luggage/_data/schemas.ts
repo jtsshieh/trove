@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const createLuggageSchema = z.object({
 	name: z.string(),

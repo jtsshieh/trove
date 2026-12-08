@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { DisplayToggle } from '@/components/display-mode';
+import { DisplayToggle } from "@/components/display-mode";
 
-import { ContainerBoard } from './container-board';
-import { AddContainerDialog } from './_components/add-container-dialog';
-import { containerBoardQueryOptions } from './_data/queries';
+import { ContainerBoard } from "./container-board";
+import { AddContainerDialog } from "./_components/add-container-dialog";
+import { containerBoardQueryOptions } from "./_data/queries";
 
 /**
  * The streamed header actions for the containers board — reads the dehydrated cache

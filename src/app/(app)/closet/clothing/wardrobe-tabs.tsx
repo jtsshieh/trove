@@ -1,36 +1,22 @@
-'use client';
+"use client";
 
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from "react";
 
-import { DisplayModeProvider } from '@/components/display-mode';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DisplayModeProvider } from "@/components/display-mode";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { DisplayMode } from '@/generated/prisma/enums';
+import { DisplayMode } from "@/generated/prisma/enums";
 
-import { CreateBrandDialog } from './brands/brand-dialogs';
-import { ClothesTabActions } from './clothes-tab-actions';
+import { CreateBrandDialog } from "./brands/brand-dialogs";
+import { ClothesTabActions } from "./clothes-tab-actions";
 
-export function WardrobeTabs({
-	clothes,
-	brands,
-	types,
-	displayMode,
-}: {
-	clothes: ReactNode;
-	brands: ReactNode;
-	types: ReactNode;
-	displayMode: DisplayMode;
-}) {
-	const [tab, setTab] = useState('clothes');
+export function WardrobeTabs({ clothes, brands, types, displayMode }: { clothes: ReactNode; brands: ReactNode; types: ReactNode; displayMode: DisplayMode }) {
+	const [tab, setTab] = useState("clothes");
 
 	return (
 		<DisplayModeProvider initial={displayMode}>
-			<Tabs
-				value={tab}
-				onValueChange={(value) => setTab(value as string)}
-				className="flex-1"
-			>
+			<Tabs value={tab} onValueChange={(value) => setTab(value as string)} className="flex-1">
 				<div className="flex flex-wrap items-center justify-between gap-4">
 					<TabsList>
 						<TabsTrigger value="clothes">Clothes</TabsTrigger>
@@ -38,12 +24,12 @@ export function WardrobeTabs({
 						<TabsTrigger value="types">Types</TabsTrigger>
 					</TabsList>
 					<div className="flex items-center gap-2">
-						{tab === 'clothes' && (
+						{tab === "clothes" && (
 							<Suspense fallback={<ClothesTabActionsSkeleton />}>
 								<ClothesTabActions />
 							</Suspense>
 						)}
-						{tab === 'brands' && <CreateBrandDialog />}
+						{tab === "brands" && <CreateBrandDialog />}
 						{/* The Types tab carries its own add/remove controls. */}
 					</div>
 				</div>

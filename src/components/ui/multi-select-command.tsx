@@ -1,16 +1,9 @@
-'use client';
+"use client";
 
-import {
-	Command,
-	CommandEmpty,
-	CommandGroup,
-	CommandInput,
-	CommandList,
-	CommandItem,
-} from '@/components/ui/command';
-import { ItemDisplay } from '@/components/ui/item-display';
-import { DisplayMode } from '@/generated/prisma/enums';
-import { cn } from '@/lib/utils';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandList, CommandItem } from "@/components/ui/command";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { DisplayMode } from "@/generated/prisma/enums";
+import { cn } from "@/lib/utils";
 
 export interface MultiSelectGroup<T> {
 	heading: string;
@@ -30,8 +23,8 @@ export function MultiSelectCommand<T>({
 	value,
 	onValueChange,
 	disabledKeys,
-	placeholder = 'Search…',
-	emptyText = 'No matches.',
+	placeholder = "Search…",
+	emptyText = "No matches.",
 	className,
 }: {
 	groups: MultiSelectGroup<T>[];
@@ -56,7 +49,7 @@ export function MultiSelectCommand<T>({
 	}
 
 	return (
-		<Command className={cn('bg-transparent', className)}>
+		<Command className={cn("bg-transparent", className)}>
 			<CommandInput placeholder={placeholder} />
 			<CommandList>
 				<CommandEmpty>{emptyText}</CommandEmpty>

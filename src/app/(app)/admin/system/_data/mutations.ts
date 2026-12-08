@@ -1,15 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './api';
-import { systemKeys } from './queries';
+import * as api from "./api";
+import { systemKeys } from "./queries";
 
 function onMutationError(error: unknown) {
-	toast.error(
-		error instanceof ApiError ? error.message : 'Something went wrong',
-	);
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 export function useCheckForUpdate() {

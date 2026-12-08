@@ -1,15 +1,11 @@
-import { scanContainer } from '@/lib/ai.server';
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { ContainerType } from '@/generated/prisma/enums';
-import { getObject } from '@/lib/storage.server';
+import { scanContainer } from "@/lib/ai.server";
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { ContainerType } from "@/generated/prisma/enums";
+import { getObject } from "@/lib/storage.server";
 
-import type {
-	ContainerScanSuggestion,
-	CreateContainerInput,
-	EditContainerInput,
-} from './schemas';
+import type { ContainerScanSuggestion, CreateContainerInput, EditContainerInput } from "./schemas";
 
 /**
  * Server-side write logic for containers. Ownership is enforced here (every
@@ -21,7 +17,7 @@ import type {
 async function nextContainerOrder(userId: string): Promise<string> {
 	const last = await prisma.container.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	return rankAfter(last?.order);
@@ -30,14 +26,11 @@ async function nextContainerOrder(userId: string): Promise<string> {
 /** Loads a container row, 404ing if it doesn't belong to `userId`. */
 async function requireContainer(userId: string, id: string) {
 	const container = await prisma.container.findUnique({ where: { id } });
-	if (container?.userId !== userId) throw new ApiError(404, 'Container not found');
+	if (container?.userId !== userId) throw new ApiError(404, "Container not found");
 	return container;
 }
 
-export async function createContainer(
-	userId: string,
-	input: CreateContainerInput,
-) {
+export async function createContainer(userId: string, input: CreateContainerInput) {
 	const { name, type, quantity, imageKey } = input;
 	const order = await nextContainerOrder(userId);
 	return prisma.container.create({
@@ -52,11 +45,7 @@ export async function createContainer(
 	});
 }
 
-export async function editContainer(
-	userId: string,
-	id: string,
-	input: EditContainerInput,
-) {
+export async function editContainer(userId: string, id: string, input: EditContainerInput) {
 	const container = await requireContainer(userId, id);
 	const { name, type, quantity, imageKey } = input;
 	return prisma.container.update({
@@ -71,11 +60,9 @@ export async function deleteContainer(userId: string, id: string) {
 	return { ok: true as const };
 }
 
-export async function scanContainerImage(
-	imageKey: string,
-): Promise<{ suggestion: ContainerScanSuggestion | null }> {
+export async function scanContainerImage(imageKey: string): Promise<{ suggestion: ContainerScanSuggestion | null }> {
 	const { body, contentType } = await getObject(imageKey);
-	const ext = contentType.split('/')[1] ?? 'webp';
+	const ext = contentType.split("/")[1] ?? "webp";
 	const suggestion = await scanContainer(body, ext, Object.keys(ContainerType));
 	return { suggestion: (suggestion as ContainerScanSuggestion | null) ?? null };
 }

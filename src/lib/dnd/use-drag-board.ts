@@ -1,22 +1,11 @@
-'use client';
+"use client";
 
-import { move } from '@dnd-kit/helpers';
-import {
-	type DragEndEvent,
-	type DragOverEvent,
-	type DragStartEvent,
-} from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { move } from "@dnd-kit/helpers";
+import { type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/react";
+import { isSortable } from "@dnd-kit/react/sortable";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-	decodeZone,
-	encodeZone,
-	isItemData,
-	isZoneData,
-	type ItemType,
-	type Zone,
-} from './zone';
+import { decodeZone, encodeZone, isItemData, isZoneData, type ItemType, type Zone } from "./zone";
 
 /**
  * The official @dnd-kit/react controlled-state board, distilled into one hook so
@@ -115,12 +104,7 @@ export function useDragBoard<T extends { id: string }>(opts: {
 		snapshot.current = ref.current;
 		const src = event.operation.source;
 		// At drag start the item still sits in its origin group (no move yet).
-		originKey.current =
-			src && isSortable(src) && src.group != null
-				? String(src.group)
-				: src && isItemData(src.data)
-					? encodeZone(src.data.zone)
-					: null;
+		originKey.current = src && isSortable(src) && src.group != null ? String(src.group) : src && isItemData(src.data) ? encodeZone(src.data.zone) : null;
 	}, []);
 
 	const onDragOver = useCallback(
@@ -165,10 +149,7 @@ export function useDragBoard<T extends { id: string }>(opts: {
 				const tdata = target?.data;
 				if (isZoneData(tdata)) {
 					const targetKey = encodeZone(tdata.zone);
-					const moved =
-						targetKey !== toKey && ref.current[targetKey] !== undefined
-							? (ref.current[toKey] ?? []).find((it) => it.id === id)
-							: undefined;
+					const moved = targetKey !== toKey && ref.current[targetKey] !== undefined ? (ref.current[toKey] ?? []).find((it) => it.id === id) : undefined;
 					if (moved) {
 						const prev = ref.current;
 						const fromArr = (prev[toKey] ?? []).filter((it) => it.id !== id);
@@ -214,16 +195,9 @@ export function useDragBoard<T extends { id: string }>(opts: {
 
 			// External source / non-group drop: resolve the target zone from the drop.
 			const tdata = target?.data;
-			const toZone = isZoneData(tdata)
-				? tdata.zone
-				: isItemData(tdata)
-					? tdata.zone
-					: null;
+			const toZone = isZoneData(tdata) ? tdata.zone : isItemData(tdata) ? tdata.zone : null;
 			const targetId = target && isItemData(tdata) ? String(target.id) : null;
-			onExternalDrop?.(
-				{ id, type: data.type, fromZone: data.zone, toZone, targetId },
-				event,
-			);
+			onExternalDrop?.({ id, type: data.type, fromZone: data.zone, toZone, targetId }, event);
 		},
 		[write, onSortableDrop, onExternalDrop],
 	);

@@ -1,18 +1,15 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Box } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Box } from "lucide-react";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { getQueryClient } from '@/lib/query-client';
+import { getQueryClient } from "@/lib/query-client";
 
-import { BoardGridSkeleton } from '../../_components/board-skeletons';
-import { TripPageHeader } from '../../_components/trip-page-header';
-import {
-	ContainerPackingActions,
-	ContainerPackingContent,
-} from './page-wrapper';
-import { getContainerPackingBoard } from './_data/fetchers';
-import { containerPackingBoardKeys } from './_data/queries';
+import { BoardGridSkeleton } from "../../_components/board-skeletons";
+import { TripPageHeader } from "../../_components/trip-page-header";
+import { ContainerPackingActions, ContainerPackingContent } from "./page-wrapper";
+import { getContainerPackingBoard } from "./_data/fetchers";
+import { containerPackingBoardKeys } from "./_data/queries";
 
 /**
  * The static header paints immediately; the ready/total tally and the board body

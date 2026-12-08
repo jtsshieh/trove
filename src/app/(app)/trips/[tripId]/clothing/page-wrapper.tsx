@@ -1,23 +1,17 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
-import {
-	CalendarDays,
-	LayoutGrid,
-	List as ListIcon,
-	Rows3,
-	Shirt,
-} from 'lucide-react';
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { CalendarDays, LayoutGrid, List as ListIcon, Rows3, Shirt } from "lucide-react";
 
-import { DisplayToggle } from '@/components/display-mode';
-import { Segmented } from '@/components/segmented';
-import { Button } from '@/components/ui/button';
-import { PieceSize, ProvisionView } from '@/generated/prisma/enums';
-import { cn } from '@/lib/utils';
+import { DisplayToggle } from "@/components/display-mode";
+import { Segmented } from "@/components/segmented";
+import { Button } from "@/components/ui/button";
+import { PieceSize, ProvisionView } from "@/generated/prisma/enums";
+import { cn } from "@/lib/utils";
 
-import { useClothingBoardControls } from './board-controls';
-import { ClothingBoard } from './clothing-board';
-import { clothingBoardQueryOptions } from './_data/queries';
+import { useClothingBoardControls } from "./board-controls";
+import { ClothingBoard } from "./clothing-board";
+import { clothingBoardQueryOptions } from "./_data/queries";
 
 /**
  * The clothing board header actions — the closet toggle, list/calendar + piece-size
@@ -27,14 +21,7 @@ import { clothingBoardQueryOptions } from './_data/queries';
  * required, so these paint as soon as the controls context is mounted.
  */
 export function ClothingBoardActions() {
-	const {
-		view,
-		changeView,
-		pieceSize,
-		changePieceSize,
-		closetOpen,
-		toggleCloset,
-	} = useClothingBoardControls();
+	const { view, changeView, pieceSize, changePieceSize, closetOpen, toggleCloset } = useClothingBoardControls();
 
 	return (
 		<>
@@ -43,10 +30,7 @@ export function ClothingBoardActions() {
 				size="sm"
 				onClick={toggleCloset}
 				aria-pressed={closetOpen}
-				className={cn(
-					closetOpen &&
-						'border-brand bg-brand-subtle text-brand hover:bg-brand-subtle hover:text-brand',
-				)}
+				className={cn(closetOpen && "border-brand bg-brand-subtle text-brand hover:bg-brand-subtle hover:text-brand")}
 			>
 				<Shirt />
 				Closet
@@ -58,12 +42,12 @@ export function ClothingBoardActions() {
 					{
 						value: ProvisionView.List,
 						icon: <ListIcon />,
-						title: 'List',
+						title: "List",
 					},
 					{
 						value: ProvisionView.Calendar,
 						icon: <CalendarDays />,
-						title: 'Calendar',
+						title: "Calendar",
 					},
 				]}
 			/>
@@ -74,12 +58,12 @@ export function ClothingBoardActions() {
 					{
 						value: PieceSize.Compact,
 						icon: <Rows3 />,
-						title: 'Compact pieces',
+						title: "Compact pieces",
 					},
 					{
 						value: PieceSize.Large,
 						icon: <LayoutGrid />,
-						title: 'Large pieces',
+						title: "Large pieces",
 					},
 				]}
 			/>
@@ -97,12 +81,5 @@ export function ClothingBoardContent({ tripId }: { tripId: string }) {
 	const { data } = useSuspenseQuery(clothingBoardQueryOptions(tripId));
 	const { board, closet, outfits } = data;
 
-	return (
-		<ClothingBoard
-			trip={{ id: board.id, start: board.start, end: board.end }}
-			board={board}
-			closet={closet}
-			outfits={outfits}
-		/>
-	);
+	return <ClothingBoard trip={{ id: board.id, start: board.start, end: board.end }} board={board} closet={closet} outfits={outfits} />;
 }

@@ -1,44 +1,27 @@
-'use client';
+"use client";
 
-import { Brush, Crop, Eraser, Loader2, Sparkles, Trash2 } from 'lucide-react';
-import {
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-	type PointerEvent,
-} from 'react';
-import { toast } from 'sonner';
+import { Brush, Crop, Eraser, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '@/components/ui/dialog';
-import { inpaintImage, removeImageBackground } from '@/lib/image-pipeline';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { inpaintImage, removeImageBackground } from "@/lib/image-pipeline";
 
 /** A freehand stroke, in natural image-pixel coordinates. */
 type Stroke = { points: { x: number; y: number }[]; width: number };
 type Rect = { x: number; y: number; w: number; h: number };
-type Tool = 'erase' | 'keep' | 'crop';
+type Tool = "erase" | "keep" | "crop";
 
-const PAINT = 'rgba(37, 99, 235, 0.55)'; // translucent blue wash for erase preview
-const KEEP_PAINT = 'rgba(34, 197, 94, 0.5)'; // translucent green wash for keep preview
+const PAINT = "rgba(37, 99, 235, 0.55)"; // translucent blue wash for erase preview
+const KEEP_PAINT = "rgba(34, 197, 94, 0.5)"; // translucent green wash for keep preview
 
-function paintStroke(
-	ctx: CanvasRenderingContext2D,
-	stroke: Stroke,
-	color: string,
-) {
+function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, color: string) {
 	ctx.strokeStyle = color;
 	ctx.fillStyle = color;
 	ctx.lineWidth = stroke.width;
-	ctx.lineCap = 'round';
-	ctx.lineJoin = 'round';
+	ctx.lineCap = "round";
+	ctx.lineJoin = "round";
 	if (stroke.points.length === 1) {
 		const p = stroke.points[0];
 		ctx.beginPath();
@@ -57,7 +40,7 @@ function paintStroke(
 async function fetchAsFile(src: string): Promise<File> {
 	const res = await fetch(src);
 	const blob = await res.blob();
-	return new File([blob], 'photo.png', { type: blob.type || 'image/png' });
+	return new File([blob], "photo.png", { type: blob.type || "image/png" });
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -70,25 +53,17 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Render strokes white-on-black at the given size → a 1-channel mask PNG. */
-async function strokeMask(
-	strokes: Stroke[],
-	w: number,
-	h: number,
-): Promise<Blob | undefined> {
+async function strokeMask(strokes: Stroke[], w: number, h: number): Promise<Blob | undefined> {
 	if (strokes.length === 0) return undefined;
-	const off = document.createElement('canvas');
+	const off = document.createElement("canvas");
 	off.width = w;
 	off.height = h;
-	const ctx = off.getContext('2d');
+	const ctx = off.getContext("2d");
 	if (!ctx) return undefined;
-	ctx.fillStyle = '#000';
+	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, w, h);
-	for (const stroke of strokes) paintStroke(ctx, stroke, '#fff');
-	return (
-		(await new Promise<Blob | null>((resolve) =>
-			off.toBlob(resolve, 'image/png'),
-		)) ?? undefined
-	);
+	for (const stroke of strokes) paintStroke(ctx, stroke, "#fff");
+	return (await new Promise<Blob | null>((resolve) => off.toBlob(resolve, "image/png"))) ?? undefined;
 }
 
 /** Crop a File to a rect (natural pixels) → a new PNG File. */
@@ -99,16 +74,14 @@ async function cropToFile(file: File, rect: Rect): Promise<File | null> {
 		const w = Math.round(rect.w);
 		const h = Math.round(rect.h);
 		if (w < 8 || h < 8) return null;
-		const off = document.createElement('canvas');
+		const off = document.createElement("canvas");
 		off.width = w;
 		off.height = h;
-		const ctx = off.getContext('2d');
+		const ctx = off.getContext("2d");
 		if (!ctx) return null;
 		ctx.drawImage(img, Math.round(rect.x), Math.round(rect.y), w, h, 0, 0, w, h);
-		const blob = await new Promise<Blob | null>((resolve) =>
-			off.toBlob(resolve, 'image/png'),
-		);
-		return blob ? new File([blob], 'crop.png', { type: 'image/png' }) : null;
+		const blob = await new Promise<Blob | null>((resolve) => off.toBlob(resolve, "image/png"));
+		return blob ? new File([blob], "crop.png", { type: "image/png" }) : null;
 	} finally {
 		URL.revokeObjectURL(url);
 	}
@@ -163,23 +136,22 @@ export function ImageEditorDialog({
 	const [url, setUrl] = useState<string | null>(null);
 	const [baseUrl, setBaseUrl] = useState<string | null>(null);
 	const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
-	const [tool, setTool] = useState<Tool>('erase');
+	const [tool, setTool] = useState<Tool>("erase");
 	const [strokes, setStrokes] = useState<Stroke[]>([]);
 	const [keepStrokes, setKeepStrokes] = useState<Stroke[]>([]);
 	const [brushPct, setBrushPct] = useState(6);
 	const [cropRect, setCropRect] = useState<Rect | null>(null);
-	const [busy, setBusy] = useState<null | 'load' | 'erase' | 'removebg'>(null);
+	const [busy, setBusy] = useState<null | "load" | "erase" | "removebg">(null);
 
 	// Seed working + base when the dialog opens.
 	useEffect(() => {
 		if (!open) return;
 		let cancelled = false;
-		setBusy('load');
+		setBusy("load");
 		(async () => {
 			try {
 				const w = file ?? (src ? await fetchAsFile(src) : null);
-				const original =
-					originalFile ?? (originalSrc ? await fetchAsFile(originalSrc) : null);
+				const original = originalFile ?? (originalSrc ? await fetchAsFile(originalSrc) : null);
 				const b = original ?? w;
 				if (cancelled) return;
 				setWorking(w);
@@ -188,7 +160,7 @@ export function ImageEditorDialog({
 				// derived cutout — start in the background-removed state.
 				setBgRemoved(b !== w);
 			} catch {
-				if (!cancelled) toast.error('Could not load image');
+				if (!cancelled) toast.error("Could not load image");
 			} finally {
 				if (!cancelled) setBusy(null);
 			}
@@ -217,7 +189,7 @@ export function ImageEditorDialog({
 	// Reset transient tool state each time the dialog opens.
 	useEffect(() => {
 		if (!open) return;
-		setTool('erase');
+		setTool("erase");
 		setStrokes([]);
 		setKeepStrokes([]);
 		setCropRect(null);
@@ -238,26 +210,22 @@ export function ImageEditorDialog({
 		(eraseList: Stroke[], keepList: Stroke[], rect: Rect | null) => {
 			const canvas = canvasRef.current;
 			if (!canvas) return;
-			const ctx = canvas.getContext('2d');
+			const ctx = canvas.getContext("2d");
 			if (!ctx) return;
 			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			if (tool === 'erase' || tool === 'keep') {
+			if (tool === "erase" || tool === "keep") {
 				for (const stroke of eraseList) paintStroke(ctx, stroke, PAINT);
 				for (const stroke of keepList) paintStroke(ctx, stroke, KEEP_PAINT);
 				if (drawing.current) {
-					paintStroke(
-						ctx,
-						drawing.current,
-						tool === 'keep' ? KEEP_PAINT : PAINT,
-					);
+					paintStroke(ctx, drawing.current, tool === "keep" ? KEEP_PAINT : PAINT);
 				}
 				return;
 			}
-			ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+			ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
 			ctx.fillRect(0, 0, canvas.width, canvas.height);
 			if (rect) {
 				ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
-				ctx.strokeStyle = '#fff';
+				ctx.strokeStyle = "#fff";
 				ctx.lineWidth = Math.max(2, canvas.width * 0.004);
 				ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
 			}
@@ -277,7 +245,7 @@ export function ImageEditorDialog({
 		const canvas = canvasRef.current;
 		if (!ring || !canvas) return;
 		if (busy) {
-			ring.style.display = 'none';
+			ring.style.display = "none";
 			return;
 		}
 		const rect = canvas.getBoundingClientRect();
@@ -286,11 +254,11 @@ export function ImageEditorDialog({
 		ring.style.height = `${d}px`;
 		ring.style.left = `${e.clientX - rect.left}px`;
 		ring.style.top = `${e.clientY - rect.top}px`;
-		ring.style.display = 'block';
+		ring.style.display = "block";
 	};
 
 	const hideRing = () => {
-		if (ringRef.current) ringRef.current.style.display = 'none';
+		if (ringRef.current) ringRef.current.style.display = "none";
 	};
 
 	const toNatural = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -306,7 +274,7 @@ export function ImageEditorDialog({
 		if (!dims || busy) return;
 		e.currentTarget.setPointerCapture(e.pointerId);
 		const p = toNatural(e);
-		if (tool === 'erase' || tool === 'keep') {
+		if (tool === "erase" || tool === "keep") {
 			updateRing(e);
 			drawing.current = { points: [p], width: brushWidth() };
 			redraw(strokes, keepStrokes, cropRect);
@@ -318,7 +286,7 @@ export function ImageEditorDialog({
 
 	function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
 		if (!dims) return;
-		if (tool === 'erase' || tool === 'keep') {
+		if (tool === "erase" || tool === "keep") {
 			updateRing(e);
 			if (drawing.current) {
 				drawing.current.points.push(toNatural(e));
@@ -345,13 +313,13 @@ export function ImageEditorDialog({
 		}
 		const stroke = drawing.current;
 		drawing.current = null;
-		if (tool === 'erase') {
+		if (tool === "erase") {
 			if (stroke) {
 				eraseRef.current = [...eraseRef.current, stroke];
 				setStrokes(eraseRef.current);
 				scheduleRun();
 			}
-		} else if (tool === 'keep') {
+		} else if (tool === "keep") {
 			if (stroke) {
 				keepRef.current = [...keepRef.current, stroke];
 				setKeepStrokes((prev) => [...prev, stroke]);
@@ -373,28 +341,26 @@ export function ImageEditorDialog({
 		const activeTool = tool;
 		runTimer.current = setTimeout(() => {
 			runTimer.current = null;
-			if (activeTool === 'erase') void runErase(eraseRef.current);
-			else if (activeTool === 'keep') void runRemoveBg();
+			if (activeTool === "erase") void runErase(eraseRef.current);
+			else if (activeTool === "keep") void runRemoveBg();
 		}, 550);
 	}
 
 	/** Recompute the displayed cutout from a base + the accumulated keep mask. */
 	async function deriveCutout(fromBase: File) {
-		const mask = dims
-			? await strokeMask(keepRef.current, dims.w, dims.h)
-			: undefined;
+		const mask = dims ? await strokeMask(keepRef.current, dims.w, dims.h) : undefined;
 		return removeImageBackground(fromBase, mask);
 	}
 
 	async function runRemoveBg() {
 		if (!base) return;
-		setBusy('removebg');
+		setBusy("removebg");
 		try {
 			setWorking(await deriveCutout(base));
 			setBgRemoved(true);
 			setKeepStrokes([]); // strokes are baked into the result now
 		} catch {
-			toast.error('Background removal unavailable');
+			toast.error("Background removal unavailable");
 		} finally {
 			setBusy(null);
 		}
@@ -405,12 +371,12 @@ export function ImageEditorDialog({
 		if (!base) return;
 		keepRef.current = [];
 		setKeepStrokes([]);
-		setBusy('removebg');
+		setBusy("removebg");
 		try {
 			setWorking(await removeImageBackground(base));
 			setBgRemoved(true);
 		} catch {
-			toast.error('Background removal unavailable');
+			toast.error("Background removal unavailable");
 		} finally {
 			setBusy(null);
 		}
@@ -418,10 +384,10 @@ export function ImageEditorDialog({
 
 	async function runErase(eraseList: Stroke[]) {
 		if (!base || !dims || eraseList.length === 0) return;
-		setBusy('erase');
+		setBusy("erase");
 		try {
 			const mask = await strokeMask(eraseList, dims.w, dims.h);
-			if (!mask) throw new Error('mask export failed');
+			if (!mask) throw new Error("mask export failed");
 			// Inpaint the OPAQUE base (never the transparent cutout), then re-derive
 			// the displayed cutout so the erase and the background removal compose.
 			const erased = await inpaintImage(base, mask);
@@ -430,7 +396,7 @@ export function ImageEditorDialog({
 			setStrokes([]);
 			setWorking(bgRemoved ? await deriveCutout(erased) : erased);
 		} catch {
-			toast.error('Could not erase that area');
+			toast.error("Could not erase that area");
 		} finally {
 			setBusy(null);
 		}
@@ -438,11 +404,11 @@ export function ImageEditorDialog({
 
 	async function applyCrop() {
 		if (!base || !cropRect) return;
-		setBusy('removebg');
+		setBusy("removebg");
 		try {
 			const cropped = await cropToFile(base, cropRect);
 			if (!cropped) {
-				toast.error('Drag a larger area to crop');
+				toast.error("Drag a larger area to crop");
 				return;
 			}
 			// Crop invalidates keep-mask coordinates; start fresh on the cropped base.
@@ -452,7 +418,7 @@ export function ImageEditorDialog({
 			setBase(cropped);
 			setWorking(bgRemoved ? await removeImageBackground(cropped) : cropped);
 		} catch {
-			toast.error('Could not crop');
+			toast.error("Could not crop");
 		} finally {
 			setBusy(null);
 		}
@@ -469,58 +435,33 @@ export function ImageEditorDialog({
 				<DialogHeader>
 					<DialogTitle>Edit photo</DialogTitle>
 					<DialogDescription>
-						{tool === 'erase'
-							? 'Paint over the hanger or anything else. It is erased and rebuilt when you lift your cursor.'
-							: tool === 'keep'
-								? 'Paint over parts that were wrongly removed. They come back when you lift your cursor.'
-								: 'Drag a box to crop. Cropped photos are centered on a white square so nothing is cut off.'}
+						{tool === "erase"
+							? "Paint over the hanger or anything else. It is erased and rebuilt when you lift your cursor."
+							: tool === "keep"
+								? "Paint over parts that were wrongly removed. They come back when you lift your cursor."
+								: "Drag a box to crop. Cropped photos are centered on a white square so nothing is cut off."}
 					</DialogDescription>
 				</DialogHeader>
 
 				<div className="flex flex-wrap items-center gap-1.5">
-					<Button
-						type="button"
-						size="sm"
-						variant={tool === 'erase' ? 'brand' : 'outline'}
-						disabled={!!busy}
-						onClick={() => setTool('erase')}
-					>
+					<Button type="button" size="sm" variant={tool === "erase" ? "brand" : "outline"} disabled={!!busy} onClick={() => setTool("erase")}>
 						<Eraser /> Erase
 					</Button>
-					<Button
-						type="button"
-						size="sm"
-						variant={tool === 'keep' ? 'brand' : 'outline'}
-						disabled={!!busy}
-						onClick={() => setTool('keep')}
-					>
+					<Button type="button" size="sm" variant={tool === "keep" ? "brand" : "outline"} disabled={!!busy} onClick={() => setTool("keep")}>
 						<Brush /> Keep
 					</Button>
-					<Button
-						type="button"
-						size="sm"
-						variant={tool === 'crop' ? 'brand' : 'outline'}
-						disabled={!!busy}
-						onClick={() => setTool('crop')}
-					>
+					<Button type="button" size="sm" variant={tool === "crop" ? "brand" : "outline"} disabled={!!busy} onClick={() => setTool("crop")}>
 						<Crop /> Crop
 					</Button>
 					<span className="mx-1 h-5 w-px bg-border" />
-					<Button
-						type="button"
-						size="sm"
-						variant="ghost"
-						loading={busy === 'removebg'}
-						disabled={!base || !!busy}
-						onClick={resetRemoveBg}
-					>
+					<Button type="button" size="sm" variant="ghost" loading={busy === "removebg"} disabled={!base || !!busy} onClick={resetRemoveBg}>
 						<Sparkles /> Remove background
 					</Button>
 				</div>
 
 				<div className="flex justify-center rounded-lg bg-surface-sunken p-2">
 					<div className="relative inline-block leading-none">
-						{tool === 'keep' && baseUrl && (
+						{tool === "keep" && baseUrl && (
 							// eslint-disable-next-line @next/next/no-img-element
 							<img
 								src={baseUrl}
@@ -558,14 +499,13 @@ export function ImageEditorDialog({
 								className="absolute inset-0 z-20 size-full cursor-crosshair touch-none rounded-md"
 							/>
 						)}
-						{(tool === 'erase' || tool === 'keep') && (
+						{(tool === "erase" || tool === "keep") && (
 							<div
 								ref={ringRef}
 								aria-hidden
 								style={{
-									display: 'none',
-									boxShadow:
-										'0 0 0 1.5px rgba(0,0,0,0.7), inset 0 0 0 1.5px rgba(0,0,0,0.7)',
+									display: "none",
+									boxShadow: "0 0 0 1.5px rgba(0,0,0,0.7), inset 0 0 0 1.5px rgba(0,0,0,0.7)",
 								}}
 								className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
 							/>
@@ -579,25 +519,12 @@ export function ImageEditorDialog({
 				</div>
 
 				{/* Per-tool controls — brush actions auto-run when you lift the cursor. */}
-				{tool === 'crop' ? (
+				{tool === "crop" ? (
 					<div className="flex flex-wrap items-center justify-end gap-3">
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							disabled={!!busy || !cropRect}
-							onClick={() => setCropRect(null)}
-						>
+						<Button type="button" variant="ghost" size="sm" disabled={!!busy || !cropRect} onClick={() => setCropRect(null)}>
 							<Trash2 /> Reset
 						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							loading={busy === 'removebg'}
-							disabled={!!busy || !cropRect}
-							onClick={applyCrop}
-						>
+						<Button type="button" variant="outline" size="sm" loading={busy === "removebg"} disabled={!!busy || !cropRect} onClick={applyCrop}>
 							<Crop /> Apply crop
 						</Button>
 					</div>
@@ -617,12 +544,7 @@ export function ImageEditorDialog({
 				)}
 
 				<DialogFooter showCloseButton>
-					<Button
-						type="button"
-						variant="brand"
-						disabled={!working || !!busy}
-						onClick={done}
-					>
+					<Button type="button" variant="brand" disabled={!working || !!busy} onClick={done}>
 						Done
 					</Button>
 				</DialogFooter>

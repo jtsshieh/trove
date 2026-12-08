@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const createContainerProvisionSchema = z.object({
 	containerId: z.string(),
@@ -23,15 +23,7 @@ export const changeContainerProvisionTripOrderSchema = z.object({
 	tripOrder: z.string(),
 });
 
-export type CreateContainerProvisionInput = z.infer<
-	typeof createContainerProvisionSchema
->;
-export type MoveProvisionToContainerInput = z.infer<
-	typeof moveProvisionToContainerSchema
->;
-export type ChangeProvisionContainerOrderInput = z.infer<
-	typeof changeProvisionContainerOrderSchema
->;
-export type ChangeContainerProvisionTripOrderInput = z.infer<
-	typeof changeContainerProvisionTripOrderSchema
->;
+export type CreateContainerProvisionInput = z.infer<typeof createContainerProvisionSchema>;
+export type MoveProvisionToContainerInput = z.infer<typeof moveProvisionToContainerSchema>;
+export type ChangeProvisionContainerOrderInput = z.infer<typeof changeProvisionContainerOrderSchema>;
+export type ChangeContainerProvisionTripOrderInput = z.infer<typeof changeContainerProvisionTripOrderSchema>;

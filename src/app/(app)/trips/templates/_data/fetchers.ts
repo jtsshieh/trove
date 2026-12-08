@@ -1,14 +1,14 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/lib/auth';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/lib/auth";
+import { prisma } from "@/lib/db.server";
 
-import { getAllBathroomProducts } from '@/app/(app)/bathroom/_data/fetchers';
-import { getAllDocuments } from '@/app/(app)/documents/_data/fetchers';
-import { getAllElectronics } from '@/app/(app)/electronics/_data/fetchers';
+import { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
+import { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
+import { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
 
-import { buildEssentialCatalog } from '../../[tripId]/_data/essential-catalog';
-import { essentialItemInclude } from '../../[tripId]/_data/essential-item';
+import { buildEssentialCatalog } from "../../[tripId]/_data/essential-catalog";
+import { essentialItemInclude } from "../../[tripId]/_data/essential-item";
 
 /**
  * Reusable Essential-group templates, ordered by lexorank, with their polymorphic
@@ -19,10 +19,10 @@ export const getAllEssentialGroups = cache(async () => {
 	const user = await getCurrentUserSafe();
 	return prisma.essentialGroup.findMany({
 		where: { userId: user.id },
-		orderBy: { order: 'asc' },
+		orderBy: { order: "asc" },
 		include: {
 			items: {
-				orderBy: { order: 'asc' },
+				orderBy: { order: "asc" },
 				include: essentialItemInclude,
 			},
 		},
@@ -35,20 +35,13 @@ export const getAllEssentialGroups = cache(async () => {
  * imageKey }` picks and grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {
-	const [bathroom, electronics, documents] = await Promise.all([
-		getAllBathroomProducts(),
-		getAllElectronics(),
-		getAllDocuments(),
-	]);
+	const [bathroom, electronics, documents] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments()]);
 	return buildEssentialCatalog(bathroom, electronics, documents);
 });
 
 /** The templates page reads the groups + the item catalog in one shot. */
 export const getTemplatesPageData = cache(async () => {
-	const [groups, catalog] = await Promise.all([
-		getAllEssentialGroups(),
-		getEssentialItemCatalog(),
-	]);
+	const [groups, catalog] = await Promise.all([getAllEssentialGroups(), getEssentialItemCatalog()]);
 	return { groups, catalog };
 });
 

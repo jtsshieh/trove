@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import type { CreateBrandInput, EditBrandInput } from './schemas';
+import type { CreateBrandInput, EditBrandInput } from "./schemas";
 
 /**
  * Server-side write logic for brands. Brands are per-user — each caller owns their
@@ -13,11 +13,7 @@ export function createBrand(userId: string, input: CreateBrandInput) {
 	return prisma.brand.create({ data: { name: input.name, userId } });
 }
 
-export async function editBrand(
-	userId: string,
-	name: string,
-	input: EditBrandInput,
-) {
+export async function editBrand(userId: string, name: string, input: EditBrandInput) {
 	// Renaming a brand must also rewrite the denormalized `brandName` on the user's
 	// clothes (the id relation is untouched, but the display string would go stale).
 	const renaming = input.name && input.name !== name;

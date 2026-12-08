@@ -22,7 +22,7 @@ export type BringMap = Map<string, number>;
 
 /** The placement fields a unit-usage calculation needs from each provision. */
 export interface PlacementLike {
-	section: 'Day' | 'Universal' | 'Backup';
+	section: "Day" | "Universal" | "Backup";
 	/** Local-midnight ISO day key for Day placements; null otherwise. */
 	dayKey: string | null;
 }
@@ -37,8 +37,8 @@ export function distinctUnits(placements: PlacementLike[]): number {
 	let universal = 0;
 	let backup = 0;
 	for (const p of placements) {
-		if (p.section === 'Universal') universal += 1;
-		else if (p.section === 'Backup') backup += 1;
+		if (p.section === "Universal") universal += 1;
+		else if (p.section === "Backup") backup += 1;
 		else if (p.dayKey) perDay.set(p.dayKey, (perDay.get(p.dayKey) ?? 0) + 1);
 	}
 	let maxOnAnyDay = 0;
@@ -47,25 +47,16 @@ export function distinctUnits(placements: PlacementLike[]): number {
 }
 
 /** How many placements each clothing has within the trip. */
-export function reuseCounts(
-	provisions: { clothingId: string }[],
-): Map<string, number> {
+export function reuseCounts(provisions: { clothingId: string }[]): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const provision of provisions) {
-		counts.set(
-			provision.clothingId,
-			(counts.get(provision.clothingId) ?? 0) + 1,
-		);
+		counts.set(provision.clothingId, (counts.get(provision.clothingId) ?? 0) + 1);
 	}
 	return counts;
 }
 
 /** Resolve the effective bringing for a clothing item (override or owned qty). */
-export function effectiveBringing(
-	bringing: BringMap,
-	clothingId: string,
-	ownedQuantity: number,
-): number {
+export function effectiveBringing(bringing: BringMap, clothingId: string, ownedQuantity: number): number {
 	return bringing.get(clothingId) ?? ownedQuantity;
 }
 
@@ -101,12 +92,7 @@ export function remaining(provisionCount: number, bringing: number): number {
  *  - Resulting distinct units may not exceed the bringing count, unless the piece
  *    was already over-allocated (a lowered bringing) and this doesn't add a unit.
  */
-export function checkPlacement(
-	others: PlacementLike[],
-	proposed: PlacementLike,
-	quantity: number,
-	bringing: number,
-): string | null {
+export function checkPlacement(others: PlacementLike[], proposed: PlacementLike, quantity: number, bringing: number): string | null {
 	const before = distinctUnits(others);
 	const after = distinctUnits([...others, proposed]);
 	// Block only when this placement pushes distinct-unit usage past capacity. An
@@ -114,16 +100,13 @@ export function checkPlacement(
 	// and same-unit day-reuse (incl. relocating a reused piece) stay allowed.
 	if (after > bringing && after > before) {
 		return bringing <= 1
-			? 'You only have one of this. It can go on several days as one shared unit, but not in two places at once. Remove the other placement first.'
+			? "You only have one of this. It can go on several days as one shared unit, but not in two places at once. Remove the other placement first."
 			: `You're bringing ${bringing} of this and they're all placed. Raise the bring count to add more.`;
 	}
 	return null;
 }
 
 /** Every provision of the same clothing item, for the where-used popover. */
-export function whereUsed<T extends { id: string; clothingId: string }>(
-	provisions: T[],
-	clothingId: string,
-): T[] {
+export function whereUsed<T extends { id: string; clothingId: string }>(provisions: T[], clothingId: string): T[] {
 	return provisions.filter((provision) => provision.clothingId === clothingId);
 }

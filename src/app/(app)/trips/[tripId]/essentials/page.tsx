@@ -1,28 +1,23 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Backpack } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Backpack } from "lucide-react";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { getQueryClient } from '@/lib/query-client';
+import { getQueryClient } from "@/lib/query-client";
 
-import {
-	DayCardListSkeleton,
-	HeaderActionsSkeleton,
-} from '../_components/board-skeletons';
-import { TripPageHeader } from '../_components/trip-page-header';
-import { LiquidsCompliancePanel } from './liquids-compliance-panel';
-import { EssentialsBoardActions, EssentialsBoardContent } from './page-wrapper';
-import { getEssentialsBoardData } from './_data/fetchers';
-import { essentialsBoardKeys } from './_data/queries';
+import { DayCardListSkeleton, HeaderActionsSkeleton } from "../_components/board-skeletons";
+import { TripPageHeader } from "../_components/trip-page-header";
+import { LiquidsCompliancePanel } from "./liquids-compliance-panel";
+import { EssentialsBoardActions, EssentialsBoardContent } from "./page-wrapper";
+import { getEssentialsBoardData } from "./_data/fetchers";
+import { essentialsBoardKeys } from "./_data/queries";
 
 /**
  * The static header paints immediately; the data-dependent actions (import-group /
  * add-essentials pickers) and the board body each stream in their own boundary —
  * both read the same cache()d loader, so one DB hit.
  */
-export default async function EssentialsPage(props: {
-	params: Promise<{ tripId: string }>;
-}) {
+export default async function EssentialsPage(props: { params: Promise<{ tripId: string }> }) {
 	const { tripId } = await props.params;
 
 	return (

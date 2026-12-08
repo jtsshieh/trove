@@ -1,18 +1,18 @@
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
-import { ReactNode } from 'react';
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import { ReactNode } from "react";
 
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster } from "@/components/ui/sonner";
 
-import { Providers } from './providers';
+import { Providers } from "./providers";
 
-import './globals.css';
+import "./globals.css";
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-	title: 'Trove',
-	description: 'Your home for everything you own and everywhere you take it.',
+	title: "Trove",
+	description: "Your home for everything you own and everywhere you take it.",
 };
 
 export default function RootLayout({

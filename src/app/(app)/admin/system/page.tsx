@@ -1,11 +1,11 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import React from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import React from "react";
 
-import { getQueryClient } from '@/lib/query-client';
+import { getQueryClient } from "@/lib/query-client";
 
-import { getSystemStatus } from './_data/fetchers';
-import { systemStatusQueryOptions } from './_data/queries';
-import { SystemClient } from './system-client';
+import { getSystemStatus } from "./_data/fetchers";
+import { systemStatusQueryOptions } from "./_data/queries";
+import { SystemClient } from "./system-client";
 
 // Access is gated by the Admin layout (requireAdminPage).
 export default async function SystemPage() {
@@ -21,9 +21,7 @@ export default async function SystemPage() {
 		<div className="mx-auto w-full max-w-screen-md">
 			<div className="mb-4 flex flex-col gap-1">
 				<h1 className="text-3xl font-bold">System</h1>
-				<h2 className="text-base text-neutral-600">
-					Check for and apply updates to this server.
-				</h2>
+				<h2 className="text-base text-neutral-600">Check for and apply updates to this server.</h2>
 			</div>
 			<HydrationBoundary state={dehydrate(queryClient)}>
 				<SystemClient />

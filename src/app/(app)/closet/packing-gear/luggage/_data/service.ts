@@ -1,14 +1,10 @@
-import { scanLuggage } from '@/lib/ai.server';
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { getObject } from '@/lib/storage.server';
+import { scanLuggage } from "@/lib/ai.server";
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { getObject } from "@/lib/storage.server";
 
-import type {
-	CreateLuggageInput,
-	EditLuggageInput,
-	LuggageScanSuggestion,
-} from './schemas';
+import type { CreateLuggageInput, EditLuggageInput, LuggageScanSuggestion } from "./schemas";
 
 /**
  * Server-side write logic for luggage. Ownership is enforced here (every mutating
@@ -20,7 +16,7 @@ import type {
 async function nextLuggageOrder(userId: string): Promise<string> {
 	const last = await prisma.luggage.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	return rankAfter(last?.order);
@@ -29,7 +25,7 @@ async function nextLuggageOrder(userId: string): Promise<string> {
 /** Loads a luggage row, 404ing if it doesn't belong to `userId`. */
 async function requireLuggage(userId: string, id: string) {
 	const luggage = await prisma.luggage.findUnique({ where: { id } });
-	if (luggage?.userId !== userId) throw new ApiError(404, 'Luggage not found');
+	if (luggage?.userId !== userId) throw new ApiError(404, "Luggage not found");
 	return luggage;
 }
 
@@ -46,11 +42,7 @@ export async function createLuggage(userId: string, input: CreateLuggageInput) {
 	});
 }
 
-export async function editLuggage(
-	userId: string,
-	id: string,
-	input: EditLuggageInput,
-) {
+export async function editLuggage(userId: string, id: string, input: EditLuggageInput) {
 	const luggage = await requireLuggage(userId, id);
 	return prisma.luggage.update({
 		where: { id: luggage.id },
@@ -68,11 +60,9 @@ export async function deleteLuggage(userId: string, id: string) {
 	return { ok: true as const };
 }
 
-export async function scanLuggageImage(
-	imageKey: string,
-): Promise<{ suggestion: LuggageScanSuggestion | null }> {
+export async function scanLuggageImage(imageKey: string): Promise<{ suggestion: LuggageScanSuggestion | null }> {
 	const { body, contentType } = await getObject(imageKey);
-	const ext = contentType.split('/')[1] ?? 'webp';
+	const ext = contentType.split("/")[1] ?? "webp";
 	const suggestion = await scanLuggage(body, ext);
 	return { suggestion: (suggestion as LuggageScanSuggestion | null) ?? null };
 }

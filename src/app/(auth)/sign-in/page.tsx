@@ -1,44 +1,19 @@
-'use client';
+"use client";
 
-import {
-	WebAuthnError,
-	browserSupportsWebAuthn,
-	browserSupportsWebAuthnAutofill,
-	startAuthentication,
-} from '@simplewebauthn/browser';
-import { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/types';
-import { AlertCircle } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import React, { useEffect, useState, useTransition } from 'react';
-import { z } from 'zod';
+import { WebAuthnError, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication } from "@simplewebauthn/browser";
+import { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
+import { AlertCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import React, { useEffect, useState, useTransition } from "react";
+import { z } from "zod";
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from '@/components/ui/card';
-import {
-	Form,
-	FormControl,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-	getAuthOptions,
-	getPasskeyOptions,
-	signInWithPassword,
-	verifyAuthentication,
-} from '../_data/api';
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getAuthOptions, getPasskeyOptions, signInWithPassword, verifyAuthentication } from "../_data/api";
 
 const formSchema = z.object({
 	username: z.string(),
@@ -47,19 +22,16 @@ const formSchema = z.object({
 export default function SigninPage() {
 	const form = useAppForm({
 		schema: formSchema,
-		defaultValues: { username: '' },
+		defaultValues: { username: "" },
 	});
 	const router = useRouter();
 	const [isPending, startTransition] = useTransition();
-	const [error, setError] = useState('');
-	const [type, setType] = useState('');
+	const [error, setError] = useState("");
+	const [type, setType] = useState("");
 
 	useEffect(() => {
 		const checkAuth = async () => {
-			if (
-				browserSupportsWebAuthn() &&
-				(await browserSupportsWebAuthnAutofill())
-			) {
+			if (browserSupportsWebAuthn() && (await browserSupportsWebAuthnAutofill())) {
 				const options = await getPasskeyOptions();
 				await doPasskeyAuth(options, true);
 			}
@@ -71,33 +43,27 @@ export default function SigninPage() {
 		startTransition(async () => {
 			const result = await getAuthOptions(data.username);
 
-			if (result.type === 'failure')
-				setError('There is no account with this username.');
+			if (result.type === "failure") setError("There is no account with this username.");
 
-			if (result.type === 'password') setType('password');
+			if (result.type === "password") setType("password");
 
-			if (result.type === 'passkey') {
-				setType('passkey');
+			if (result.type === "passkey") {
+				setType("passkey");
 				await doPasskeyAuth(result.options);
 			}
 		}),
 	);
 
-	const doPasskeyAuth = async (
-		options: PublicKeyCredentialRequestOptionsJSON,
-		isAutofill: boolean = false,
-	) => {
+	const doPasskeyAuth = async (options: PublicKeyCredentialRequestOptionsJSON, isAutofill: boolean = false) => {
 		let authenticationResponse;
 
 		try {
 			authenticationResponse = await startAuthentication(options, isAutofill);
 		} catch (error) {
 			if (error instanceof WebAuthnError) {
-				if (error.code === 'ERROR_CEREMONY_ABORTED') return;
-				if (error.code == 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY') {
-					return setError(
-						'The passkey prompt either timed out or was canceled.',
-					);
+				if (error.code === "ERROR_CEREMONY_ABORTED") return;
+				if (error.code == "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY") {
+					return setError("The passkey prompt either timed out or was canceled.");
 				}
 			}
 			console.log(error);
@@ -105,33 +71,26 @@ export default function SigninPage() {
 			return setError("Your passkey couldn't be verified.");
 		}
 
-		const verificationResponse = await verifyAuthentication(
-			authenticationResponse,
-		);
-		if (verificationResponse.type === 'success') {
-			router.push('/');
+		const verificationResponse = await verifyAuthentication(authenticationResponse);
+		if (verificationResponse.type === "success") {
+			router.push("/");
 		} else {
-			if (verificationResponse.code === 'INVALID_PASSKEY') {
+			if (verificationResponse.code === "INVALID_PASSKEY") {
 				setError("Your passkey couldn't be verified.");
-			} else if (verificationResponse.code === 'TIME_OUT') {
-				setError('This session has timed out.');
+			} else if (verificationResponse.code === "TIME_OUT") {
+				setError("This session has timed out.");
 			} else {
-				setError('An unknown error occurred.');
+				setError("An unknown error occurred.");
 			}
 		}
 	};
 
 	return (
 		<div className="flex h-svh w-screen items-center justify-center">
-			{type === 'password' ? (
+			{type === "password" ? (
 				<PasswordForm username={form.getValues().username} />
-			) : type === 'passkey' ? (
-				<PasskeyForm
-					username={form.getValues().username}
-					error={error}
-					doPasskeyAuth={doPasskeyAuth}
-					changeToPassword={() => setType('password')}
-				/>
+			) : type === "passkey" ? (
+				<PasskeyForm username={form.getValues().username} error={error} doPasskeyAuth={doPasskeyAuth} changeToPassword={() => setType("password")} />
 			) : (
 				<Card className="mx-4 w-full max-w-md">
 					<CardHeader>
@@ -141,7 +100,7 @@ export default function SigninPage() {
 					<Form {...form}>
 						<form onSubmit={onSubmit}>
 							<CardContent className="flex flex-col gap-4">
-								{error !== '' && (
+								{error !== "" && (
 									<Alert variant="destructive">
 										<AlertCircle className="h-4 w-4" />
 										<AlertDescription>{error}</AlertDescription>
@@ -154,11 +113,7 @@ export default function SigninPage() {
 										<FormItem className="w-full">
 											<FormLabel>Username</FormLabel>
 											<FormControl>
-												<Input
-													disabled={isPending}
-													autoComplete="username webauthn"
-													{...field}
-												/>
+												<Input disabled={isPending} autoComplete="username webauthn" {...field} />
 											</FormControl>
 											<FormMessage />
 										</FormItem>
@@ -186,9 +141,7 @@ function PasskeyForm({
 }: {
 	username: string;
 	error: string;
-	doPasskeyAuth: (
-		options: PublicKeyCredentialRequestOptionsJSON,
-	) => Promise<void>;
+	doPasskeyAuth: (options: PublicKeyCredentialRequestOptionsJSON) => Promise<void>;
 	changeToPassword: () => void;
 }) {
 	const [isPending, startTransition] = useTransition();
@@ -205,7 +158,7 @@ function PasskeyForm({
 				<CardDescription>Authenticating with passkey...</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				{error !== '' && (
+				{error !== "" && (
 					<Alert variant="destructive">
 						<AlertCircle className="h-4 w-4" />
 						<AlertDescription>{error}</AlertDescription>
@@ -217,7 +170,7 @@ function PasskeyForm({
 					<Button variant="link" onClick={changeToPassword}>
 						Try another way
 					</Button>
-					{error !== '' && (
+					{error !== "" && (
 						<Button loading={isPending} onClick={tryAgain}>
 							Try again
 						</Button>
@@ -236,7 +189,7 @@ function PasswordForm({ username }: { username: string }) {
 	const form = useAppForm({
 		schema: passwordSchema,
 		defaultValues: {
-			password: '',
+			password: "",
 		},
 	});
 	const [isPending, startTransition] = useTransition();
@@ -247,7 +200,7 @@ function PasswordForm({ username }: { username: string }) {
 		startTransition(async () => {
 			const result = await signInWithPassword(username, data.password);
 			if (result.success) {
-				router.push('/');
+				router.push("/");
 			} else {
 				setError(true);
 			}
@@ -266,9 +219,7 @@ function PasswordForm({ username }: { username: string }) {
 						{error && (
 							<Alert variant="destructive">
 								<AlertCircle className="h-4 w-4" />
-								<AlertDescription>
-									This password is incorrect. Please try again.
-								</AlertDescription>
+								<AlertDescription>This password is incorrect. Please try again.</AlertDescription>
 							</Alert>
 						)}
 						<FormLabel>Username</FormLabel>
@@ -281,13 +232,7 @@ function PasswordForm({ username }: { username: string }) {
 								<FormItem className="w-full">
 									<FormLabel>Password</FormLabel>
 									<FormControl>
-										<Input
-											disabled={isPending}
-											type="password"
-											autoComplete="current-password"
-											{...field}
-											autoFocus
-										/>
+										<Input disabled={isPending} type="password" autoComplete="current-password" {...field} autoFocus />
 									</FormControl>
 									<FormMessage />
 								</FormItem>

@@ -1,32 +1,19 @@
-'use client';
+"use client";
 
-import type { Trip } from '@/generated/prisma/client';
-import { format, isWithinInterval, startOfDay } from 'date-fns';
-import { CalendarPlus, Luggage } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import type { Trip } from "@/generated/prisma/client";
+import { format, isWithinInterval, startOfDay } from "date-fns";
+import { CalendarPlus, Luggage } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import { useAssignOutfitToDays } from '@/app/(app)/trips/[tripId]/clothing/_data/mutations';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '@/components/ui/dialog';
-import { EmptyState } from '@/components/ui/empty-state';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
+import { useAssignOutfitToDays } from "@/app/(app)/trips/[tripId]/clothing/_data/mutations";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import type { OutfitWithItems } from '../_data/fetchers';
+import type { OutfitWithItems } from "../_data/fetchers";
 
 interface AssignToDaysDialogProps {
 	open: boolean;
@@ -39,28 +26,20 @@ interface AssignToDaysDialogProps {
  * Materialize a template onto trip days: pick a trip, then the days within its
  * range. The assign action lives under [tripId], so the trip choice supplies it.
  */
-export function AssignToDaysDialog({
-	open,
-	onOpenChange,
-	outfit,
-	trips,
-}: AssignToDaysDialogProps) {
+export function AssignToDaysDialog({ open, onOpenChange, outfit, trips }: AssignToDaysDialogProps) {
 	const assignToDays = useAssignOutfitToDays();
 	const pending = assignToDays.isPending;
-	const [tripId, setTripId] = useState<string>(trips[0]?.id ?? '');
+	const [tripId, setTripId] = useState<string>(trips[0]?.id ?? "");
 	const [days, setDays] = useState<Date[]>([]);
 
 	// Reset selection each time the dialog opens.
 	useEffect(() => {
 		if (!open) return;
-		setTripId(trips[0]?.id ?? '');
+		setTripId(trips[0]?.id ?? "");
 		setDays([]);
 	}, [open, trips]);
 
-	const trip = useMemo(
-		() => trips.find((candidate) => candidate.id === tripId),
-		[trips, tripId],
-	);
+	const trip = useMemo(() => trips.find((candidate) => candidate.id === tripId), [trips, tripId]);
 
 	async function assign() {
 		if (!trip || days.length === 0) return;
@@ -69,9 +48,7 @@ export function AssignToDaysDialog({
 				tripId: trip.id,
 				input: { outfitId: outfit.id, days },
 			});
-			toast.success(
-				`Added to ${days.length} day${days.length > 1 ? 's' : ''} of ${trip.name}`,
-			);
+			toast.success(`Added to ${days.length} day${days.length > 1 ? "s" : ""} of ${trip.name}`);
 			onOpenChange(false);
 		} catch {
 			// onError toast already fired.
@@ -84,18 +61,12 @@ export function AssignToDaysDialog({
 				<DialogHeader>
 					<DialogTitle>Add to a trip</DialogTitle>
 					<DialogDescription>
-						Drop{' '}
-						<span className="text-foreground font-medium">{outfit.name}</span>{' '}
-						onto the days you want to wear it.
+						Drop <span className="text-foreground font-medium">{outfit.name}</span> onto the days you want to wear it.
 					</DialogDescription>
 				</DialogHeader>
 
 				{trips.length === 0 ? (
-					<EmptyState
-						icon={<Luggage />}
-						title="No trips yet"
-						description="Create a trip first, then you can assign this outfit to its days."
-					/>
+					<EmptyState icon={<Luggage />} title="No trips yet" description="Create a trip first, then you can assign this outfit to its days." />
 				) : (
 					<div className="flex flex-col gap-4">
 						<div className="space-y-1.5">
@@ -126,8 +97,7 @@ export function AssignToDaysDialog({
 								<div className="flex items-center justify-between">
 									<span className="text-sm font-medium">Days</span>
 									<span className="text-muted-foreground text-xs">
-										{format(trip.start, 'LLL d')} –{' '}
-										{format(trip.end, 'LLL d, y')}
+										{format(trip.start, "LLL d")} – {format(trip.end, "LLL d, y")}
 									</span>
 								</div>
 								<div className="bg-card flex justify-center rounded-lg border p-1">
@@ -152,24 +122,12 @@ export function AssignToDaysDialog({
 				)}
 
 				<DialogFooter>
-					<Button
-						variant="outline"
-						disabled={pending}
-						onClick={() => onOpenChange(false)}
-					>
+					<Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
 						Cancel
 					</Button>
-					<Button
-						variant="brand"
-						loading={pending}
-						disabled={!trip || days.length === 0}
-						onClick={assign}
-					>
+					<Button variant="brand" loading={pending} disabled={!trip || days.length === 0} onClick={assign}>
 						<CalendarPlus />
-						Add to{' '}
-						{days.length > 0
-							? `${days.length} day${days.length > 1 ? 's' : ''}`
-							: 'days'}
+						Add to {days.length > 0 ? `${days.length} day${days.length > 1 ? "s" : ""}` : "days"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

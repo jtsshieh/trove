@@ -1,16 +1,15 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { editClothingSchema } from '@/app/(app)/closet/clothing/_data/schemas';
-import * as service from '@/app/(app)/closet/clothing/_data/service';
-import { authedRoute } from '@/lib/api/http';
+import { editClothingSchema } from "@/app/(app)/closet/clothing/_data/schemas";
+import * as service from "@/app/(app)/closet/clothing/_data/service";
+import { authedRoute } from "@/lib/api/http";
 
 const paramsSchema = z.object({ id: z.string() });
 
 export const PATCH = authedRoute({
 	params: paramsSchema,
 	body: editClothingSchema,
-	handler: ({ user, params, body }) =>
-		service.editClothing(user.id, params.id, body),
+	handler: ({ user, params, body }) => service.editClothing(user.id, params.id, body),
 });
 
 export const DELETE = authedRoute({

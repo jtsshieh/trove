@@ -1,18 +1,12 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import {
-	createContext,
-	useContext,
-	useState,
-	useTransition,
-	type ReactNode,
-} from 'react';
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 
-import { updateUserSettings } from '@/app/(app)/account/_data/api';
-import { VolumeUnit } from '@/generated/prisma/enums';
+import { updateUserSettings } from "@/app/(app)/account/_data/api";
+import { VolumeUnit } from "@/generated/prisma/enums";
 
-import { Segmented } from './segmented';
+import { Segmented } from "./segmented";
 
 interface VolumeUnitContextValue {
 	unit: VolumeUnit;
@@ -24,19 +18,9 @@ const VolumeUnitContext = createContext<VolumeUnitContextValue>({
 	setUnit: () => {},
 });
 
-export function VolumeUnitProvider({
-	initial,
-	children,
-}: {
-	initial: VolumeUnit;
-	children: ReactNode;
-}) {
+export function VolumeUnitProvider({ initial, children }: { initial: VolumeUnit; children: ReactNode }) {
 	const [unit, setUnit] = useState<VolumeUnit>(initial);
-	return (
-		<VolumeUnitContext.Provider value={{ unit, setUnit }}>
-			{children}
-		</VolumeUnitContext.Provider>
-	);
+	return <VolumeUnitContext.Provider value={{ unit, setUnit }}>{children}</VolumeUnitContext.Provider>;
 }
 
 export function useVolumeUnit() {
@@ -66,13 +50,13 @@ export function VolumeUnitToggle() {
 			options={[
 				{
 					value: VolumeUnit.Milliliters,
-					label: 'mL',
-					title: 'Milliliters',
+					label: "mL",
+					title: "Milliliters",
 				},
 				{
 					value: VolumeUnit.FluidOunces,
-					label: 'fl oz',
-					title: 'Fluid ounces',
+					label: "fl oz",
+					title: "Fluid ounces",
 				},
 			]}
 		/>

@@ -1,10 +1,10 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/app/(app)/account/_data/fetchers';
-import { getAllContainers } from '@/app/(app)/closet/packing-gear/containers/_data/fetchers';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
+import { getAllContainers } from "@/app/(app)/closet/packing-gear/containers/_data/fetchers";
+import { prisma } from "@/lib/db.server";
 
-import { essentialItemInclude } from '../../../_data/essential-item';
+import { essentialItemInclude } from "../../../_data/essential-item";
 
 /**
  * The containers provisioning board: every container provision with its packed
@@ -18,37 +18,35 @@ export const getContainersBoard = cache(async (tripId: string) => {
 		where: { id: tripId, userId: user.id },
 		include: {
 			containerProvisions: {
-				orderBy: [{ tripOrder: 'asc' }, { container: { order: 'asc' } }],
+				orderBy: [{ tripOrder: "asc" }, { container: { order: "asc" } }],
 				include: {
 					container: true,
 					clothingProvisions: {
 						include: { clothing: { include: { type: true } } },
-						orderBy: { containerOrder: 'asc' },
+						orderBy: { containerOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
-						orderBy: { containerOrder: 'asc' },
+						orderBy: { containerOrder: "asc" },
 					},
 				},
 			},
 			clothingProvisions: {
 				where: { containerProvisionId: null },
 				include: { clothing: { include: { type: true } } },
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
 			essentialProvisions: {
 				where: { containerProvisionId: null },
 				include: essentialItemInclude,
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
 			clothingBrings: true,
 		},
 	});
 });
 
-export type ContainersBoard = NonNullable<
-	Awaited<ReturnType<typeof getContainersBoard>>
->;
+export type ContainersBoard = NonNullable<Awaited<ReturnType<typeof getContainersBoard>>>;
 
 /**
  * The full provisioning view in one shot: the trip's containers board plus the
@@ -58,25 +56,17 @@ export type ContainersBoard = NonNullable<
  * trip isn't found / owned.
  */
 export const getContainerBoardData = cache(async (tripId: string) => {
-	const [board, containers] = await Promise.all([
-		getContainersBoard(tripId),
-		getAllContainers(),
-	]);
+	const [board, containers] = await Promise.all([getContainersBoard(tripId), getAllContainers()]);
 	if (!board) return null;
 
 	// Offer a container as long as the user still has units of it free (owned quantity
 	// minus how many are already on this trip). Each unit becomes its own card, so a
 	// 3-of-a-kind container can be added up to three times.
 	const onTrip = new Map<string, number>();
-	for (const cp of board.containerProvisions)
-		onTrip.set(cp.containerId, (onTrip.get(cp.containerId) ?? 0) + 1);
-	const available = containers
-		.map((c) => ({ ...c, remaining: c.quantity - (onTrip.get(c.id) ?? 0) }))
-		.filter((c) => c.remaining > 0);
+	for (const cp of board.containerProvisions) onTrip.set(cp.containerId, (onTrip.get(cp.containerId) ?? 0) + 1);
+	const available = containers.map((c) => ({ ...c, remaining: c.quantity - (onTrip.get(c.id) ?? 0) })).filter((c) => c.remaining > 0);
 
 	return { board, available };
 });
 
-export type ContainerBoardData = NonNullable<
-	Awaited<ReturnType<typeof getContainerBoardData>>
->;
+export type ContainerBoardData = NonNullable<Awaited<ReturnType<typeof getContainerBoardData>>>;

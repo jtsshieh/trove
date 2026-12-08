@@ -1,16 +1,15 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { renameTripOutfitSchema } from '@/app/(app)/trips/[tripId]/clothing/_data/schemas';
-import * as service from '@/app/(app)/trips/[tripId]/clothing/_data/service';
-import { authedRoute } from '@/lib/api/http';
+import { renameTripOutfitSchema } from "@/app/(app)/trips/[tripId]/clothing/_data/schemas";
+import * as service from "@/app/(app)/trips/[tripId]/clothing/_data/service";
+import { authedRoute } from "@/lib/api/http";
 
 const paramsSchema = z.object({ id: z.string() });
 
 export const PATCH = authedRoute({
 	params: paramsSchema,
 	body: renameTripOutfitSchema,
-	handler: ({ user, params, body }) =>
-		service.renameTripOutfit(user.id, params.id, body.name),
+	handler: ({ user, params, body }) => service.renameTripOutfit(user.id, params.id, body.name),
 });
 
 export const DELETE = authedRoute({

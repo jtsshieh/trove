@@ -1,7 +1,7 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { prisma } from '@/lib/db.server';
-import { getCurrentUserSafe } from '@/lib/auth';
+import { prisma } from "@/lib/db.server";
+import { getCurrentUserSafe } from "@/lib/auth";
 
 export const getAllLuggage = cache(async () => {
 	const currentUser = await getCurrentUserSafe();
@@ -11,7 +11,7 @@ export const getAllLuggage = cache(async () => {
 			userId: currentUser.id,
 		},
 		orderBy: {
-			order: 'asc',
+			order: "asc",
 		},
 	});
 });

@@ -1,34 +1,15 @@
-'use client';
+"use client";
 
-import type { Brand } from '@/generated/prisma/client';
-import { Plus, Trash } from 'lucide-react';
-import React, { FormEvent, useEffect, useState } from 'react';
+import type { Brand } from "@/generated/prisma/client";
+import { Plus, Trash } from "lucide-react";
+import React, { FormEvent, useEffect, useState } from "react";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import {
-	useCreateBrand,
-	useDeleteBrand,
-	useEditBrand,
-} from './_data/mutations';
-import { createBrandSchema, editBrandSchema } from './_data/schemas';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useCreateBrand, useDeleteBrand, useEditBrand } from "./_data/mutations";
+import { createBrandSchema, editBrandSchema } from "./_data/schemas";
 
 export function CreateBrandDialog() {
 	const [open, setOpen] = useState(false);
@@ -36,7 +17,7 @@ export function CreateBrandDialog() {
 	const isPending = createBrand.isPending;
 	const form = useAppForm({
 		schema: createBrandSchema,
-		defaultValues: { name: '' },
+		defaultValues: { name: "" },
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
@@ -66,11 +47,7 @@ export function CreateBrandDialog() {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input
-										disabled={isPending}
-										placeholder="Enter a name for this brand"
-										{...field}
-									/>
+									<Input disabled={isPending} placeholder="Enter a name for this brand" {...field} />
 									<FormMessage />
 								</FormItem>
 							)}
@@ -140,11 +117,7 @@ export function EditBrandDialog({ brand }: { brand: Brand }) {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input
-										disabled={isPending}
-										placeholder="Enter a name for this brand"
-										{...field}
-									/>
+									<Input disabled={isPending} placeholder="Enter a name for this brand" {...field} />
 									<FormMessage />
 								</FormItem>
 							)}
@@ -183,10 +156,7 @@ export function DeleteBrandDialog({ brand }: { brand: Brand }) {
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Delete brand</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete {brand.name}? This action is
-						irreversible.
-					</DialogDescription>
+					<DialogDescription>Are you sure you want to delete {brand.name}? This action is irreversible.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button

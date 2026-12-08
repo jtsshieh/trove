@@ -1,18 +1,12 @@
-'use client';
+"use client";
 
-import { useRender } from '@base-ui/react/use-render';
-import {
-	type AnyFieldApi,
-	type DeepKeys,
-	type ReactFormExtendedApi,
-	useForm,
-	useStore,
-} from '@tanstack/react-form';
-import * as React from 'react';
-import type { z } from 'zod';
+import { useRender } from "@base-ui/react/use-render";
+import { type AnyFieldApi, type DeepKeys, type ReactFormExtendedApi, useForm, useStore } from "@tanstack/react-form";
+import * as React from "react";
+import type { z } from "zod";
 
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 /**
  * A thin TanStack Form integration that preserves the shadcn-style
@@ -27,20 +21,7 @@ import { cn } from '@/lib/utils';
  * flip uncontrolled→controlled.
  */
 
-type AnyForm = ReactFormExtendedApi<
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any,
-	any
->;
+type AnyForm = ReactFormExtendedApi<any, any, any, any, any, any, any, any, any, any, any, any>;
 
 /**
  * The RHF-compatible surface every call site relies on.
@@ -54,9 +35,7 @@ export interface AppForm<TValues, TOut = TValues> {
 	tanstack: AnyForm;
 	/** Kept for `control={form.control}` call sites; resolves to `tanstack`. */
 	control: AnyForm;
-	handleSubmit: (
-		onValid: (values: TOut) => unknown,
-	) => (event?: React.FormEvent) => void;
+	handleSubmit: (onValid: (values: TOut) => unknown) => (event?: React.FormEvent) => void;
 	reset: (values?: Partial<TValues>) => void;
 	/**
 	 * Reactively read a field's value (re-renders the caller on change).
@@ -69,10 +48,7 @@ export interface AppForm<TValues, TOut = TValues> {
 	setValue: <K extends keyof TValues>(name: K, value: TValues[K]) => void;
 }
 
-export function useAppForm<
-	TSchema extends z.ZodType,
-	TValues extends Record<string, unknown> = z.input<TSchema>,
->(opts: {
+export function useAppForm<TSchema extends z.ZodType, TValues extends Record<string, unknown> = z.input<TSchema>>(opts: {
 	schema: TSchema;
 	defaultValues: TValues;
 }): AppForm<TValues, z.output<TSchema>> {
@@ -109,11 +85,7 @@ export function useAppForm<
 			// re-render on change (e.g. a nature select that gates other fields). Safe
 			// as a hidden hook because every call site invokes watch() exactly once,
 			// unconditionally, at the top of its render.
-			watch: ((name: string) =>
-				useStore(
-					tanstack.store,
-					(s: { values: Record<string, unknown> }) => s.values[name],
-				)) as never,
+			watch: ((name: string) => useStore(tanstack.store, (s: { values: Record<string, unknown> }) => s.values[name])) as never,
 			getValues: () => tanstack.state.values as TValues,
 			setValue: (name, value) => {
 				tanstack.setFieldValue(name as never, value as never);
@@ -129,13 +101,8 @@ const FormContext = React.createContext<AnyForm | null>(null);
  * Wraps a form. Spread the `useAppForm` result onto it (`<Form {...form}>`); the
  * provider reads the `tanstack` key.
  */
-function Form({
-	tanstack,
-	children,
-}: AppForm<any> & { children: React.ReactNode }) {
-	return (
-		<FormContext.Provider value={tanstack}>{children}</FormContext.Provider>
-	);
+function Form({ tanstack, children }: AppForm<any> & { children: React.ReactNode }) {
+	return <FormContext.Provider value={tanstack}>{children}</FormContext.Provider>;
 }
 
 type FormFieldContextValue = {
@@ -143,9 +110,7 @@ type FormFieldContextValue = {
 	error: string | undefined;
 };
 
-const FormFieldContext = React.createContext<FormFieldContextValue>(
-	{} as FormFieldContextValue,
-);
+const FormFieldContext = React.createContext<FormFieldContextValue>({} as FormFieldContextValue);
 
 /** The RHF-shaped field object handed to `FormField`'s `render`. */
 interface RenderField {
@@ -161,8 +126,8 @@ function firstErrorMessage(errors: unknown): string | undefined {
 	if (!Array.isArray(errors) || errors.length === 0) return undefined;
 	const first = errors[0];
 	if (first == null) return undefined;
-	if (typeof first === 'string') return first;
-	if (typeof first === 'object' && 'message' in first) {
+	if (typeof first === "string") return first;
+	if (typeof first === "object" && "message" in first) {
 		return String((first as { message: unknown }).message);
 	}
 	return String(first);
@@ -182,7 +147,7 @@ function FormField({
 	const ctxForm = React.useContext(FormContext);
 	const form = ctxForm ?? control;
 	if (!form) {
-		throw new Error('<FormField> must be used within a <Form>');
+		throw new Error("<FormField> must be used within a <Form>");
 	}
 
 	const FieldComponent = form.Field;
@@ -195,22 +160,14 @@ function FormField({
 					value: fieldApi.state.value,
 					onChange: (eventOrValue) => {
 						const next =
-							eventOrValue &&
-							typeof eventOrValue === 'object' &&
-							'target' in eventOrValue
-								? (eventOrValue.target as HTMLInputElement).value
-								: eventOrValue;
+							eventOrValue && typeof eventOrValue === "object" && "target" in eventOrValue ? (eventOrValue.target as HTMLInputElement).value : eventOrValue;
 						fieldApi.handleChange(next);
 					},
 					onBlur: () => fieldApi.handleBlur(),
 					ref: () => {},
 				};
 				const error = firstErrorMessage(fieldApi.state.meta.errors);
-				return (
-					<FormFieldContext.Provider value={{ name, error }}>
-						{render({ field })}
-					</FormFieldContext.Provider>
-				);
+				return <FormFieldContext.Provider value={{ name, error }}>{render({ field })}</FormFieldContext.Provider>;
 			}}
 		</FieldComponent>
 	);
@@ -220,9 +177,7 @@ type FormItemContextValue = {
 	id: string;
 };
 
-const FormItemContext = React.createContext<FormItemContextValue>(
-	{} as FormItemContextValue,
-);
+const FormItemContext = React.createContext<FormItemContextValue>({} as FormItemContextValue);
 
 function useFormField() {
 	const fieldContext = React.useContext(FormFieldContext);
@@ -240,35 +195,20 @@ function useFormField() {
 	};
 }
 
-function FormItem({ className, ...props }: React.ComponentProps<'div'>) {
+function FormItem({ className, ...props }: React.ComponentProps<"div">) {
 	const id = React.useId();
 
 	return (
 		<FormItemContext.Provider value={{ id }}>
-			<div
-				data-slot="form-item"
-				className={cn('space-y-2', className)}
-				{...props}
-			/>
+			<div data-slot="form-item" className={cn("space-y-2", className)} {...props} />
 		</FormItemContext.Provider>
 	);
 }
 
-function FormLabel({
-	className,
-	...props
-}: React.ComponentProps<typeof Label>) {
+function FormLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
 	const { error, formItemId } = useFormField();
 
-	return (
-		<Label
-			data-slot="form-label"
-			data-error={!!error}
-			className={cn('data-[error=true]:text-destructive', className)}
-			htmlFor={formItemId}
-			{...props}
-		/>
-	);
+	return <Label data-slot="form-label" data-error={!!error} className={cn("data-[error=true]:text-destructive", className)} htmlFor={formItemId} {...props} />;
 }
 
 function FormControl({
@@ -276,45 +216,31 @@ function FormControl({
 	children,
 	ref,
 	...props
-}: useRender.ComponentProps<'input'> & {
+}: useRender.ComponentProps<"input"> & {
 	children?: React.ReactElement;
 }) {
-	const { error, formItemId, formDescriptionId, formMessageId } =
-		useFormField();
+	const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
 
 	return useRender({
 		render: (render ?? children) as useRender.RenderProp,
 		ref,
 		props: {
-			'data-slot': 'form-control',
+			"data-slot": "form-control",
 			id: formItemId,
-			'aria-describedby': !error
-				? `${formDescriptionId}`
-				: `${formDescriptionId} ${formMessageId}`,
-			'aria-invalid': !!error,
+			"aria-describedby": !error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`,
+			"aria-invalid": !!error,
 			...props,
 		},
 	});
 }
 
-function FormDescription({ className, ...props }: React.ComponentProps<'p'>) {
+function FormDescription({ className, ...props }: React.ComponentProps<"p">) {
 	const { formDescriptionId } = useFormField();
 
-	return (
-		<p
-			data-slot="form-description"
-			id={formDescriptionId}
-			className={cn('text-sm text-muted-foreground', className)}
-			{...props}
-		/>
-	);
+	return <p data-slot="form-description" id={formDescriptionId} className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }
 
-function FormMessage({
-	className,
-	children,
-	...props
-}: React.ComponentProps<'p'>) {
+function FormMessage({ className, children, ...props }: React.ComponentProps<"p">) {
 	const { error, formMessageId } = useFormField();
 	const body = error ? String(error) : children;
 
@@ -323,25 +249,11 @@ function FormMessage({
 	}
 
 	return (
-		<p
-			data-slot="form-message"
-			id={formMessageId}
-			className={cn('text-sm font-medium text-destructive', className)}
-			{...props}
-		>
+		<p data-slot="form-message" id={formMessageId} className={cn("text-sm font-medium text-destructive", className)} {...props}>
 			{body}
 		</p>
 	);
 }
 
 export type { DeepKeys };
-export {
-	useFormField,
-	Form,
-	FormItem,
-	FormLabel,
-	FormControl,
-	FormDescription,
-	FormMessage,
-	FormField,
-};
+export { useFormField, Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField };

@@ -1,11 +1,11 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 
-import { getAllBrands } from '@/app/(app)/closet/clothing/brands/_data/fetchers';
-import { getQueryClient } from '@/lib/query-client';
+import { getAllBrands } from "@/app/(app)/closet/clothing/brands/_data/fetchers";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getAllElectronics } from './_data/fetchers';
-import { brandsQueryOptions, electronicsQueryOptions } from './_data/queries';
-import { ElectronicsHeader } from './electronics-header';
+import { getAllElectronics } from "./_data/fetchers";
+import { brandsQueryOptions, electronicsQueryOptions } from "./_data/queries";
+import { ElectronicsHeader } from "./electronics-header";
 
 export default function ElectronicsPage() {
 	return (

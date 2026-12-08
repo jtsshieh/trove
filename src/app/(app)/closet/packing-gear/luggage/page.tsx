@@ -1,14 +1,14 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query-client';
+import { Skeleton } from "@/components/ui/skeleton";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getAllLuggage } from './_data/fetchers';
-import { luggageQueryOptions } from './_data/queries';
-import { LuggageBulkAddDialog } from './luggage-bulk-add-dialog';
-import { LuggageGrid } from './page-wrapper';
-import { CreateLuggageDialog } from './luggage-dialogs';
+import { getAllLuggage } from "./_data/fetchers";
+import { luggageQueryOptions } from "./_data/queries";
+import { LuggageBulkAddDialog } from "./luggage-bulk-add-dialog";
+import { LuggageGrid } from "./page-wrapper";
+import { CreateLuggageDialog } from "./luggage-dialogs";
 
 /**
  * The static toolbar (description + Add buttons) paints instantly — the page title
@@ -21,10 +21,7 @@ export default function LuggagePage() {
 		<>
 			<div className="mb-4 flex items-center justify-between gap-4">
 				<div>
-					<p className="text-base text-neutral-600">
-						Luggage include any large bags that you bring on a trip like
-						suitcases and backpacks.
-					</p>
+					<p className="text-base text-neutral-600">Luggage include any large bags that you bring on a trip like suitcases and backpacks.</p>
 				</div>
 				<div className="flex gap-2">
 					<LuggageBulkAddDialog />

@@ -1,9 +1,9 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import { fetchLuggage } from './api';
+import { fetchLuggage } from "./api";
 
 export const luggageKeys = {
-	luggage: ['luggage'] as const,
+	luggage: ["luggage"] as const,
 };
 
 export const luggageQueryOptions = queryOptions({

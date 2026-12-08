@@ -1,15 +1,11 @@
-import { scanElectronic } from '@/lib/ai.server';
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { getObject } from '@/lib/storage.server';
-import { BrandDomain } from '@/generated/prisma/enums';
+import { scanElectronic } from "@/lib/ai.server";
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { getObject } from "@/lib/storage.server";
+import { BrandDomain } from "@/generated/prisma/enums";
 
-import type {
-	CreateElectronicInput,
-	EditElectronicInput,
-	ElectronicScanSuggestion,
-} from './schemas';
+import type { CreateElectronicInput, EditElectronicInput, ElectronicScanSuggestion } from "./schemas";
 
 /**
  * Server-side write logic for electronics. Ownership is enforced here (every
@@ -50,8 +46,7 @@ async function brandConnectOrCreate(userId: string, brand: string) {
 /** Loads an electronic, 404ing if it doesn't belong to `userId`. */
 async function requireElectronic(userId: string, id: string) {
 	const electronic = await prisma.electronic.findUnique({ where: { id } });
-	if (electronic?.userId !== userId)
-		throw new ApiError(404, 'Electronic not found');
+	if (electronic?.userId !== userId) throw new ApiError(404, "Electronic not found");
 	return electronic;
 }
 
@@ -59,16 +54,13 @@ async function requireElectronic(userId: string, id: string) {
 async function nextElectronicRank(userId: string) {
 	const last = await prisma.electronic.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	return rankAfter(last?.order || null);
 }
 
-export async function createElectronic(
-	userId: string,
-	input: CreateElectronicInput,
-) {
+export async function createElectronic(userId: string, input: CreateElectronicInput) {
 	return prisma.electronic.create({
 		data: {
 			name: input.name,
@@ -92,11 +84,7 @@ export async function createElectronic(
 	});
 }
 
-export async function editElectronic(
-	userId: string,
-	id: string,
-	input: EditElectronicInput,
-) {
+export async function editElectronic(userId: string, id: string, input: EditElectronicInput) {
 	const electronic = await requireElectronic(userId, id);
 
 	const payload = {
@@ -134,11 +122,7 @@ export async function deleteElectronic(userId: string, id: string) {
 }
 
 /** Drag-to-reorder: persist a single electronic's new lexorank in the catalog order. */
-export async function reorderElectronic(
-	userId: string,
-	id: string,
-	order: string,
-) {
+export async function reorderElectronic(userId: string, id: string, order: string) {
 	const electronic = await requireElectronic(userId, id);
 	await prisma.electronic.update({
 		where: { id: electronic.id },
@@ -151,13 +135,8 @@ export async function reorderElectronic(
  * Link an accessory to a device (self many-to-many via ElectronicLink). Both ends
  * must belong to the caller; the pair is unique, so a duplicate link is a no-op 409.
  */
-export async function linkAccessory(
-	userId: string,
-	deviceId: string,
-	accessoryId: string,
-) {
-	if (deviceId === accessoryId)
-		throw new ApiError(400, 'An item cannot be linked to itself');
+export async function linkAccessory(userId: string, deviceId: string, accessoryId: string) {
+	if (deviceId === accessoryId) throw new ApiError(400, "An item cannot be linked to itself");
 	// Both ends owned (404s on a non-owned id).
 	await requireElectronic(userId, deviceId);
 	await requireElectronic(userId, accessoryId);
@@ -165,7 +144,7 @@ export async function linkAccessory(
 	const existing = await prisma.electronicLink.findUnique({
 		where: { deviceId_accessoryId: { deviceId, accessoryId } },
 	});
-	if (existing) throw new ApiError(409, 'These items are already linked');
+	if (existing) throw new ApiError(409, "These items are already linked");
 
 	return prisma.electronicLink.create({ data: { deviceId, accessoryId } });
 }
@@ -176,20 +155,17 @@ export async function linkAccessory(
  * suggestion the form prefills. Best-effort — yields `{ suggestion: null }` when the
  * model can't read the photo (the form just isn't pre-filled).
  */
-export async function scanElectronicImage(
-	userId: string,
-	imageKey: string,
-): Promise<{ suggestion: ElectronicScanSuggestion | null }> {
+export async function scanElectronicImage(userId: string, imageKey: string): Promise<{ suggestion: ElectronicScanSuggestion | null }> {
 	const [brands, { body, contentType }] = await Promise.all([
 		prisma.brand.findMany({
 			where: { userId, domains: { has: BrandDomain.Electronics } },
 			select: { name: true },
-			orderBy: { name: 'asc' },
+			orderBy: { name: "asc" },
 		}),
 		getObject(imageKey),
 	]);
 
-	const ext = contentType.split('/')[1] ?? 'webp';
+	const ext = contentType.split("/")[1] ?? "webp";
 	const suggestion = await scanElectronic(
 		body,
 		ext,
@@ -206,8 +182,7 @@ export async function unlinkAccessory(userId: string, id: string) {
 		where: { id },
 		include: { device: { select: { userId: true } } },
 	});
-	if (link?.device.userId !== userId)
-		throw new ApiError(404, 'Link not found');
+	if (link?.device.userId !== userId) throw new ApiError(404, "Link not found");
 	await prisma.electronicLink.delete({ where: { id } });
 	return { ok: true as const };
 }

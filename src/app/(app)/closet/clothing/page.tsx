@@ -1,19 +1,19 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { DEFAULT_CLOTHING_TYPES } from '@/lib/clothing-types-catalog';
-import { listClothingTypes } from '@/lib/domains/clothing-types/service';
-import { getQueryClient } from '@/lib/query-client';
+import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_CLOTHING_TYPES } from "@/lib/clothing-types-catalog";
+import { listClothingTypes } from "@/lib/domains/clothing-types/service";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getCurrentUserSafe, getUserSettings } from '@/lib/auth';
-import { getAllBrands } from './brands/_data/fetchers';
-import { BrandsListContent } from './brands/page-wrapper';
-import { getAllClothingTypesWithClothes } from './_data/fetchers';
-import { brandsQueryOptions, clothingTypesQueryOptions } from './_data/queries';
-import { WardrobeContent } from './page-wrapper';
-import { WardrobeTabs } from './wardrobe-tabs';
-import { ClothingTypesManager } from './types/clothing-types-manager';
+import { getCurrentUserSafe, getUserSettings } from "@/lib/auth";
+import { getAllBrands } from "./brands/_data/fetchers";
+import { BrandsListContent } from "./brands/page-wrapper";
+import { getAllClothingTypesWithClothes } from "./_data/fetchers";
+import { brandsQueryOptions, clothingTypesQueryOptions } from "./_data/queries";
+import { WardrobeContent } from "./page-wrapper";
+import { WardrobeTabs } from "./wardrobe-tabs";
+import { ClothingTypesManager } from "./types/clothing-types-manager";
 
 export default async function WardrobePage() {
 	// The title + tab bar must paint instantly, so we only await the cheap settings
@@ -37,9 +37,7 @@ export default async function WardrobePage() {
 			<div className="flex w-full max-w-screen-2xl flex-1 flex-col">
 				<div className="mb-4 flex flex-col gap-1 border-b pb-4">
 					<h1 className="text-3xl font-bold">Clothing</h1>
-					<h2 className="text-base text-neutral-600">
-						Everything in your closet and the brands you track.
-					</h2>
+					<h2 className="text-base text-neutral-600">Everything in your closet and the brands you track.</h2>
 				</div>
 				<HydrationBoundary state={dehydrate(queryClient)}>
 					<WardrobeTabs
@@ -118,10 +116,7 @@ async function TypesData() {
 	const existing = await listClothingTypes(user.id);
 	return (
 		<div className="mx-auto w-full max-w-screen-md">
-			<ClothingTypesManager
-				existing={existing.map((t) => ({ name: t.name, category: t.category }))}
-				catalog={DEFAULT_CLOTHING_TYPES}
-			/>
+			<ClothingTypesManager existing={existing.map((t) => ({ name: t.name, category: t.category }))} catalog={DEFAULT_CLOTHING_TYPES} />
 		</div>
 	);
 }

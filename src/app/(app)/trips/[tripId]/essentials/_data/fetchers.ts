@@ -1,14 +1,14 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/app/(app)/account/_data/fetchers';
-import { getAllBathroomProducts } from '@/app/(app)/bathroom/_data/fetchers';
-import { getAllDocuments } from '@/app/(app)/documents/_data/fetchers';
-import { getAllElectronics } from '@/app/(app)/electronics/_data/fetchers';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
+import { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
+import { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
+import { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
+import { prisma } from "@/lib/db.server";
 
-import { buildEssentialCatalog } from '../../_data/essential-catalog';
-import { essentialItemInclude } from '../../_data/essential-item';
-import { getAllEssentialGroups } from '../../../templates/_data/fetchers';
+import { buildEssentialCatalog } from "../../_data/essential-catalog";
+import { essentialItemInclude } from "../../_data/essential-item";
+import { getAllEssentialGroups } from "../../../templates/_data/fetchers";
 
 /** Essential provisions for a trip, ordered by section → day → dayOrder. */
 export const getTripEssentialsBoard = cache(async (tripId: string) => {
@@ -19,18 +19,16 @@ export const getTripEssentialsBoard = cache(async (tripId: string) => {
 		include: {
 			essentialProvisions: {
 				include: essentialItemInclude,
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 			},
 			tripEssentialGroups: {
-				orderBy: { order: 'asc' },
+				orderBy: { order: "asc" },
 			},
 		},
 	});
 });
 
-export type TripEssentialsBoard = NonNullable<
-	Awaited<ReturnType<typeof getTripEssentialsBoard>>
->;
+export type TripEssentialsBoard = NonNullable<Awaited<ReturnType<typeof getTripEssentialsBoard>>>;
 
 /**
  * The item catalog for the add picker: every bathroom variant, electronic, and
@@ -38,11 +36,7 @@ export type TripEssentialsBoard = NonNullable<
  * grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {
-	const [bathroom, electronics, documents] = await Promise.all([
-		getAllBathroomProducts(),
-		getAllElectronics(),
-		getAllDocuments(),
-	]);
+	const [bathroom, electronics, documents] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments()]);
 	return buildEssentialCatalog(bathroom, electronics, documents);
 });
 
@@ -53,15 +47,9 @@ export const getEssentialItemCatalog = cache(async () => {
  * single query, so all three refresh together. Null when the trip isn't found / owned.
  */
 export const getEssentialsBoardData = cache(async (tripId: string) => {
-	const [board, catalog, groups] = await Promise.all([
-		getTripEssentialsBoard(tripId),
-		getEssentialItemCatalog(),
-		getAllEssentialGroups(),
-	]);
+	const [board, catalog, groups] = await Promise.all([getTripEssentialsBoard(tripId), getEssentialItemCatalog(), getAllEssentialGroups()]);
 	if (!board) return null;
 	return { board, catalog, groups };
 });
 
-export type EssentialsBoardData = NonNullable<
-	Awaited<ReturnType<typeof getEssentialsBoardData>>
->;
+export type EssentialsBoardData = NonNullable<Awaited<ReturnType<typeof getEssentialsBoardData>>>;

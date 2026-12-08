@@ -1,7 +1,7 @@
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
 
-import type { ClothingTypeInput } from './schemas';
+import type { ClothingTypeInput } from "./schemas";
 
 /**
  * Clothing types are per-user — each caller owns their own catalog — so every
@@ -11,15 +11,12 @@ import type { ClothingTypeInput } from './schemas';
 export async function listClothingTypes(userId: string) {
 	return prisma.clothingType.findMany({
 		where: { userId },
-		orderBy: { name: 'asc' },
+		orderBy: { name: "asc" },
 	});
 }
 
 /** Idempotent create/update of the user's clothing types (used by setup + closet). */
-export async function createClothingTypes(
-	userId: string,
-	types: ClothingTypeInput[],
-) {
+export async function createClothingTypes(userId: string, types: ClothingTypeInput[]) {
 	for (const t of types) {
 		await prisma.clothingType.upsert({
 			where: { userId_name: { userId, name: t.name } },
@@ -35,8 +32,7 @@ export async function deleteClothingType(userId: string, name: string) {
 	const inUse = await prisma.clothing.count({
 		where: { userId, typeName: name },
 	});
-	if (inUse > 0)
-		throw new ApiError(409, `"${name}" is used by ${inUse} item(s)`);
+	if (inUse > 0) throw new ApiError(409, `"${name}" is used by ${inUse} item(s)`);
 	await prisma.clothingType.delete({
 		where: { userId_name: { userId, name } },
 	});

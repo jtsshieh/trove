@@ -1,17 +1,12 @@
-import { PropsWithChildren } from 'react';
+import { PropsWithChildren } from "react";
 
-import { AppShell } from '@/components/app-shell/app-shell';
-import { getCurrentUserSafe, isAdmin } from '@/lib/auth';
+import { AppShell } from "@/components/app-shell/app-shell";
+import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
 export default async function AccountLayout({ children }: PropsWithChildren) {
 	const user = await getCurrentUserSafe();
 	return (
-		<AppShell
-			appId="account"
-			username={user.username}
-			isAdmin={isAdmin(user)}
-			sections={[]}
-		>
+		<AppShell appId="account" username={user.username} isAdmin={isAdmin(user)} sections={[]}>
 			{children}
 		</AppShell>
 	);

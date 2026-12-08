@@ -1,35 +1,27 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
 
-import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query-client';
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getAllBrands } from './_data/fetchers';
-import { brandsQueryOptions } from './_data/queries';
-import { BrandsListContent } from './page-wrapper';
-import { CreateBrandDialog } from './brand-dialogs';
+import { getAllBrands } from "./_data/fetchers";
+import { brandsQueryOptions } from "./_data/queries";
+import { BrandsListContent } from "./page-wrapper";
+import { CreateBrandDialog } from "./brand-dialogs";
 
 export default function Brands() {
 	return (
 		<div className="h-svh w-screen p-8">
-			<Button
-				size="icon"
-				variant="ghost"
-				className="mb-4"
-				nativeButton={false}
-				render={<Link href="/closet/clothing" />}
-			>
+			<Button size="icon" variant="ghost" className="mb-4" nativeButton={false} render={<Link href="/closet/clothing" />}>
 				<ChevronLeft />
 			</Button>
 			<div className="flex justify-between">
 				<div>
 					<h1 className="text-3xl">Brands</h1>
-					<h2 className="mb-4 text-base text-neutral-600">
-						The brands in your personal catalog.
-					</h2>
+					<h2 className="mb-4 text-base text-neutral-600">The brands in your personal catalog.</h2>
 				</div>
 				<CreateBrandDialog />
 			</div>

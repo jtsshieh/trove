@@ -1,5 +1,5 @@
-import { TripMode } from '@/generated/prisma/enums';
-import { z } from 'zod';
+import { TripMode } from "@/generated/prisma/enums";
+import { z } from "zod";
 
 export const createTripSchema = z.object({
 	name: z.string(),

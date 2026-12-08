@@ -1,29 +1,19 @@
-'use client';
+"use client";
 
-import { BookmarkPlus, ChevronDown, GripVertical, X } from 'lucide-react';
-import { CoatHanger } from '@phosphor-icons/react';
-import { useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
+import { BookmarkPlus, ChevronDown, GripVertical, X } from "lucide-react";
+import { CoatHanger } from "@phosphor-icons/react";
+import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { DropZone } from '@/components/dnd';
-import { Button } from '@/components/ui/button';
-import {
-	Popover,
-	PopoverContent,
-	PopoverHeader,
-	PopoverTitle,
-	PopoverTrigger,
-} from '@/components/ui/popover';
-import { Input } from '@/components/ui/input';
-import type { Zone } from '@/lib/dnd/zone';
-import { cn } from '@/lib/utils';
+import { DropZone } from "@/components/dnd";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
+import type { Zone } from "@/lib/dnd/zone";
+import { cn } from "@/lib/utils";
 
-import {
-	useDeleteTripOutfit,
-	useRenameTripOutfit,
-	useSaveTripOutfitAsTemplate,
-} from '../_data/mutations';
-import type { BoardOutfit } from './types';
+import { useDeleteTripOutfit, useRenameTripOutfit, useSaveTripOutfitAsTemplate } from "../_data/mutations";
+import type { BoardOutfit } from "./types";
 
 /**
  * A TripOutfit grouping on a day — a brand-tinted drop zone that accepts clothing,
@@ -58,22 +48,17 @@ export function OutfitGroup({
 	const [expanded, setExpanded] = useState(true);
 
 	return (
-		<div
-			ref={dragRef}
-			data-testid="outfit-group"
-			data-outfit-id={outfit.id}
-			className={cn(isDragging && 'opacity-50', className)}
-		>
+		<div ref={dragRef} data-testid="outfit-group" data-outfit-id={outfit.id} className={cn(isDragging && "opacity-50", className)}>
 			<DropZone
 				zone={zone}
-				accepts={['clothing']}
+				accepts={["clothing"]}
 				className="ring-foreground/10 bg-surface-sunken data-[drop-target]:bg-brand-subtle rounded-xl p-1.5 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]"
 			>
 				<div className="border-foreground/10 mb-1 flex items-center gap-1 border-b px-0.5 pb-1">
 					<span
 						ref={handleRef}
 						data-testid="outfit-grip"
-						aria-label={`Reorder ${outfit.name ?? 'outfit'}`}
+						aria-label={`Reorder ${outfit.name ?? "outfit"}`}
 						className="text-muted-foreground/50 hover-hover:hover:text-muted-foreground -ml-0.5 flex shrink-0 cursor-grab touch-none items-center transition-[color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing"
 					>
 						<GripVertical className="size-3.5" />
@@ -90,54 +75,25 @@ export function OutfitGroup({
 						<OutfitName outfit={outfit} />
 						<ChevronDown
 							className={cn(
-								'size-3.5 shrink-0 text-muted-foreground transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
-								!expanded && '-rotate-90',
+								"size-3.5 shrink-0 text-muted-foreground transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]",
+								!expanded && "-rotate-90",
 							)}
 						/>
 					</button>
-					<SaveAsTemplateButton
-						tripId={outfit.tripId}
-						tripOutfitId={outfit.id}
-						name={outfit.name}
-						disabled={count === 0}
-					/>
-					<UngroupButton
-						tripId={outfit.tripId}
-						tripOutfitId={outfit.id}
-						name={outfit.name}
-					/>
+					<SaveAsTemplateButton tripId={outfit.tripId} tripOutfitId={outfit.id} name={outfit.name} disabled={count === 0} />
+					<UngroupButton tripId={outfit.tripId} tripOutfitId={outfit.id} name={outfit.name} />
 				</div>
 				{/* Pure-CSS height collapse (grid 0fr↔1fr) — avoids AnimatePresence's
 			    exit/removeChild reconciliation issues with React 19. */}
 				<div
 					className={cn(
-						'ease-[var(--ease-out)] grid transition-[grid-template-rows,opacity] duration-[var(--dur-popover)]',
-						expanded
-							? 'grid-rows-[1fr] opacity-100'
-							: 'grid-rows-[0fr] opacity-0',
+						"ease-[var(--ease-out)] grid transition-[grid-template-rows,opacity] duration-[var(--dur-popover)]",
+						expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
 					)}
 				>
 					<div className="min-h-0 overflow-hidden">
-						<div
-							className={cn(
-								'pt-1',
-								grid
-									? 'grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5'
-									: 'flex flex-col gap-1',
-							)}
-						>
-							{count === 0 ? (
-								<p
-									className={cn(
-										'text-brand/60 px-1 py-2 text-center text-[0.7rem]',
-										grid && 'col-span-full',
-									)}
-								>
-									Drop pieces here
-								</p>
-							) : (
-								children
-							)}
+						<div className={cn("pt-1", grid ? "grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5" : "flex flex-col gap-1")}>
+							{count === 0 ? <p className={cn("text-brand/60 px-1 py-2 text-center text-[0.7rem]", grid && "col-span-full")}>Drop pieces here</p> : children}
 						</div>
 					</div>
 				</div>
@@ -148,13 +104,13 @@ export function OutfitGroup({
 
 function OutfitName({ outfit }: { outfit: BoardOutfit }) {
 	const [editing, setEditing] = useState(false);
-	const [value, setValue] = useState(outfit.name ?? '');
+	const [value, setValue] = useState(outfit.name ?? "");
 	const renameOutfit = useRenameTripOutfit(outfit.tripId);
-	const label = outfit.name ?? 'Outfit';
+	const label = outfit.name ?? "Outfit";
 
 	function commit() {
 		setEditing(false);
-		if (value.trim() === (outfit.name ?? '').trim()) return;
+		if (value.trim() === (outfit.name ?? "").trim()) return;
 		void renameOutfit.mutateAsync({ id: outfit.id, name: value.trim() });
 	}
 
@@ -167,9 +123,9 @@ function OutfitName({ outfit }: { outfit: BoardOutfit }) {
 				onBlur={commit}
 				onClick={(e) => e.stopPropagation()}
 				onKeyDown={(e) => {
-					if (e.key === 'Enter') commit();
-					if (e.key === 'Escape') {
-						setValue(outfit.name ?? '');
+					if (e.key === "Enter") commit();
+					if (e.key === "Escape") {
+						setValue(outfit.name ?? "");
 						setEditing(false);
 					}
 				}}
@@ -196,19 +152,9 @@ function OutfitName({ outfit }: { outfit: BoardOutfit }) {
 }
 
 /** Snapshot the day's grouping into a reusable Outfit template (name → save). */
-function SaveAsTemplateButton({
-	tripId,
-	tripOutfitId,
-	name,
-	disabled,
-}: {
-	tripId: string;
-	tripOutfitId: string;
-	name: string | null;
-	disabled: boolean;
-}) {
+function SaveAsTemplateButton({ tripId, tripOutfitId, name, disabled }: { tripId: string; tripOutfitId: string; name: string | null; disabled: boolean }) {
 	const [open, setOpen] = useState(false);
-	const [value, setValue] = useState(name ?? '');
+	const [value, setValue] = useState(name ?? "");
 	const saveAsTemplate = useSaveTripOutfitAsTemplate(tripId);
 
 	async function save() {
@@ -219,10 +165,10 @@ function SaveAsTemplateButton({
 				id: tripOutfitId,
 				name: trimmed,
 			});
-			if (res.type === 'success') {
+			if (res.type === "success") {
 				toast.success(res.message);
 				setOpen(false);
-			} else if (res.type === 'error') {
+			} else if (res.type === "error") {
 				toast.error(res.message);
 			}
 		} catch {
@@ -235,7 +181,7 @@ function SaveAsTemplateButton({
 			open={open}
 			onOpenChange={(next) => {
 				setOpen(next);
-				if (next) setValue(name ?? '');
+				if (next) setValue(name ?? "");
 			}}
 		>
 			<PopoverTrigger
@@ -244,7 +190,7 @@ function SaveAsTemplateButton({
 						size="icon-xs"
 						variant="ghost"
 						disabled={disabled}
-						aria-label={`Save ${name ?? 'outfit'} as a reusable outfit`}
+						aria-label={`Save ${name ?? "outfit"} as a reusable outfit`}
 						title="Save as outfit"
 						className="text-brand/60 hover:text-brand shrink-0"
 					/>
@@ -256,15 +202,13 @@ function SaveAsTemplateButton({
 				<PopoverHeader>
 					<PopoverTitle>Save as outfit</PopoverTitle>
 				</PopoverHeader>
-				<p className="text-muted-foreground text-sm">
-					Save these pieces as a reusable outfit you can drop onto other days.
-				</p>
+				<p className="text-muted-foreground text-sm">Save these pieces as a reusable outfit you can drop onto other days.</p>
 				<Input
 					autoFocus
 					value={value}
 					onChange={(e) => setValue(e.target.value)}
 					onKeyDown={(e) => {
-						if (e.key === 'Enter') save();
+						if (e.key === "Enter") save();
 					}}
 					placeholder="Outfit name"
 					aria-label="Outfit name"
@@ -273,13 +217,7 @@ function SaveAsTemplateButton({
 					<Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
 						Cancel
 					</Button>
-					<Button
-						size="sm"
-						variant="brand"
-						loading={saveAsTemplate.isPending}
-						disabled={!value.trim()}
-						onClick={save}
-					>
+					<Button size="sm" variant="brand" loading={saveAsTemplate.isPending} disabled={!value.trim()} onClick={save}>
 						Save
 					</Button>
 				</div>
@@ -288,21 +226,13 @@ function SaveAsTemplateButton({
 	);
 }
 
-function UngroupButton({
-	tripId,
-	tripOutfitId,
-	name,
-}: {
-	tripId: string;
-	tripOutfitId: string;
-	name: string | null;
-}) {
+function UngroupButton({ tripId, tripOutfitId, name }: { tripId: string; tripOutfitId: string; name: string | null }) {
 	const deleteOutfit = useDeleteTripOutfit(tripId);
 	return (
 		<Button
 			size="icon-xs"
 			variant="ghost"
-			aria-label={`Ungroup ${name ?? 'outfit'}`}
+			aria-label={`Ungroup ${name ?? "outfit"}`}
 			title="Ungroup (keeps the pieces on the day)"
 			loading={deleteOutfit.isPending}
 			onClick={() => {

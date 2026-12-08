@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import type { Brand } from '@/generated/prisma/client';
+import type { Brand } from "@/generated/prisma/client";
 
-import { Card, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
-import { DeleteBrandDialog, EditBrandDialog } from './brand-dialogs';
+import { DeleteBrandDialog, EditBrandDialog } from "./brand-dialogs";
 
 interface BrandsListProps {
 	brands: Brand[];

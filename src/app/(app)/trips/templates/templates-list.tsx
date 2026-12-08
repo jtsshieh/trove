@@ -1,20 +1,17 @@
-'use client';
+"use client";
 
-import { File, HandSoap, Plug } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { File, HandSoap, Plug } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
 
-import { EmptyList } from '@/components/empty-list';
-import { Card, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { ItemDisplay } from '@/components/ui/item-display';
-import { DisplayMode, EssentialKind } from '@/generated/prisma/enums';
+import { EmptyList } from "@/components/empty-list";
+import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { DisplayMode, EssentialKind } from "@/generated/prisma/enums";
 
-import type { EssentialItemCatalog } from '../[tripId]/_data/essential-catalog';
-import { resolveEssentialItem } from '../[tripId]/_data/essential-item';
-import type { EssentialGroupWithItems } from './_data/api';
-import {
-	DeleteTemplateGroupDialog,
-	EditTemplateGroupDialog,
-} from './template-group-dialogs';
+import type { EssentialItemCatalog } from "../[tripId]/_data/essential-catalog";
+import { resolveEssentialItem } from "../[tripId]/_data/essential-item";
+import type { EssentialGroupWithItems } from "./_data/api";
+import { DeleteTemplateGroupDialog, EditTemplateGroupDialog } from "./template-group-dialogs";
 
 const APP_ICONS: Record<EssentialKind, ReactNode> = {
 	[EssentialKind.Bathroom]: <HandSoap className="size-1/2 opacity-50" />,
@@ -22,20 +19,8 @@ const APP_ICONS: Record<EssentialKind, ReactNode> = {
 	[EssentialKind.Electronic]: <Plug className="size-1/2 opacity-50" />,
 };
 
-export function TemplatesList({
-	groups,
-	catalog,
-}: {
-	groups: EssentialGroupWithItems[];
-	catalog: EssentialItemCatalog;
-}) {
-	if (groups.length === 0)
-		return (
-			<EmptyList
-				main="You have no templates"
-				sub="Create one with the Create template button in the top right corner."
-			/>
-		);
+export function TemplatesList({ groups, catalog }: { groups: EssentialGroupWithItems[]; catalog: EssentialItemCatalog }) {
+	if (groups.length === 0) return <EmptyList main="You have no templates" sub="Create one with the Create template button in the top right corner." />;
 
 	return (
 		<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -45,8 +30,7 @@ export function TemplatesList({
 						<div className="flex flex-col gap-0.5">
 							<CardTitle>{group.name}</CardTitle>
 							<span className="text-muted-foreground text-xs">
-								{group.items.length}{' '}
-								{group.items.length === 1 ? 'item' : 'items'}
+								{group.items.length} {group.items.length === 1 ? "item" : "items"}
 							</span>
 						</div>
 						{group.items.length > 0 && (

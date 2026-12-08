@@ -1,13 +1,10 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import superjson from 'superjson';
-import { z, ZodError, type ZodType } from 'zod';
+import { NextResponse, type NextRequest } from "next/server";
+import superjson from "superjson";
+import { z, ZodError, type ZodType } from "zod";
 
-import {
-	getCurrentUser,
-	type UserDTO,
-} from '@/app/(app)/account/_data/fetchers';
+import { getCurrentUser, type UserDTO } from "@/app/(app)/account/_data/fetchers";
 
-import { ApiError } from './errors';
+import { ApiError } from "./errors";
 
 /**
  * Server-only route layer. This is the single place every API route runs auth,
@@ -33,13 +30,7 @@ interface RouteConfig<PSchema, BSchema, QSchema, R> {
 	body?: BSchema;
 	/** zod schema for the `?query=string` params (coerce as needed). */
 	query?: QSchema;
-	handler: (ctx: {
-		req: NextRequest;
-		user: UserDTO;
-		params: Parsed<PSchema>;
-		body: Parsed<BSchema>;
-		query: Parsed<QSchema>;
-	}) => Promise<R>;
+	handler: (ctx: { req: NextRequest; user: UserDTO; params: Parsed<PSchema>; body: Parsed<BSchema>; query: Parsed<QSchema> }) => Promise<R>;
 }
 
 type NextContext = { params: Promise<Record<string, string>> };
@@ -59,20 +50,12 @@ export function authedRoute<
 	return async (req: NextRequest, context: NextContext) => {
 		try {
 			const user = await getCurrentUser();
-			if (!user) throw new ApiError(401, 'Unauthorized');
+			if (!user) throw new ApiError(401, "Unauthorized");
 
 			const rawParams = (await context?.params) ?? {};
-			const params = (
-				config.params ? config.params.parse(rawParams) : undefined
-			) as Parsed<PSchema>;
-			const body = (
-				config.body ? config.body.parse(await readJson(req)) : undefined
-			) as Parsed<BSchema>;
-			const query = (
-				config.query
-					? config.query.parse(Object.fromEntries(req.nextUrl.searchParams))
-					: undefined
-			) as Parsed<QSchema>;
+			const params = (config.params ? config.params.parse(rawParams) : undefined) as Parsed<PSchema>;
+			const body = (config.body ? config.body.parse(await readJson(req)) : undefined) as Parsed<BSchema>;
+			const query = (config.query ? config.query.parse(Object.fromEntries(req.nextUrl.searchParams)) : undefined) as Parsed<QSchema>;
 
 			const result = await config.handler({ req, user, params, body, query });
 			return NextResponse.json(superjson.serialize(result));
@@ -86,12 +69,7 @@ interface PublicRouteConfig<PSchema, BSchema, QSchema, R> {
 	params?: PSchema;
 	body?: BSchema;
 	query?: QSchema;
-	handler: (ctx: {
-		req: NextRequest;
-		params: Parsed<PSchema>;
-		body: Parsed<BSchema>;
-		query: Parsed<QSchema>;
-	}) => Promise<R>;
+	handler: (ctx: { req: NextRequest; params: Parsed<PSchema>; body: Parsed<BSchema>; query: Parsed<QSchema> }) => Promise<R>;
 }
 
 /**
@@ -109,17 +87,9 @@ export function publicRoute<
 	return async (req: NextRequest, context: NextContext) => {
 		try {
 			const rawParams = (await context?.params) ?? {};
-			const params = (
-				config.params ? config.params.parse(rawParams) : undefined
-			) as Parsed<PSchema>;
-			const body = (
-				config.body ? config.body.parse(await readJson(req)) : undefined
-			) as Parsed<BSchema>;
-			const query = (
-				config.query
-					? config.query.parse(Object.fromEntries(req.nextUrl.searchParams))
-					: undefined
-			) as Parsed<QSchema>;
+			const params = (config.params ? config.params.parse(rawParams) : undefined) as Parsed<PSchema>;
+			const body = (config.body ? config.body.parse(await readJson(req)) : undefined) as Parsed<BSchema>;
+			const query = (config.query ? config.query.parse(Object.fromEntries(req.nextUrl.searchParams)) : undefined) as Parsed<QSchema>;
 
 			const result = await config.handler({ req, params, body, query });
 			return NextResponse.json(superjson.serialize(result));
@@ -138,17 +108,11 @@ async function readJson(req: NextRequest): Promise<unknown> {
 
 function toErrorResponse(error: unknown): NextResponse {
 	if (error instanceof ApiError) {
-		return NextResponse.json(
-			{ error: error.message, code: error.code },
-			{ status: error.status },
-		);
+		return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
 	}
 	if (error instanceof ZodError) {
-		return NextResponse.json(
-			{ error: 'Invalid input', issues: error.issues },
-			{ status: 400 },
-		);
+		return NextResponse.json({ error: "Invalid input", issues: error.issues }, { status: 400 });
 	}
-	console.error('API route error', error);
-	return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+	console.error("API route error", error);
+	return NextResponse.json({ error: "Internal server error" }, { status: 500 });
 }

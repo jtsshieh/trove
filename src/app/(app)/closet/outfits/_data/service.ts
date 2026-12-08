@@ -1,12 +1,8 @@
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
 
-import type {
-	AddOutfitItemInput,
-	CreateOutfitInput,
-	EditOutfitInput,
-} from './schemas';
+import type { AddOutfitItemInput, CreateOutfitInput, EditOutfitInput } from "./schemas";
 
 /**
  * Server-side write logic for outfit templates. Ownership is enforced here (every
@@ -17,7 +13,7 @@ import type {
 /** Loads an outfit, 404ing if it doesn't belong to `userId`. */
 async function requireOutfit(userId: string, id: string) {
 	const outfit = await prisma.outfit.findUnique({ where: { id } });
-	if (outfit?.userId !== userId) throw new ApiError(404, 'Outfit not found');
+	if (outfit?.userId !== userId) throw new ApiError(404, "Outfit not found");
 	return outfit;
 }
 
@@ -26,7 +22,7 @@ export async function createOutfit(userId: string, input: CreateOutfitInput) {
 
 	const last = await prisma.outfit.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 
@@ -48,11 +44,7 @@ export async function createOutfit(userId: string, input: CreateOutfitInput) {
 	});
 }
 
-export async function editOutfit(
-	userId: string,
-	id: string,
-	input: EditOutfitInput,
-) {
+export async function editOutfit(userId: string, id: string, input: EditOutfitInput) {
 	const outfit = await requireOutfit(userId, id);
 	const { name, imageKey } = input;
 	return prisma.outfit.update({
@@ -70,15 +62,11 @@ export async function deleteOutfit(userId: string, id: string) {
 	return { ok: true as const };
 }
 
-export async function addOutfitItem(
-	userId: string,
-	id: string,
-	input: AddOutfitItemInput,
-) {
+export async function addOutfitItem(userId: string, id: string, input: AddOutfitItemInput) {
 	await requireOutfit(userId, id);
 	const last = await prisma.outfitItem.findFirst({
 		where: { outfitId: id },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	await prisma.outfitItem.upsert({
@@ -93,11 +81,7 @@ export async function addOutfitItem(
 	return { ok: true as const };
 }
 
-export async function removeOutfitItem(
-	userId: string,
-	id: string,
-	clothingId: string,
-) {
+export async function removeOutfitItem(userId: string, id: string, clothingId: string) {
 	await requireOutfit(userId, id);
 	await prisma.outfitItem.deleteMany({ where: { outfitId: id, clothingId } });
 	return { ok: true as const };

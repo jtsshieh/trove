@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { ContainerType } from '@/generated/prisma/enums';
+import { ContainerType } from "@/generated/prisma/enums";
 
-import { ContainerPackList } from './containers-pack-list';
-import { containerPackingBoardQueryOptions } from './_data/queries';
+import { ContainerPackList } from "./containers-pack-list";
+import { containerPackingBoardQueryOptions } from "./_data/queries";
 
 /**
  * The streamed header actions for the packing board — the ready/total tally,
@@ -13,18 +13,12 @@ import { containerPackingBoardQueryOptions } from './_data/queries';
  * count stays in sync.
  */
 export function ContainerPackingActions({ tripId }: { tripId: string }) {
-	const { data: trip } = useSuspenseQuery(
-		containerPackingBoardQueryOptions(tripId),
-	);
+	const { data: trip } = useSuspenseQuery(containerPackingBoardQueryOptions(tripId));
 
 	const packed = trip.containerProvisions.reduce((prev, containerProvision) => {
-		const items =
-			containerProvision.container.type === ContainerType.Clothes
-				? containerProvision.clothingProvisions
-				: containerProvision.essentialProvisions;
+		const items = containerProvision.container.type === ContainerType.Clothes ? containerProvision.clothingProvisions : containerProvision.essentialProvisions;
 
-		const ready =
-			items.length > 0 && items.every((provision) => provision.packed);
+		const ready = items.length > 0 && items.every((provision) => provision.packed);
 		return prev + (ready ? 1 : 0);
 	}, 0);
 
@@ -34,8 +28,7 @@ export function ContainerPackingActions({ tripId }: { tripId: string }) {
 
 	return (
 		<span className="text-muted-foreground text-sm tabular-nums">
-			<span className="text-foreground font-semibold">{packed}</span> / {toPack}{' '}
-			ready
+			<span className="text-foreground font-semibold">{packed}</span> / {toPack} ready
 		</span>
 	);
 }
@@ -47,9 +40,7 @@ export function ContainerPackingActions({ tripId }: { tripId: string }) {
  * server snapshot.
  */
 export function ContainerPackingContent({ tripId }: { tripId: string }) {
-	const { data: trip } = useSuspenseQuery(
-		containerPackingBoardQueryOptions(tripId),
-	);
+	const { data: trip } = useSuspenseQuery(containerPackingBoardQueryOptions(tripId));
 
 	return <ContainerPackList tripId={tripId} trip={trip} />;
 }

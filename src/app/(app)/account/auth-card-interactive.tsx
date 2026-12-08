@@ -1,58 +1,28 @@
-'use client';
+"use client";
 
-import {
-	WebAuthnError,
-	browserSupportsWebAuthn,
-	startRegistration,
-} from '@simplewebauthn/browser';
-import { format, formatRelative } from 'date-fns';
-import { AlertCircle, Pencil, Trash } from 'lucide-react';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import React, { FormEvent, useEffect, useState, useTransition } from 'react';
+import { WebAuthnError, browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
+import { format, formatRelative } from "date-fns";
+import { AlertCircle, Pencil, Trash } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import React, { FormEvent, useEffect, useState, useTransition } from "react";
 
-import aaguids from '@/app/(auth)/_data/aaguids.json';
-import { renamePasskeySchema } from '@/app/(auth)/_data/schemas';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from '@/components/ui/card';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { toast } from 'sonner';
+import aaguids from "@/app/(auth)/_data/aaguids.json";
+import { renamePasskeySchema } from "@/app/(auth)/_data/schemas";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
-import {
-	deletePasskey,
-	getRegistrationOptions,
-	renamePasskey,
-	verifyRegistration,
-} from './_data/api';
-import type { PasskeyDTO } from './_data/fetchers';
+import { deletePasskey, getRegistrationOptions, renamePasskey, verifyRegistration } from "./_data/api";
+import type { PasskeyDTO } from "./_data/fetchers";
 
 export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 	const [isPending, startTransition] = useTransition();
-	const [error, setError] = useState('');
+	const [error, setError] = useState("");
 	const router = useRouter();
 	const createPasskey = () =>
 		startTransition(async () => {
@@ -62,43 +32,40 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 				attestationResponse = await startRegistration(registrationOptions);
 			} catch (error) {
 				if (error instanceof WebAuthnError) {
-					if (error.code == 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
-						setError('This device has already had a passkey registered to it.');
-					} else if (error.code == 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY') {
-						setError('The passkey prompt either timed out or was canceled.');
+					if (error.code == "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") {
+						setError("This device has already had a passkey registered to it.");
+					} else if (error.code == "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY") {
+						setError("The passkey prompt either timed out or was canceled.");
 					} else {
 						console.log(error);
-						setError('An unknown error occurred.');
+						setError("An unknown error occurred.");
 					}
 				} else {
 					console.log(error);
-					setError('An unknown error occurred.');
+					setError("An unknown error occurred.");
 				}
-				setTimeout(() => setError(''), 10000);
+				setTimeout(() => setError(""), 10000);
 
 				return;
 			}
 
-			const verificationResponse = await verifyRegistration(
-				attestationResponse,
-				registrationOptions.user.id,
-			);
+			const verificationResponse = await verifyRegistration(attestationResponse, registrationOptions.user.id);
 
-			if (verificationResponse.type === 'failure') {
-				if (verificationResponse.code === 'INVALID_PASSKEY') {
+			if (verificationResponse.type === "failure") {
+				if (verificationResponse.code === "INVALID_PASSKEY") {
 					setError("Your passkey couldn't be verified.");
-				} else if (verificationResponse.code === 'TIME_OUT') {
-					setError('This session has timed out. Please try again.');
+				} else if (verificationResponse.code === "TIME_OUT") {
+					setError("This session has timed out. Please try again.");
 				} else {
-					setError('An unknown error occurred.');
+					setError("An unknown error occurred.");
 				}
-				setTimeout(() => setError(''), 10000);
+				setTimeout(() => setError(""), 10000);
 			} else {
 				// The passkey list is server-rendered + prop-drilled; refresh so the
 				// new passkey appears (replaces revalidatePath('/dashboard/account')).
 				router.refresh();
-				toast.success('Passkey added successfully');
-				setError('');
+				toast.success("Passkey added successfully");
+				setError("");
 			}
 		});
 
@@ -106,12 +73,10 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 		<Card>
 			<CardHeader>
 				<CardTitle>Passkeys</CardTitle>
-				<CardDescription>
-					Add a passkey to ease signing into your account.
-				</CardDescription>
+				<CardDescription>Add a passkey to ease signing into your account.</CardDescription>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-2">
-				{error !== '' && (
+				{error !== "" && (
 					<Alert variant="destructive">
 						<AlertCircle className="h-4 w-4" />
 						<AlertDescription>{error}</AlertDescription>
@@ -124,17 +89,10 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 						))}
 					</div>
 				) : (
-					<p className="text-netural-500 mb-2">
-						You have no passkeys. Register one by clicking the button below.
-					</p>
+					<p className="text-netural-500 mb-2">You have no passkeys. Register one by clicking the button below.</p>
 				)}
 				<div>
-					<Button
-						onClick={createPasskey}
-						loading={isPending}
-						{...(typeof window !== 'undefined' &&
-							!browserSupportsWebAuthn() && { disabled: true })}
-					>
+					<Button onClick={createPasskey} loading={isPending} {...(typeof window !== "undefined" && !browserSupportsWebAuthn() && { disabled: true })}>
 						Create Passkey
 					</Button>
 				</div>
@@ -146,7 +104,7 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 function PasskeyRow({ passkey }: { passkey: PasskeyDTO }) {
 	return (
 		<div className="flex flex-row items-center gap-2 rounded-lg border p-3">
-			{'icon_light' in aaguids[passkey.aaguid as keyof typeof aaguids] && (
+			{"icon_light" in aaguids[passkey.aaguid as keyof typeof aaguids] && (
 				<Image
 					width={40}
 					height={40}
@@ -160,10 +118,7 @@ function PasskeyRow({ passkey }: { passkey: PasskeyDTO }) {
 			<div className="flex-1">
 				<p className="text-md">{passkey.name}</p>
 				<p className="text-sm text-neutral-500">
-					Created on: {format(passkey.createdAt, 'LLL dd, y')} | Last used:{' '}
-					{passkey.lastUsed
-						? formatRelative(passkey.lastUsed, new Date())
-						: 'Never'}
+					Created on: {format(passkey.createdAt, "LLL dd, y")} | Last used: {passkey.lastUsed ? formatRelative(passkey.lastUsed, new Date()) : "Never"}
 				</p>
 			</div>
 			<EditPasskeyDialog passkey={passkey} />
@@ -214,7 +169,7 @@ function EditPasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 		>
 			<DialogTrigger render={<Button size="icon" variant="secondary" />}>
 				<Pencil />
-			</DialogTrigger>{' '}
+			</DialogTrigger>{" "}
 			<DialogContent>
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-8">
@@ -227,11 +182,7 @@ function EditPasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input
-										disabled={isPending}
-										placeholder="Enter a name for this passkey"
-										{...field}
-									/>
+									<Input disabled={isPending} placeholder="Enter a name for this passkey" {...field} />
 									<FormMessage />
 								</FormItem>
 							)}
@@ -272,8 +223,7 @@ function DeletePasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 				<DialogHeader>
 					<DialogTitle>Delete passkey</DialogTitle>
 					<DialogDescription>
-						Are you sure you want to delete the passkey {passkey.name}? You will
-						no longer be able to login with this passkey anymore. This action is
+						Are you sure you want to delete the passkey {passkey.name}? You will no longer be able to login with this passkey anymore. This action is
 						irreversible
 					</DialogDescription>
 				</DialogHeader>

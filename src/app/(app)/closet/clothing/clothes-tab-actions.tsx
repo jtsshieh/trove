@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { BulkAddDialog } from './bulk-add-dialog';
-import { CreateClothingDialog } from './clothing-dialogs';
-import { brandsQueryOptions, clothingTypesQueryOptions } from './_data/queries';
+import { BulkAddDialog } from "./bulk-add-dialog";
+import { CreateClothingDialog } from "./clothing-dialogs";
+import { brandsQueryOptions, clothingTypesQueryOptions } from "./_data/queries";
 
 /** Clothes tab-bar actions: bulk add plus the Add Clothing trigger. */
 export function ClothesTabActions() {

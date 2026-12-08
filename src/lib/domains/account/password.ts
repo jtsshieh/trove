@@ -1,9 +1,9 @@
-import { verify } from 'argon2';
-import { z } from 'zod';
+import { verify } from "argon2";
+import { z } from "zod";
 
-import { ApiError } from '@/lib/api/errors';
-import { hashPassword } from '@/lib/auth';
-import { prisma } from '@/lib/db.server';
+import { ApiError } from "@/lib/api/errors";
+import { hashPassword } from "@/lib/auth";
+import { prisma } from "@/lib/db.server";
 
 export const changePasswordSchema = z.object({
 	currentPassword: z.string().min(1),
@@ -12,13 +12,10 @@ export const changePasswordSchema = z.object({
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
-export async function changePassword(
-	userId: string,
-	input: ChangePasswordInput,
-) {
+export async function changePassword(userId: string, input: ChangePasswordInput) {
 	const user = await prisma.user.findUnique({ where: { id: userId } });
 	if (!user || !(await verify(user.password, input.currentPassword))) {
-		throw new ApiError(400, 'Current password is incorrect');
+		throw new ApiError(400, "Current password is incorrect");
 	}
 	await prisma.user.update({
 		where: { id: userId },

@@ -1,18 +1,10 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-import { getQueryClient } from '@/lib/query-client';
+import { getQueryClient } from "@/lib/query-client";
 
-import {
-	getAllBathroomProducts,
-	getAllBathroomTypes,
-	getAllBathroomUnits,
-} from '../_data/fetchers';
-import {
-	bathroomProductsQueryOptions,
-	bathroomTypesQueryOptions,
-	bathroomUnitsQueryOptions,
-} from '../_data/queries';
+import { getAllBathroomProducts, getAllBathroomTypes, getAllBathroomUnits } from "../_data/fetchers";
+import { bathroomProductsQueryOptions, bathroomTypesQueryOptions, bathroomUnitsQueryOptions } from "../_data/queries";
 
 /**
  * Shared server shell for each bathroom section page (Catalog / Consumables /
@@ -20,17 +12,7 @@ import {
  * instantly and fires the catalog/units/types prefetches WITHOUT awaiting, so each
  * section's content streams in via its own client Suspense boundary.
  */
-export function BathroomSection({
-	title,
-	subtitle,
-	actions,
-	children,
-}: {
-	title: string;
-	subtitle: string;
-	actions?: ReactNode;
-	children: ReactNode;
-}) {
+export function BathroomSection({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: ReactNode; children: ReactNode }) {
 	const queryClient = getQueryClient();
 	void queryClient.prefetchQuery({
 		queryKey: bathroomProductsQueryOptions.queryKey,
@@ -53,13 +35,9 @@ export function BathroomSection({
 						<h1 className="text-3xl font-bold">{title}</h1>
 						<h2 className="text-base text-neutral-600">{subtitle}</h2>
 					</div>
-					{actions && (
-						<div className="flex shrink-0 items-center gap-2">{actions}</div>
-					)}
+					{actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
 				</div>
-				<HydrationBoundary state={dehydrate(queryClient)}>
-					{children}
-				</HydrationBoundary>
+				<HydrationBoundary state={dehydrate(queryClient)}>{children}</HydrationBoundary>
 			</div>
 		</div>
 	);

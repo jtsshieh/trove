@@ -2,17 +2,11 @@
 // appliances, launderables, non-liquid forms, and non-carry-on bags are exempt.
 // Type-only prisma imports keep this module runtime-pure (easy to unit-test).
 
-import type { BathroomForm, BathroomNature } from '@/generated/prisma/enums';
+import type { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
 
-import { QUART_BAG_ML, TSA_CONTAINER_LIMIT_ML, formatVolume } from './units';
+import { QUART_BAG_ML, TSA_CONTAINER_LIMIT_ML, formatVolume } from "./units";
 
-const LIQUID_FORMS = new Set<BathroomForm>([
-	'Liquid',
-	'Gel',
-	'Aerosol',
-	'Cream',
-	'Paste',
-]);
+const LIQUID_FORMS = new Set<BathroomForm>(["Liquid", "Gel", "Aerosol", "Cream", "Paste"]);
 
 export function isLiquidForm(form: BathroomForm | null | undefined): boolean {
 	return form != null && LIQUID_FORMS.has(form);
@@ -27,10 +21,10 @@ export interface ComplianceItem {
 }
 
 export type ItemStatus =
-	| 'exempt' // not a consumable liquid → no limit applies
-	| 'compliant' // a liquid ≤ 100 mL
-	| 'overContainerLimit' // a liquid > 100 mL
-	| 'unknownCapacity'; // a liquid with no recorded size
+	| "exempt" // not a consumable liquid → no limit applies
+	| "compliant" // a liquid ≤ 100 mL
+	| "overContainerLimit" // a liquid > 100 mL
+	| "unknownCapacity"; // a liquid with no recorded size
 
 export interface ItemResult {
 	id: string;
@@ -40,7 +34,7 @@ export interface ItemResult {
 }
 
 export interface BagComplianceResult {
-	status: 'compliant' | 'over';
+	status: "compliant" | "over";
 	items: ItemResult[];
 	liquidCount: number; // # of compliant liquid containers
 	totalCompliantLiquidMl: number; // Σ capacity of compliant liquids
@@ -51,11 +45,9 @@ export interface BagComplianceResult {
 }
 
 function classify(item: ComplianceItem): ItemStatus {
-	if (item.nature !== 'Consumable' || !isLiquidForm(item.form)) return 'exempt';
-	if (item.capacityMl == null) return 'unknownCapacity';
-	return item.capacityMl > TSA_CONTAINER_LIMIT_ML
-		? 'overContainerLimit'
-		: 'compliant';
+	if (item.nature !== "Consumable" || !isLiquidForm(item.form)) return "exempt";
+	if (item.capacityMl == null) return "unknownCapacity";
+	return item.capacityMl > TSA_CONTAINER_LIMIT_ML ? "overContainerLimit" : "compliant";
 }
 
 export function evaluateBag(items: ComplianceItem[]): BagComplianceResult {
@@ -66,29 +58,22 @@ export function evaluateBag(items: ComplianceItem[]): BagComplianceResult {
 		capacityMl: i.capacityMl,
 	}));
 
-	const overLimitItems = results.filter((r) => r.status === 'overContainerLimit');
-	const compliant = results.filter((r) => r.status === 'compliant');
-	const totalCompliantLiquidMl = compliant.reduce(
-		(sum, r) => sum + (r.capacityMl ?? 0),
-		0,
-	);
+	const overLimitItems = results.filter((r) => r.status === "overContainerLimit");
+	const compliant = results.filter((r) => r.status === "compliant");
+	const totalCompliantLiquidMl = compliant.reduce((sum, r) => sum + (r.capacityMl ?? 0), 0);
 	const quartBagOver = totalCompliantLiquidMl > QUART_BAG_ML;
 
 	const violations: string[] = [];
 	for (const r of overLimitItems) {
 		const ml = r.capacityMl ?? 0;
-		violations.push(
-			`${r.name}: ${formatVolume(ml, 'Milliliters')} (${formatVolume(ml, 'FluidOunces')}) — over the 100 mL / 3.4 fl oz limit`,
-		);
+		violations.push(`${r.name}: ${formatVolume(ml, "Milliliters")} (${formatVolume(ml, "FluidOunces")}) — over the 100 mL / 3.4 fl oz limit`);
 	}
 	if (quartBagOver) {
-		violations.push(
-			`Liquids total ${formatVolume(totalCompliantLiquidMl, 'Milliliters')} — over the ~1 quart bag`,
-		);
+		violations.push(`Liquids total ${formatVolume(totalCompliantLiquidMl, "Milliliters")} — over the ~1 quart bag`);
 	}
 
 	return {
-		status: overLimitItems.length > 0 || quartBagOver ? 'over' : 'compliant',
+		status: overLimitItems.length > 0 || quartBagOver ? "over" : "compliant",
 		items: results,
 		liquidCount: compliant.length,
 		totalCompliantLiquidMl,
@@ -106,7 +91,7 @@ export interface TripBag {
 }
 
 export interface TripComplianceResult {
-	status: 'compliant' | 'over';
+	status: "compliant" | "over";
 	bags: {
 		luggageProvisionId: string;
 		luggageName: string;
@@ -122,7 +107,7 @@ export function evaluateTripCarryOn(bags: TripBag[]): TripComplianceResult {
 		result: evaluateBag(b.items),
 	}));
 	return {
-		status: evaluated.some((b) => b.result.status === 'over') ? 'over' : 'compliant',
+		status: evaluated.some((b) => b.result.status === "over") ? "over" : "compliant",
 		bags: evaluated,
 	};
 }

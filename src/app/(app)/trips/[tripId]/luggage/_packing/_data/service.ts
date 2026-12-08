@@ -1,7 +1,7 @@
-import { requireContainerProvision } from '@/lib/api/ownership';
-import { prisma } from '@/lib/db.server';
+import { requireContainerProvision } from "@/lib/api/ownership";
+import { prisma } from "@/lib/db.server";
 
-import type { MarkContainerPackedInput } from './schemas';
+import type { MarkContainerPackedInput } from "./schemas";
 
 /**
  * Server-side write logic for the trip luggage packing board. Ownership is
@@ -11,11 +11,7 @@ import type { MarkContainerPackedInput } from './schemas';
  */
 
 /** Toggle whether a container has been packed into its assigned suitcase. */
-export async function markContainerPacked(
-	userId: string,
-	containerProvisionId: string,
-	{ packed }: MarkContainerPackedInput,
-) {
+export async function markContainerPacked(userId: string, containerProvisionId: string, { packed }: MarkContainerPackedInput) {
 	await requireContainerProvision(userId, containerProvisionId);
 
 	await prisma.containerProvision.update({
@@ -24,7 +20,7 @@ export async function markContainerPacked(
 	});
 
 	return {
-		type: 'success' as const,
-		message: 'Container provision successfully updated',
+		type: "success" as const,
+		message: "Container provision successfully updated",
 	};
 }

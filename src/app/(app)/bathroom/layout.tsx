@@ -1,8 +1,8 @@
-import { Package, Plug, SprayCan, WashingMachine } from 'lucide-react';
-import { PropsWithChildren } from 'react';
+import { Package, Plug, SprayCan, WashingMachine } from "lucide-react";
+import { PropsWithChildren } from "react";
 
-import { AppShell } from '@/components/app-shell/app-shell';
-import { getCurrentUserSafe, isAdmin } from '@/lib/auth';
+import { AppShell } from "@/components/app-shell/app-shell";
+import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
 export default async function BathroomLayout({ children }: PropsWithChildren) {
 	const user = await getCurrentUserSafe();
@@ -13,23 +13,23 @@ export default async function BathroomLayout({ children }: PropsWithChildren) {
 			isAdmin={isAdmin(user)}
 			sections={[
 				{
-					name: 'Catalog',
-					href: '/bathroom/catalog',
+					name: "Catalog",
+					href: "/bathroom/catalog",
 					icon: <Package className="size-4" />,
 				},
 				{
-					name: 'Consumables',
-					href: '/bathroom/consumables',
+					name: "Consumables",
+					href: "/bathroom/consumables",
 					icon: <SprayCan className="size-4" />,
 				},
 				{
-					name: 'Appliances',
-					href: '/bathroom/appliances',
+					name: "Appliances",
+					href: "/bathroom/appliances",
 					icon: <Plug className="size-4" />,
 				},
 				{
-					name: 'Launderables',
-					href: '/bathroom/launderables',
+					name: "Launderables",
+					href: "/bathroom/launderables",
 					icon: <WashingMachine className="size-4" />,
 				},
 			]}

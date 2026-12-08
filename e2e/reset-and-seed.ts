@@ -1,9 +1,9 @@
-import 'dotenv/config';
+import "dotenv/config";
 
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaPg } from "@prisma/adapter-pg";
 
-import { runSeed } from '../prisma/seed';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { runSeed } from "../prisma/seed";
+import { PrismaClient } from "../src/generated/prisma/client";
 
 /**
  * Fast, deterministic e2e reset in one process: wipe trip + catalog data but KEEP

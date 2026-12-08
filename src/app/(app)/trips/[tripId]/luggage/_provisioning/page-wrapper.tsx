@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { DisplayToggle } from '@/components/display-mode';
-import { Progress } from '@/components/ui/progress';
+import { DisplayToggle } from "@/components/display-mode";
+import { Progress } from "@/components/ui/progress";
 
-import { LuggageBoard } from './luggage-board';
-import { CreateSuitcaseDialog } from './_components/create-suitcase-dialog';
-import { luggageBoardQueryOptions } from './_data/queries';
+import { LuggageBoard } from "./luggage-board";
+import { CreateSuitcaseDialog } from "./_components/create-suitcase-dialog";
+import { luggageBoardQueryOptions } from "./_data/queries";
 
 /**
  * The streamed header actions for the suitcases board — reads the dehydrated cache
@@ -21,11 +21,8 @@ export function LuggageProvisioningActions({ tripId }: { tripId: string }) {
 	// Offer a suitcase while the user still has units of it free (owned quantity
 	// minus how many are already on this trip). Each unit becomes its own card.
 	const onTrip = new Map<string, number>();
-	for (const lp of board.luggageProvisions)
-		onTrip.set(lp.luggageId, (onTrip.get(lp.luggageId) ?? 0) + 1);
-	const available = luggage
-		.map((l) => ({ ...l, remaining: l.quantity - (onTrip.get(l.id) ?? 0) }))
-		.filter((l) => l.remaining > 0);
+	for (const lp of board.luggageProvisions) onTrip.set(lp.luggageId, (onTrip.get(lp.luggageId) ?? 0) + 1);
+	const available = luggage.map((l) => ({ ...l, remaining: l.quantity - (onTrip.get(l.id) ?? 0) })).filter((l) => l.remaining > 0);
 
 	return (
 		<>
@@ -49,15 +46,10 @@ export function LuggageProvisioningContent({ tripId }: { tripId: string }) {
 	// ("containerless") clothing/essentials. Assigned = those already in a suitcase;
 	// total adds the loose ones still waiting in the pool.
 	const assigned = board.luggageProvisions.reduce(
-		(a, lp) =>
-			a +
-			lp.containerProvisions.length +
-			lp.clothingProvisions.length +
-			lp.essentialProvisions.length,
+		(a, lp) => a + lp.containerProvisions.length + lp.clothingProvisions.length + lp.essentialProvisions.length,
 		0,
 	);
-	const looseDirect =
-		board.clothingProvisions.length + board.essentialProvisions.length;
+	const looseDirect = board.clothingProvisions.length + board.essentialProvisions.length;
 	const total = assigned + board.containerProvisions.length + looseDirect;
 
 	return (

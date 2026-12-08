@@ -1,14 +1,14 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query-client';
+import { Skeleton } from "@/components/ui/skeleton";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getAllDocuments } from './_data/fetchers';
-import { documentsQueryOptions } from './_data/queries';
-import { BulkAddDocumentsDialog } from './bulk-add-documents-dialog';
-import { CreateDocumentDialog } from './document-dialogs';
-import { DocumentsListContent } from './page-wrapper';
+import { getAllDocuments } from "./_data/fetchers";
+import { documentsQueryOptions } from "./_data/queries";
+import { BulkAddDocumentsDialog } from "./bulk-add-documents-dialog";
+import { CreateDocumentDialog } from "./document-dialogs";
+import { DocumentsListContent } from "./page-wrapper";
 
 export default function DocumentsPage() {
 	return (
@@ -17,9 +17,7 @@ export default function DocumentsPage() {
 				<div className="mb-4 flex items-center justify-between gap-4 border-b pb-4">
 					<div className="flex flex-col gap-1">
 						<h1 className="text-3xl font-bold">Documents</h1>
-						<h2 className="text-base text-neutral-600">
-							Keep track of the personal documents you carry.
-						</h2>
+						<h2 className="text-base text-neutral-600">Keep track of the personal documents you carry.</h2>
 					</div>
 					<div className="flex items-center gap-2">
 						<BulkAddDocumentsDialog />

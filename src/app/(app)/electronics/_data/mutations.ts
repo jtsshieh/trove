@@ -1,19 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
-import { brandKeys } from '@/app/(app)/closet/clothing/brands/_data/queries';
+import { ApiError } from "@/lib/api/errors";
+import { brandKeys } from "@/app/(app)/closet/clothing/brands/_data/queries";
 
-import * as api from './api';
-import { electronicsKeys } from './queries';
-import type {
-	CreateElectronicInput,
-	CreateElectronicLinkInput,
-	EditElectronicInput,
-} from './schemas';
+import * as api from "./api";
+import { electronicsKeys } from "./queries";
+import type { CreateElectronicInput, CreateElectronicLinkInput, EditElectronicInput } from "./schemas";
 
 function onMutationError(error: unknown) {
-	toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 /** The electronics list reflects any electronic (or link) write. */
@@ -38,8 +34,7 @@ export function useCreateElectronic() {
 export function useEditElectronic() {
 	const invalidate = useInvalidateElectronics();
 	return useMutation({
-		mutationFn: ({ id, input }: { id: string; input: EditElectronicInput }) =>
-			api.editElectronic(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditElectronicInput }) => api.editElectronic(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -57,8 +52,7 @@ export function useDeleteElectronic() {
 export function useCreateElectronicLink() {
 	const invalidate = useInvalidateElectronics();
 	return useMutation({
-		mutationFn: (input: CreateElectronicLinkInput) =>
-			api.createElectronicLink(input),
+		mutationFn: (input: CreateElectronicLinkInput) => api.createElectronicLink(input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

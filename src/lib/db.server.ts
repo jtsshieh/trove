@@ -1,7 +1,7 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import Redis from 'ioredis';
+import { PrismaPg } from "@prisma/adapter-pg";
+import Redis from "ioredis";
 
-import { PrismaClient } from '@/generated/prisma/client';
+import { PrismaClient } from "@/generated/prisma/client";
 
 const prismaClientSingleton = () => {
 	const adapter = new PrismaPg(process.env.DATABASE_URL!);
@@ -10,7 +10,7 @@ const prismaClientSingleton = () => {
 
 const prisma = globalThis.prismaGlobal ?? prismaClientSingleton();
 
-if (process.env.NODE_ENV !== 'production') globalThis.prismaGlobal = prisma;
+if (process.env.NODE_ENV !== "production") globalThis.prismaGlobal = prisma;
 
 const redisClientSingleton = () => {
 	return new Redis(process.env.REDIS_URL!);
@@ -18,7 +18,7 @@ const redisClientSingleton = () => {
 
 const redis = globalThis.redisGlobal ?? redisClientSingleton();
 
-if (process.env.NODE_ENV !== 'production') globalThis.redisGlobal = redis;
+if (process.env.NODE_ENV !== "production") globalThis.redisGlobal = redis;
 
 declare const globalThis: {
 	prismaGlobal: ReturnType<typeof prismaClientSingleton>;

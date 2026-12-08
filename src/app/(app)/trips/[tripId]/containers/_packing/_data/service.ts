@@ -1,13 +1,7 @@
-import {
-	requireClothingProvision,
-	requireEssentialProvision,
-} from '@/lib/api/ownership';
-import { prisma } from '@/lib/db.server';
+import { requireClothingProvision, requireEssentialProvision } from "@/lib/api/ownership";
+import { prisma } from "@/lib/db.server";
 
-import type {
-	MarkClothingProvisionPackedInput,
-	MarkEssentialProvisionPackedInput,
-} from './schemas';
+import type { MarkClothingProvisionPackedInput, MarkEssentialProvisionPackedInput } from "./schemas";
 
 /**
  * Server-side write logic for the container packing board. Ownership is enforced
@@ -17,11 +11,7 @@ import type {
  */
 
 /** Toggle a clothing provision's packed flag. */
-export async function markClothingProvisionPacked(
-	userId: string,
-	provisionId: string,
-	{ packed }: MarkClothingProvisionPackedInput,
-) {
+export async function markClothingProvisionPacked(userId: string, provisionId: string, { packed }: MarkClothingProvisionPackedInput) {
 	await requireClothingProvision(userId, provisionId);
 
 	await prisma.clothingProvision.update({
@@ -30,17 +20,13 @@ export async function markClothingProvisionPacked(
 	});
 
 	return {
-		type: 'success' as const,
-		message: 'Clothing provision successfully updated',
+		type: "success" as const,
+		message: "Clothing provision successfully updated",
 	};
 }
 
 /** Toggle an essential provision's packed flag. */
-export async function markEssentialProvisionPacked(
-	userId: string,
-	provisionId: string,
-	{ packed }: MarkEssentialProvisionPackedInput,
-) {
+export async function markEssentialProvisionPacked(userId: string, provisionId: string, { packed }: MarkEssentialProvisionPackedInput) {
 	await requireEssentialProvision(userId, provisionId);
 
 	await prisma.essentialProvision.update({
@@ -49,7 +35,7 @@ export async function markEssentialProvisionPacked(
 	});
 
 	return {
-		type: 'success' as const,
-		message: 'Essential provision successfully updated',
+		type: "success" as const,
+		message: "Essential provision successfully updated",
 	};
 }

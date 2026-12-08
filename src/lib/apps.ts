@@ -1,15 +1,6 @@
-import {
-	Bath,
-	Cpu,
-	FileText,
-	Map,
-	Settings,
-	Shield,
-	Shirt,
-	type LucideIcon,
-} from 'lucide-react';
-import type { Route } from 'next';
-import type { CSSProperties } from 'react';
+import { Bath, Cpu, FileText, Map, Settings, Shield, Shirt, type LucideIcon } from "lucide-react";
+import type { Route } from "next";
+import type { CSSProperties } from "react";
 
 export interface AppAccent {
 	/** Saturated accent (oklch) for icons/active states/buttons. */
@@ -33,61 +24,61 @@ export interface AppDef {
 
 export const APPS: AppDef[] = [
 	{
-		id: 'closet',
-		name: 'Closet',
-		description: 'Your clothing, outfits, and packing gear.',
+		id: "closet",
+		name: "Closet",
+		description: "Your clothing, outfits, and packing gear.",
 		icon: Shirt,
-		href: '/closet',
-		accent: { base: 'oklch(0.52 0.16 270)', subtle: 'oklch(0.95 0.025 270)' },
+		href: "/closet",
+		accent: { base: "oklch(0.52 0.16 270)", subtle: "oklch(0.95 0.025 270)" },
 	},
 	{
-		id: 'bathroom',
-		name: 'Bathroom',
-		description: 'Toiletries, appliances, and towels — with stock tracking.',
+		id: "bathroom",
+		name: "Bathroom",
+		description: "Toiletries, appliances, and towels — with stock tracking.",
 		icon: Bath,
-		href: '/bathroom',
-		accent: { base: 'oklch(0.62 0.11 230)', subtle: 'oklch(0.95 0.03 230)' },
+		href: "/bathroom",
+		accent: { base: "oklch(0.62 0.11 230)", subtle: "oklch(0.95 0.03 230)" },
 	},
 	{
-		id: 'electronics',
-		name: 'Electronics',
-		description: 'Devices, cables, power banks, and accessories.',
+		id: "electronics",
+		name: "Electronics",
+		description: "Devices, cables, power banks, and accessories.",
 		icon: Cpu,
-		href: '/electronics',
-		accent: { base: 'oklch(0.55 0.15 145)', subtle: 'oklch(0.95 0.03 145)' },
+		href: "/electronics",
+		accent: { base: "oklch(0.55 0.15 145)", subtle: "oklch(0.95 0.03 145)" },
 	},
 	{
-		id: 'documents',
-		name: 'Documents',
-		description: 'Your important documents to pack.',
+		id: "documents",
+		name: "Documents",
+		description: "Your important documents to pack.",
 		icon: FileText,
-		href: '/documents',
-		accent: { base: 'oklch(0.58 0.16 25)', subtle: 'oklch(0.95 0.03 25)' },
+		href: "/documents",
+		accent: { base: "oklch(0.58 0.16 25)", subtle: "oklch(0.95 0.03 25)" },
 	},
 	{
-		id: 'trips',
-		name: 'Trips',
-		description: 'Plan, provision, and pack for your trips.',
+		id: "trips",
+		name: "Trips",
+		description: "Plan, provision, and pack for your trips.",
 		icon: Map,
-		href: '/trips',
-		accent: { base: 'oklch(0.6 0.12 195)', subtle: 'oklch(0.95 0.035 195)' },
+		href: "/trips",
+		accent: { base: "oklch(0.6 0.12 195)", subtle: "oklch(0.95 0.035 195)" },
 	},
 	{
-		id: 'admin',
-		name: 'Admin',
-		description: 'Manage users and the system.',
+		id: "admin",
+		name: "Admin",
+		description: "Manage users and the system.",
 		icon: Shield,
-		href: '/admin',
-		accent: { base: 'oklch(0.64 0.14 65)', subtle: 'oklch(0.95 0.04 70)' },
+		href: "/admin",
+		accent: { base: "oklch(0.64 0.14 65)", subtle: "oklch(0.95 0.04 70)" },
 		adminOnly: true,
 	},
 	{
-		id: 'account',
-		name: 'Account',
-		description: 'Your profile and settings.',
+		id: "account",
+		name: "Account",
+		description: "Your profile and settings.",
 		icon: Settings,
-		href: '/account',
-		accent: { base: 'oklch(0.45 0.03 260)', subtle: 'oklch(0.95 0.012 260)' },
+		href: "/account",
+		accent: { base: "oklch(0.45 0.03 260)", subtle: "oklch(0.95 0.012 260)" },
 		launcher: false,
 	},
 ];
@@ -102,12 +93,12 @@ export function getApp(id: string): AppDef | undefined {
  * an app, so accents propagate to icons, active tabs, and main (primary) buttons. */
 export function accentStyle(accent: AppAccent): CSSProperties {
 	return {
-		'--brand': accent.base,
-		'--brand-subtle': accent.subtle,
-		'--brand-foreground': 'oklch(0.985 0 0)',
-		'--ring-brand': accent.base,
-		'--primary': accent.base,
-		'--primary-foreground': 'oklch(0.985 0 0)',
-		'--ring': accent.base,
+		"--brand": accent.base,
+		"--brand-subtle": accent.subtle,
+		"--brand-foreground": "oklch(0.985 0 0)",
+		"--ring-brand": accent.base,
+		"--primary": accent.base,
+		"--primary-foreground": "oklch(0.985 0 0)",
+		"--ring": accent.base,
 	} as CSSProperties;
 }

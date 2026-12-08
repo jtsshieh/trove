@@ -1,21 +1,13 @@
-import React from 'react';
+import React from "react";
 
-import { getUserSettings } from '@/lib/auth';
+import { getUserSettings } from "@/lib/auth";
 
-import { getCurrentUserSafe } from './_data/fetchers';
-import {
-	DeleteAccountCard,
-	PasswordCard,
-	PreferencesCard,
-	UsernameCard,
-} from './account-settings-cards';
-import { AuthCard } from './auth-card';
+import { getCurrentUserSafe } from "./_data/fetchers";
+import { DeleteAccountCard, PasswordCard, PreferencesCard, UsernameCard } from "./account-settings-cards";
+import { AuthCard } from "./auth-card";
 
 export default async function UserSettingsPage() {
-	const [user, settings] = await Promise.all([
-		getCurrentUserSafe(),
-		getUserSettings(),
-	]);
+	const [user, settings] = await Promise.all([getCurrentUserSafe(), getUserSettings()]);
 
 	return (
 		<div className="flex w-full justify-center">

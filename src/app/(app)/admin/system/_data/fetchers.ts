@@ -1,6 +1,6 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getStatus } from './service';
+import { getStatus } from "./service";
 
 /**
  * Server-side loader for the system status — the same updater read the client polls,

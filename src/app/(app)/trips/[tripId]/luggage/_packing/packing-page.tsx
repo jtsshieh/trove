@@ -1,15 +1,15 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Luggage } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import React, { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Luggage } from "lucide-react";
+import { notFound } from "next/navigation";
+import React, { Suspense } from "react";
 
-import { getQueryClient } from '@/lib/query-client';
+import { getQueryClient } from "@/lib/query-client";
 
-import { BoardGridSkeleton } from '../../_components/board-skeletons';
-import { TripPageHeader } from '../../_components/trip-page-header';
-import { getLuggagePackingBoard } from './_data/fetchers';
-import { luggagePackingBoardKeys } from './_data/queries';
-import { LuggagePackingActions, LuggagePackingContent } from './page-wrapper';
+import { BoardGridSkeleton } from "../../_components/board-skeletons";
+import { TripPageHeader } from "../../_components/trip-page-header";
+import { getLuggagePackingBoard } from "./_data/fetchers";
+import { luggagePackingBoardKeys } from "./_data/queries";
+import { LuggagePackingActions, LuggagePackingContent } from "./page-wrapper";
 
 /**
  * The static header paints immediately; the ready/total tally and the board body

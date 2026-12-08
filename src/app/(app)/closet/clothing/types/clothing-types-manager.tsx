@@ -1,31 +1,16 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import React, { useState, useTransition } from 'react';
-import { toast } from 'sonner';
+import { useRouter } from "next/navigation";
+import React, { useState, useTransition } from "react";
+import { toast } from "sonner";
 
-import {
-	ClothingTypePicker,
-	type PickerType,
-} from '@/components/clothing-type-picker';
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from '@/components/ui/card';
-import { ApiError } from '@/lib/api/errors';
+import { ClothingTypePicker, type PickerType } from "@/components/clothing-type-picker";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './_data/api';
+import * as api from "./_data/api";
 
-export function ClothingTypesManager({
-	existing,
-	catalog,
-}: {
-	existing: PickerType[];
-	catalog: PickerType[];
-}) {
+export function ClothingTypesManager({ existing, catalog }: { existing: PickerType[]; catalog: PickerType[] }) {
 	const router = useRouter();
 	const [pending, startTransition] = useTransition();
 	const [keep, setKeep] = useState<PickerType[]>(existing);
@@ -44,7 +29,7 @@ export function ClothingTypesManager({
 				setKeep((k) => [...k, item]);
 				router.refresh();
 			} catch (e) {
-				toast.error(e instanceof ApiError ? e.message : 'Something went wrong');
+				toast.error(e instanceof ApiError ? e.message : "Something went wrong");
 			}
 		});
 	};
@@ -59,9 +44,7 @@ export function ClothingTypesManager({
 				setExclude((x) => [...x, item]);
 				router.refresh();
 			} catch (e) {
-				toast.error(
-					e instanceof ApiError ? e.message : 'Could not remove type',
-				);
+				toast.error(e instanceof ApiError ? e.message : "Could not remove type");
 			}
 		});
 	};
@@ -77,7 +60,7 @@ export function ClothingTypesManager({
 				setKeep((k) => [...k, type]);
 				router.refresh();
 			} catch (e) {
-				toast.error(e instanceof ApiError ? e.message : 'Something went wrong');
+				toast.error(e instanceof ApiError ? e.message : "Something went wrong");
 			}
 		});
 	};
@@ -86,20 +69,10 @@ export function ClothingTypesManager({
 		<Card>
 			<CardHeader>
 				<CardTitle>Clothing types</CardTitle>
-				<CardDescription>
-					Your personal catalog of clothing types. Removing a type in use is
-					blocked.
-				</CardDescription>
+				<CardDescription>Your personal catalog of clothing types. Removing a type in use is blocked.</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<ClothingTypePicker
-					keep={keep}
-					exclude={exclude}
-					onMoveToExclude={moveToExclude}
-					onMoveToKeep={moveToKeep}
-					onAdd={add}
-					busy={pending}
-				/>
+				<ClothingTypePicker keep={keep} exclude={exclude} onMoveToExclude={moveToExclude} onMoveToKeep={moveToKeep} onAdd={add} busy={pending} />
 			</CardContent>
 		</Card>
 	);

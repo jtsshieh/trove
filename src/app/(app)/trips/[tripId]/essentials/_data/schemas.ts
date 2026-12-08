@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { EssentialKind, ProvisionSection } from '@/generated/prisma/enums';
+import { EssentialKind, ProvisionSection } from "@/generated/prisma/enums";
 
 /**
  * One picked item to provision. The Essentials layer is item-polymorphic: each pick
@@ -44,28 +44,14 @@ export const importEssentialGroupSchema = z.object({
 });
 
 export type EssentialItemPick = z.infer<typeof essentialItemPickSchema>;
-export type CreateEssentialProvisionsInput = z.infer<
-	typeof createEssentialProvisionsSchema
->;
+export type CreateEssentialProvisionsInput = z.infer<typeof createEssentialProvisionsSchema>;
 /**
  * What the CLIENT sends: defaulted/coerced fields (section, day) are optional here
  * because the server fills them in during parse. Use for the api fetch fn param.
  */
-export type CreateEssentialProvisionsBody = z.input<
-	typeof createEssentialProvisionsSchema
->;
-export type MoveEssentialProvisionInput = z.infer<
-	typeof moveEssentialProvisionSchema
->;
-export type ChangeEssentialProvisionDayOrderInput = z.infer<
-	typeof changeEssentialProvisionDayOrderSchema
->;
-export type CreateTripEssentialGroupInput = z.infer<
-	typeof createTripEssentialGroupSchema
->;
-export type RenameTripEssentialGroupInput = z.infer<
-	typeof renameTripEssentialGroupSchema
->;
-export type ImportEssentialGroupInput = z.infer<
-	typeof importEssentialGroupSchema
->;
+export type CreateEssentialProvisionsBody = z.input<typeof createEssentialProvisionsSchema>;
+export type MoveEssentialProvisionInput = z.infer<typeof moveEssentialProvisionSchema>;
+export type ChangeEssentialProvisionDayOrderInput = z.infer<typeof changeEssentialProvisionDayOrderSchema>;
+export type CreateTripEssentialGroupInput = z.infer<typeof createTripEssentialGroupSchema>;
+export type RenameTripEssentialGroupInput = z.infer<typeof renameTripEssentialGroupSchema>;
+export type ImportEssentialGroupInput = z.infer<typeof importEssentialGroupSchema>;

@@ -1,13 +1,13 @@
-import { jwtVerify } from 'jose';
-import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { cache } from 'react';
-import { z } from 'zod';
+import { jwtVerify } from "jose";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { z } from "zod";
 
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
 
-import { UserRole } from '@/generated/prisma/enums';
+import { UserRole } from "@/generated/prisma/enums";
 
 export interface UserDTO {
 	id: string;
@@ -20,15 +20,12 @@ const jwtSchema = z.object({
 });
 
 async function _getCurrentUser(): Promise<UserDTO | null> {
-	const token = (await cookies()).get('auth');
+	const token = (await cookies()).get("auth");
 	if (!token) return null;
 
 	let jwtUser;
 	try {
-		jwtUser = await jwtVerify(
-			token.value,
-			new TextEncoder().encode(process.env.JWT_SECRET!),
-		);
+		jwtUser = await jwtVerify(token.value, new TextEncoder().encode(process.env.JWT_SECRET!));
 	} catch {
 		return null;
 	}
@@ -47,7 +44,7 @@ export const getCurrentUser = cache(_getCurrentUser);
 
 export const getCurrentUserSafe = async () => {
 	const currentUser = await getCurrentUser();
-	if (!currentUser) redirect('/sign-in');
+	if (!currentUser) redirect("/sign-in");
 	return currentUser;
 };
 
@@ -58,7 +55,7 @@ export function isAdmin(user: UserDTO): boolean {
 
 /** Throws 403 for any API route a non-admin reaches. */
 export function requireAdmin(user: UserDTO): void {
-	if (!isAdmin(user)) throw new ApiError(403, 'Forbidden');
+	if (!isAdmin(user)) throw new ApiError(403, "Forbidden");
 }
 
 /**
@@ -67,6 +64,6 @@ export function requireAdmin(user: UserDTO): void {
  */
 export async function requireAdminPage(): Promise<UserDTO> {
 	const user = await getCurrentUserSafe();
-	if (!isAdmin(user)) redirect('/');
+	if (!isAdmin(user)) redirect("/");
 	return user;
 }

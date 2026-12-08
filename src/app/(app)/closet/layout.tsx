@@ -1,8 +1,8 @@
-import { Box, Layers, Shirt } from 'lucide-react';
-import { PropsWithChildren } from 'react';
+import { Box, Layers, Shirt } from "lucide-react";
+import { PropsWithChildren } from "react";
 
-import { AppShell } from '@/components/app-shell/app-shell';
-import { getCurrentUserSafe, isAdmin } from '@/lib/auth';
+import { AppShell } from "@/components/app-shell/app-shell";
+import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
 export default async function ClosetLayout({ children }: PropsWithChildren) {
 	const user = await getCurrentUserSafe();
@@ -13,18 +13,18 @@ export default async function ClosetLayout({ children }: PropsWithChildren) {
 			isAdmin={isAdmin(user)}
 			sections={[
 				{
-					name: 'Clothing',
-					href: '/closet/clothing',
+					name: "Clothing",
+					href: "/closet/clothing",
 					icon: <Shirt className="size-4" />,
 				},
 				{
-					name: 'Outfits',
-					href: '/closet/outfits',
+					name: "Outfits",
+					href: "/closet/outfits",
 					icon: <Layers className="size-4" />,
 				},
 				{
-					name: 'Packing Gear',
-					href: '/closet/packing-gear',
+					name: "Packing Gear",
+					href: "/closet/packing-gear",
 					icon: <Box className="size-4" />,
 				},
 			]}

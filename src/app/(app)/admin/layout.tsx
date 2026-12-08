@@ -1,8 +1,8 @@
-import { Server, Users } from 'lucide-react';
-import { PropsWithChildren } from 'react';
+import { Server, Users } from "lucide-react";
+import { PropsWithChildren } from "react";
 
-import { AppShell } from '@/components/app-shell/app-shell';
-import { requireAdminPage } from '@/lib/auth';
+import { AppShell } from "@/components/app-shell/app-shell";
+import { requireAdminPage } from "@/lib/auth";
 
 export default async function AdminLayout({ children }: PropsWithChildren) {
 	const user = await requireAdminPage();
@@ -13,13 +13,13 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
 			isAdmin
 			sections={[
 				{
-					name: 'Users',
-					href: '/admin/users',
+					name: "Users",
+					href: "/admin/users",
 					icon: <Users className="size-4" />,
 				},
 				{
-					name: 'System',
-					href: '/admin/system',
+					name: "System",
+					href: "/admin/system",
 					icon: <Server className="size-4" />,
 				},
 			]}

@@ -1,25 +1,17 @@
-'use client';
+"use client";
 
-import { NotePencil } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { NotePencil } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
-import { useUpsertTripDayNote } from '../_data/mutations';
+import { useUpsertTripDayNote } from "../_data/mutations";
 
 /**
  * An inline, modal-free day note: a quiet single-line affordance that expands to
  * an auto-sizing textarea on click and persists on blur (empty clears it).
  */
-export function DayNoteField({
-	tripId,
-	day,
-	note,
-}: {
-	tripId: string;
-	day: Date;
-	note: string;
-}) {
+export function DayNoteField({ tripId, day, note }: { tripId: string; day: Date; note: string }) {
 	const [editing, setEditing] = useState(false);
 	const [value, setValue] = useState(note);
 	const upsertNote = useUpsertTripDayNote(tripId);
@@ -48,11 +40,11 @@ export function DayNoteField({
 				onChange={(e) => setValue(e.target.value)}
 				onBlur={commit}
 				onKeyDown={(e) => {
-					if (e.key === 'Enter' && !e.shiftKey) {
+					if (e.key === "Enter" && !e.shiftKey) {
 						e.preventDefault();
 						commit();
 					}
-					if (e.key === 'Escape') {
+					if (e.key === "Escape") {
 						setValue(note);
 						setEditing(false);
 					}
@@ -69,12 +61,12 @@ export function DayNoteField({
 			type="button"
 			onClick={() => setEditing(true)}
 			className={cn(
-				'flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-xs leading-snug transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] outline-none hover-hover:hover:bg-panel focus-visible:bg-panel',
-				note ? 'text-muted-foreground' : 'text-muted-foreground/50',
+				"flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-xs leading-snug transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] outline-none hover-hover:hover:bg-panel focus-visible:bg-panel",
+				note ? "text-muted-foreground" : "text-muted-foreground/50",
 			)}
 		>
 			<NotePencil className="size-3.5 shrink-0" weight="bold" />
-			<span className="truncate">{note || 'Add a note'}</span>
+			<span className="truncate">{note || "Add a note"}</span>
 		</button>
 	);
 }

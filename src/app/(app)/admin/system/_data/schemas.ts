@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /**
  * Shapes returned by the headless updater (validated server-side in service.ts).
@@ -14,7 +14,7 @@ export const commitInfoSchema = z.object({
 });
 
 export const systemStatusSchema = z.object({
-	state: z.enum(['idle', 'updating', 'error']),
+	state: z.enum(["idle", "updating", "error"]),
 	branch: z.string(),
 	current: commitInfoSchema,
 	deployedSha: z.string().nullable(),

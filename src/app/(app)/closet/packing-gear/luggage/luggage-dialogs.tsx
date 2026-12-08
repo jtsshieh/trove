@@ -1,46 +1,19 @@
-'use client';
+"use client";
 
-import type { Luggage } from '@/generated/prisma/client';
-import { ImageOff, Loader2, Pencil, Plus, Trash, Upload, X } from 'lucide-react';
-import React, {
-	FormEvent,
-	useEffect,
-	useRef,
-	useState,
-	type ChangeEvent,
-} from 'react';
-import { toast } from 'sonner';
+import type { Luggage } from "@/generated/prisma/client";
+import { ImageOff, Loader2, Pencil, Plus, Trash, Upload, X } from "lucide-react";
+import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormControl,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-	type AppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { ImageEditorDialog } from '@/components/image-editor-dialog';
-import { uploadImageFile } from '@/lib/image-pipeline';
-import { imageSrc } from '@/lib/images';
-import {
-	useCreateLuggage,
-	useDeleteLuggage,
-	useEditLuggage,
-} from './_data/mutations';
-import { createLuggageSchema, editLuggageSchema } from './_data/schemas';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { ImageEditorDialog } from "@/components/image-editor-dialog";
+import { uploadImageFile } from "@/lib/image-pipeline";
+import { imageSrc } from "@/lib/images";
+import { useCreateLuggage, useDeleteLuggage, useEditLuggage } from "./_data/mutations";
+import { createLuggageSchema, editLuggageSchema } from "./_data/schemas";
 
 export function CreateLuggageDialog() {
 	const [open, setOpen] = useState(false);
@@ -50,7 +23,7 @@ export function CreateLuggageDialog() {
 	const form = useAppForm({
 		schema: createLuggageSchema,
 		defaultValues: {
-			name: '',
+			name: "",
 			quantity: 1 as number | undefined,
 			imageKey: null,
 		},
@@ -77,11 +50,7 @@ export function CreateLuggageDialog() {
 				}
 			}}
 		>
-			<DialogTrigger
-				render={
-					<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
 				<Plus />
 				<span className="hidden sm:block">Add Luggage</span>
 			</DialogTrigger>
@@ -104,13 +73,7 @@ export function CreateLuggageDialog() {
 	);
 }
 
-export function EditLuggageDialog({
-	luggage,
-	disabled,
-}: {
-	luggage: Luggage;
-	disabled: boolean;
-}) {
+export function EditLuggageDialog({ luggage, disabled }: { luggage: Luggage; disabled: boolean }) {
 	const [open, setOpen] = useState(false);
 	const editLuggage = useEditLuggage();
 	const isPending = editLuggage.isPending;
@@ -156,9 +119,7 @@ export function EditLuggageDialog({
 				}
 			}}
 		>
-			<DialogTrigger
-				render={<Button size="icon" variant="secondary" disabled={disabled} />}
-			>
+			<DialogTrigger render={<Button size="icon" variant="secondary" disabled={disabled} />}>
 				<Pencil />
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -184,13 +145,7 @@ export function EditLuggageDialog({
  * The redesigned dialog body: a large photo on one side and the name/quantity
  * fields on the other. Stacks to a single column on narrow screens.
  */
-function LuggageBody({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function LuggageBody({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotoField form={form} disabled={disabled} />
@@ -203,13 +158,7 @@ function LuggageBody({
  * Large photo upload field. Uploads immediately; the "Edit" step opens the image
  * editor (crop, erase anything, remove background).
  */
-function PhotoField({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function PhotoField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [file, setFile] = useState<File | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -220,7 +169,7 @@ function PhotoField({
 		try {
 			onChange(await uploadImageFile(toUpload));
 		} catch {
-			toast.error('Upload failed');
+			toast.error("Upload failed");
 		} finally {
 			setBusy(false);
 		}
@@ -236,7 +185,7 @@ function PhotoField({
 					if (!selected) return;
 					setFile(selected);
 					void uploadFile(selected, (key) => field.onChange(key));
-					event.target.value = '';
+					event.target.value = "";
 				}
 
 				const canEdit = !!file || !!field.value;
@@ -251,16 +200,12 @@ function PhotoField({
 										type="button"
 										onClick={() => canEdit && setEditing(true)}
 										disabled={!canEdit || busy || disabled}
-										aria-label={canEdit ? 'Edit photo' : undefined}
+										aria-label={canEdit ? "Edit photo" : undefined}
 										className="group block size-full"
 									>
 										{field.value ? (
 											// eslint-disable-next-line @next/next/no-img-element
-											<img
-												src={imageSrc(field.value)}
-												alt=""
-												className="size-full object-cover"
-											/>
+											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
 										) : (
 											<div className="flex size-full flex-col items-center justify-center gap-2">
 												<ImageOff className="size-8 opacity-40" />
@@ -295,23 +240,10 @@ function PhotoField({
 										</Button>
 									)}
 								</div>
-								<input
-									ref={inputRef}
-									type="file"
-									accept="image/*"
-									capture="environment"
-									className="hidden"
-									onChange={onSelect}
-								/>
+								<input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onSelect} />
 								<div className="flex flex-wrap gap-1.5">
-									<Button
-										type="button"
-										size="sm"
-										variant="outline"
-										onClick={() => inputRef.current?.click()}
-										disabled={busy || disabled}
-									>
-										<Upload /> {field.value ? 'Replace' : 'Add photo'}
+									<Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy || disabled}>
+										<Upload /> {field.value ? "Replace" : "Add photo"}
 									</Button>
 									<Button
 										type="button"
@@ -345,13 +277,7 @@ function PhotoField({
 }
 
 /** The shared name/quantity fields. */
-function LuggageFields({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled: boolean;
-}) {
+function LuggageFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
 		<div className="flex min-w-0 flex-1 flex-col gap-4">
 			<FormField
@@ -360,11 +286,7 @@ function LuggageFields({
 				render={({ field }) => (
 					<FormItem className="flex flex-col">
 						<FormLabel>Name</FormLabel>
-						<Input
-							disabled={disabled}
-							placeholder="Enter a name for this piece of luggage"
-							{...field}
-						/>
+						<Input disabled={disabled} placeholder="Enter a name for this piece of luggage" {...field} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -382,14 +304,8 @@ function LuggageFields({
 							data-testid="quantity-input"
 							placeholder="How many identical pieces you own"
 							{...field}
-							value={field.value ?? ''}
-							onChange={(event) =>
-								field.onChange(
-									event.target.value === ''
-										? undefined
-										: Math.max(1, Math.trunc(+event.target.value)),
-								)
-							}
+							value={field.value ?? ""}
+							onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
 						/>
 						<FormMessage />
 					</FormItem>
@@ -399,13 +315,7 @@ function LuggageFields({
 	);
 }
 
-export function DeleteLuggageDialog({
-	luggage,
-	disabled,
-}: {
-	luggage: Luggage;
-	disabled: boolean;
-}) {
+export function DeleteLuggageDialog({ luggage, disabled }: { luggage: Luggage; disabled: boolean }) {
 	const [open, setOpen] = useState(false);
 	const deleteLuggage = useDeleteLuggage();
 	const isPending = deleteLuggage.isPending;
@@ -421,20 +331,13 @@ export function DeleteLuggageDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger
-				render={
-					<Button size="icon" variant="destructive" disabled={disabled} />
-				}
-			>
+			<DialogTrigger render={<Button size="icon" variant="destructive" disabled={disabled} />}>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Delete Luggage</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete {luggage.name}? This action is
-						irreversible.
-					</DialogDescription>
+					<DialogDescription>Are you sure you want to delete {luggage.name}? This action is irreversible.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button

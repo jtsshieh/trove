@@ -1,9 +1,9 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import { fetchContainers } from './api';
+import { fetchContainers } from "./api";
 
 export const containerKeys = {
-	all: ['containers'] as const,
+	all: ["containers"] as const,
 };
 
 export const containersQueryOptions = queryOptions({

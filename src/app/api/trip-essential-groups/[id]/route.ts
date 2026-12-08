@@ -1,20 +1,18 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { renameTripEssentialGroupSchema } from '@/app/(app)/trips/[tripId]/essentials/_data/schemas';
-import * as service from '@/app/(app)/trips/[tripId]/essentials/_data/service';
-import { authedRoute } from '@/lib/api/http';
+import { renameTripEssentialGroupSchema } from "@/app/(app)/trips/[tripId]/essentials/_data/schemas";
+import * as service from "@/app/(app)/trips/[tripId]/essentials/_data/service";
+import { authedRoute } from "@/lib/api/http";
 
 const paramsSchema = z.object({ id: z.string() });
 
 export const PATCH = authedRoute({
 	params: paramsSchema,
 	body: renameTripEssentialGroupSchema,
-	handler: ({ user, params, body }) =>
-		service.renameTripEssentialGroup(user.id, params.id, body),
+	handler: ({ user, params, body }) => service.renameTripEssentialGroup(user.id, params.id, body),
 });
 
 export const DELETE = authedRoute({
 	params: paramsSchema,
-	handler: ({ user, params }) =>
-		service.deleteTripEssentialGroup(user.id, params.id),
+	handler: ({ user, params }) => service.deleteTripEssentialGroup(user.id, params.id),
 });

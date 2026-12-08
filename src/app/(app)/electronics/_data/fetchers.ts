@@ -1,7 +1,7 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/lib/auth';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/lib/auth";
+import { prisma } from "@/lib/db.server";
 
 /**
  * Loads every electronic for the current user, grouped/sorted by the manual
@@ -13,7 +13,7 @@ export const getAllElectronics = cache(async () => {
 	const user = await getCurrentUserSafe();
 	return prisma.electronic.findMany({
 		// Honor the user's manual order (lexorank), set via drag-to-reorder.
-		orderBy: { order: 'asc' },
+		orderBy: { order: "asc" },
 		where: { userId: user.id },
 		include: {
 			brand: true,

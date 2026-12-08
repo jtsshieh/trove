@@ -1,15 +1,9 @@
-'use client';
+"use client";
 
-import { Repeat } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Repeat } from "lucide-react";
+import type { ReactNode } from "react";
 
-import {
-	Popover,
-	PopoverContent,
-	PopoverHeader,
-	PopoverTitle,
-	PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 
 /**
  * "reused ×N" badge that reveals where a piece is used this trip. The badge value
@@ -17,15 +11,7 @@ import {
  * nothing until a piece is re-worn past its bringing count. The popover still lists
  * every placement (`placeCount`) so the user can see where each one sits.
  */
-export function WhereUsedPopover({
-	reuseCount,
-	placeCount,
-	places,
-}: {
-	reuseCount: number;
-	placeCount: number;
-	places: ReactNode[];
-}) {
+export function WhereUsedPopover({ reuseCount, placeCount, places }: { reuseCount: number; placeCount: number; places: ReactNode[] }) {
 	if (reuseCount <= 0) return null;
 	return (
 		<Popover>

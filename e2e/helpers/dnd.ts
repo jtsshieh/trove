@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Drive a @dnd-kit/react pointer drag. dnd-kit needs real intermediate pointer
@@ -10,16 +10,12 @@ import type { Locator, Page } from '@playwright/test';
  * CONVERGE — repeatedly re-measure the target and move to its current centre until
  * it stops shifting — before releasing, so the drop always lands on the live target.
  */
-export async function dndDrag(
-	page: Page,
-	source: Locator,
-	target: Locator,
-): Promise<void> {
+export async function dndDrag(page: Page, source: Locator, target: Locator): Promise<void> {
 	await source.scrollIntoViewIfNeeded();
 	await target.scrollIntoViewIfNeeded();
 	const from = await source.boundingBox();
 	const to = await target.boundingBox();
-	if (!from || !to) throw new Error('dndDrag: source/target not visible');
+	if (!from || !to) throw new Error("dndDrag: source/target not visible");
 
 	const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
 	let end = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
@@ -31,11 +27,7 @@ export async function dndDrag(
 
 	const steps = 10;
 	for (let i = 1; i <= steps; i++) {
-		await page.mouse.move(
-			start.x + ((end.x - start.x) * i) / steps,
-			start.y + ((end.y - start.y) * i) / steps,
-			{ steps: 2 },
-		);
+		await page.mouse.move(start.x + ((end.x - start.x) * i) / steps, start.y + ((end.y - start.y) * i) / steps, { steps: 2 });
 	}
 
 	// Converge on the (reflowing) target centre: re-measure + re-aim until it settles

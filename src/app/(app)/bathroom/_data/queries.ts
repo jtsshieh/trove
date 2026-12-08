@@ -1,15 +1,11 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import {
-	fetchBathroomProducts,
-	fetchBathroomTypes,
-	fetchBathroomUnits,
-} from './api';
+import { fetchBathroomProducts, fetchBathroomTypes, fetchBathroomUnits } from "./api";
 
 export const bathroomKeys = {
-	products: ['bathroom-products'] as const,
-	units: ['bathroom-units'] as const,
-	types: ['bathroom-types'] as const,
+	products: ["bathroom-products"] as const,
+	units: ["bathroom-units"] as const,
+	types: ["bathroom-types"] as const,
 };
 
 export const bathroomProductsQueryOptions = queryOptions({

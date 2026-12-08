@@ -7,48 +7,48 @@
  */
 
 export type ItemType =
-	| 'clothing'
-	| 'essential'
-	| 'container'
-	| 'suitcase' // a LuggageProvision card, reorderable on the luggage board
-	| 'outfit' // a reusable Outfit template (closet → day materializes it)
-	| 'trip-outfit' // a placed TripOutfit grouping (day → day moves it whole)
-	| 'document' // a personal Document, reorderable in the documents list
-	| 'bathroomProduct' // a bathroom product card, reorderable in the catalog
-	| 'electronic'; // an electronic card, reorderable in the electronics list
+	| "clothing"
+	| "essential"
+	| "container"
+	| "suitcase" // a LuggageProvision card, reorderable on the luggage board
+	| "outfit" // a reusable Outfit template (closet → day materializes it)
+	| "trip-outfit" // a placed TripOutfit grouping (day → day moves it whole)
+	| "document" // a personal Document, reorderable in the documents list
+	| "bathroomProduct" // a bathroom product card, reorderable in the catalog
+	| "electronic"; // an electronic card, reorderable in the electronics list
 
 export type ZoneKind =
-	| 'day' // clothing on a calendar/list day            owner = isoDay
-	| 'outfit' // clothing grouped under a TripOutfit      owner = tripOutfitId
-	| 'outfitLane' // reorderable TripOutfits within a day  owner = isoDay
-	| 'universal' // day-agnostic universal section         owner = tripId
-	| 'backup' // day-agnostic backup section               owner = tripId
-	| 'essentialApp' // trip essentials by app              owner = EssentialKind
-	| 'essentialSubgroup' // a trip essential sub-group      owner = tripEssentialGroupId
-	| 'container' // items packed into a ContainerProvision  owner = containerProvisionId
-	| 'containerless' // items packed straight into luggage  owner = tripId
-	| 'containerCards' // the reorderable container cards     owner = tripId
-	| 'luggage' // containers packed into a LuggageProvision owner = luggageProvisionId
-	| 'luggageCards' // the reorderable suitcase cards        owner = tripId
-	| 'wardrobe' // wardrobe grid, one zone per type group   owner = typeName
-	| 'closet' // wardrobe panel (drag source only)          owner = tripId
-	| 'documents' // the reorderable personal documents list owner = userId
-	| 'bathroomNature' // bathroom catalog grouped by nature  owner = BathroomNature
-	| 'electronicKind'; // electronics list grouped by kind   owner = ElectronicKind
+	| "day" // clothing on a calendar/list day            owner = isoDay
+	| "outfit" // clothing grouped under a TripOutfit      owner = tripOutfitId
+	| "outfitLane" // reorderable TripOutfits within a day  owner = isoDay
+	| "universal" // day-agnostic universal section         owner = tripId
+	| "backup" // day-agnostic backup section               owner = tripId
+	| "essentialApp" // trip essentials by app              owner = EssentialKind
+	| "essentialSubgroup" // a trip essential sub-group      owner = tripEssentialGroupId
+	| "container" // items packed into a ContainerProvision  owner = containerProvisionId
+	| "containerless" // items packed straight into luggage  owner = tripId
+	| "containerCards" // the reorderable container cards     owner = tripId
+	| "luggage" // containers packed into a LuggageProvision owner = luggageProvisionId
+	| "luggageCards" // the reorderable suitcase cards        owner = tripId
+	| "wardrobe" // wardrobe grid, one zone per type group   owner = typeName
+	| "closet" // wardrobe panel (drag source only)          owner = tripId
+	| "documents" // the reorderable personal documents list owner = userId
+	| "bathroomNature" // bathroom catalog grouped by nature  owner = BathroomNature
+	| "electronicKind"; // electronics list grouped by kind   owner = ElectronicKind
 
 export interface Zone {
 	kind: ZoneKind;
 	ownerId: string;
 }
 
-const SEP = '::';
+const SEP = "::";
 
 export function encodeZone(zone: Zone): string {
 	return `${zone.kind}${SEP}${zone.ownerId}`;
 }
 
 export function decodeZone(value: string): Zone {
-	const [kind, ownerId = ''] = value.split(SEP);
+	const [kind, ownerId = ""] = value.split(SEP);
 	return { kind: kind as ZoneKind, ownerId };
 }
 
@@ -58,7 +58,7 @@ export function zonesEqual(a: Zone, b: Zone): boolean {
 
 /** dnd-kit `data` payload set on every draggable item. */
 export interface ItemData {
-	role: 'item';
+	role: "item";
 	type: ItemType;
 	zone: Zone;
 }
@@ -73,15 +73,15 @@ export type AcceptPredicate = (source: { data?: unknown }) => boolean;
 
 /** dnd-kit `data` payload set on every droppable zone. */
 export interface ZoneData {
-	role: 'zone';
+	role: "zone";
 	zone: Zone;
 	accepts: ItemType[] | AcceptPredicate;
 }
 
 export function isItemData(data: unknown): data is ItemData {
-	return (data as ItemData | undefined)?.role === 'item';
+	return (data as ItemData | undefined)?.role === "item";
 }
 
 export function isZoneData(data: unknown): data is ZoneData {
-	return (data as ZoneData | undefined)?.role === 'zone';
+	return (data as ZoneData | undefined)?.role === "zone";
 }

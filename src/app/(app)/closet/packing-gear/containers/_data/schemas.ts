@@ -1,5 +1,5 @@
-import { ContainerType } from '@/generated/prisma/enums';
-import { z } from 'zod';
+import { ContainerType } from "@/generated/prisma/enums";
+import { z } from "zod";
 
 export const createContainerSchema = z.object({
 	name: z.string(),

@@ -1,7 +1,7 @@
-import { getAllClothingTypesWithClothes } from '@/app/(app)/closet/clothing/_data/fetchers';
-import { authedRoute } from '@/lib/api/http';
-import { createClothingTypesSchema } from '@/lib/domains/clothing-types/schemas';
-import * as service from '@/lib/domains/clothing-types/service';
+import { getAllClothingTypesWithClothes } from "@/app/(app)/closet/clothing/_data/fetchers";
+import { authedRoute } from "@/lib/api/http";
+import { createClothingTypesSchema } from "@/lib/domains/clothing-types/schemas";
+import * as service from "@/lib/domains/clothing-types/service";
 
 // GET returns the user's clothing types WITH their pieces — the wardrobe grid
 // payload (already user-scoped via the fetcher).

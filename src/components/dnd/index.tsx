@@ -1,27 +1,12 @@
-'use client';
+"use client";
 
-import { CollisionPriority } from '@dnd-kit/abstract';
-import { pointerIntersection } from '@dnd-kit/collision';
-import {
-	DragDropProvider,
-	useDragDropMonitor,
-	useDraggable,
-	useDroppable,
-	type DragEndEvent,
-	type DragOverEvent,
-	type DragStartEvent,
-} from '@dnd-kit/react';
-import { useSortable } from '@dnd-kit/react/sortable';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { CollisionPriority } from "@dnd-kit/abstract";
+import { pointerIntersection } from "@dnd-kit/collision";
+import { DragDropProvider, useDragDropMonitor, useDraggable, useDroppable, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
+import { useMemo, useRef, type ReactNode } from "react";
 
-import {
-	encodeZone,
-	type AcceptPredicate,
-	type ItemData,
-	type ItemType,
-	type Zone,
-	type ZoneData,
-} from '@/lib/dnd/zone';
+import { encodeZone, type AcceptPredicate, type ItemData, type ItemType, type Zone, type ZoneData } from "@/lib/dnd/zone";
 
 export type { DragEndEvent, DragOverEvent, DragStartEvent };
 
@@ -66,16 +51,13 @@ export function Sortable({
 	// Stable data identity — dnd-kit compares `data` with Object.is and writes it
 	// to a signal on every change, so a fresh object each render storms subscribers
 	// with force-updates (the root of the useInsertionEffect/teardown churn).
-	const data = useMemo<ItemData>(
-		() => ({ role: 'item', type, zone }),
-		[type, zone.kind, zone.ownerId],
-	);
+	const data = useMemo<ItemData>(() => ({ role: "item", type, zone }), [type, zone.kind, zone.ownerId]);
 	// `accept` has the same identity hazard as `data`: callers pass fresh array
 	// literals (`accept={['clothing', 'trip-outfit']}`) every render, so we pin a
 	// stable reference keyed by content (an array) or by identity (a predicate the
 	// caller already memoizes). Without this, cross-zone moves churn.
-	const acceptKey = Array.isArray(accept) ? accept.join(',') : '';
-	const acceptFn = typeof accept === 'function' ? accept : undefined;
+	const acceptKey = Array.isArray(accept) ? accept.join(",") : "";
+	const acceptFn = typeof accept === "function" ? accept : undefined;
 	const acceptValue = useMemo<ItemType | ItemType[] | AcceptPredicate>(
 		() => acceptFn ?? accept ?? type,
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,9 +77,7 @@ export function Sortable({
 		// container/day resolved to the dragged item itself, so nothing moved).
 		collisionDetector: pointerIntersection,
 	});
-	return (
-		<>{children({ ref, handleRef: NOOP_HANDLE, isDragging, isDropTarget })}</>
-	);
+	return <>{children({ ref, handleRef: NOOP_HANDLE, isDragging, isDropTarget })}</>;
 }
 
 /**
@@ -115,8 +95,8 @@ export function DropZone({
 	className?: string;
 	children?: ReactNode;
 }) {
-	const acceptsKey = Array.isArray(accepts) ? accepts.join(',') : '';
-	const acceptsFn = typeof accepts === 'function' ? accepts : undefined;
+	const acceptsKey = Array.isArray(accepts) ? accepts.join(",") : "";
+	const acceptsFn = typeof accepts === "function" ? accepts : undefined;
 	// Pin a content-stable `accepts` reference: callers pass fresh array literals
 	// each render, and dnd-kit compares `accept` by identity (writing it to a
 	// signal), so a new array storms subscribers — the useInsertionEffect/teardown
@@ -126,10 +106,7 @@ export function DropZone({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[acceptsKey, acceptsFn],
 	);
-	const data = useMemo<ZoneData>(
-		() => ({ role: 'zone', zone, accepts: acceptsValue }),
-		[zone.kind, zone.ownerId, acceptsValue],
-	);
+	const data = useMemo<ZoneData>(() => ({ role: "zone", zone, accepts: acceptsValue }), [zone.kind, zone.ownerId, acceptsValue]);
 	const { ref, isDropTarget } = useDroppable({
 		id: encodeZone(zone),
 		accept: acceptsValue,
@@ -156,15 +133,12 @@ export function DragSource({
 	type: ItemType;
 	zone: Zone;
 	disabled?: boolean;
-	children: (handles: Omit<DragHandles, 'isDropTarget'>) => ReactNode;
+	children: (handles: Omit<DragHandles, "isDropTarget">) => ReactNode;
 }) {
 	// Stable data identity — dnd-kit compares `data` with Object.is and writes it
 	// to a signal on every change, so a fresh object each render storms subscribers
 	// with force-updates (the root of the useInsertionEffect/teardown churn).
-	const data = useMemo<ItemData>(
-		() => ({ role: 'item', type, zone }),
-		[type, zone.kind, zone.ownerId],
-	);
+	const data = useMemo<ItemData>(() => ({ role: "item", type, zone }), [type, zone.kind, zone.ownerId]);
 	const { ref, isDragging } = useDraggable({ id, type, data, disabled });
 	return <>{children({ ref, handleRef: NOOP_HANDLE, isDragging })}</>;
 }
@@ -187,11 +161,7 @@ export function DragBoard({
 	children: ReactNode;
 }) {
 	return (
-		<DragDropProvider
-			onDragStart={onDragStart}
-			onDragEnd={onDragEnd}
-			onDragOver={onDragOver}
-		>
+		<DragDropProvider onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
 			{children}
 		</DragDropProvider>
 	);
@@ -210,9 +180,7 @@ export function DragAnnouncer() {
 		},
 		onDragEnd(event) {
 			if (!ref.current) return;
-			ref.current.textContent = event.canceled
-				? 'Movement cancelled.'
-				: 'Dropped.';
+			ref.current.textContent = event.canceled ? "Movement cancelled." : "Dropped.";
 		},
 	});
 	return <div ref={ref} aria-live="assertive" role="status" className="sr-only" />;

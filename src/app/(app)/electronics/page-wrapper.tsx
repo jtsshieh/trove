@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { ElectronicKind } from '@/generated/prisma/enums';
+import { ElectronicKind } from "@/generated/prisma/enums";
 
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from "@/components/ui/skeleton";
 
-import { electronicsQueryOptions } from './_data/queries';
-import { ElectronicsList } from './electronics-list';
+import { electronicsQueryOptions } from "./_data/queries";
+import { ElectronicsList } from "./electronics-list";
 
 export function ElectronicsListContent() {
 	return (

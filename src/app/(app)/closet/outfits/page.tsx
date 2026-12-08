@@ -1,18 +1,18 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
-import { DisplayModeProvider } from '@/components/display-mode';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getQueryClient } from '@/lib/query-client';
+import { DisplayModeProvider } from "@/components/display-mode";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getQueryClient } from "@/lib/query-client";
 
-import { getUserSettings } from '@/lib/auth';
-import { getAllClothes } from '@/app/(app)/closet/clothing/_data/fetchers';
-import { getAllTrips } from '@/app/(app)/trips/[tripId]/_data/fetchers';
-import { getAllOutfits } from './_data/fetchers';
-import { OutfitActionsProvider } from './outfit-actions-context';
-import { outfitsQueryOptions } from './_data/queries';
-import { OutfitBuilder } from './outfit-builder';
-import { OutfitsHeader } from './outfits-header';
+import { getUserSettings } from "@/lib/auth";
+import { getAllClothes } from "@/app/(app)/closet/clothing/_data/fetchers";
+import { getAllTrips } from "@/app/(app)/trips/[tripId]/_data/fetchers";
+import { getAllOutfits } from "./_data/fetchers";
+import { OutfitActionsProvider } from "./outfit-actions-context";
+import { outfitsQueryOptions } from "./_data/queries";
+import { OutfitBuilder } from "./outfit-builder";
+import { OutfitsHeader } from "./outfits-header";
 
 /**
  * The static title + action buttons paint immediately (the buttons drive the

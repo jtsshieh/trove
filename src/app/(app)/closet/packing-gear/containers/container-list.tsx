@@ -1,31 +1,28 @@
-'use client';
+"use client";
 
-import { useQueryClient } from '@tanstack/react-query';
-import { Package } from 'lucide-react';
-import { useCallback } from 'react';
-import { toast } from 'sonner';
+import { useQueryClient } from "@tanstack/react-query";
+import { Package } from "lucide-react";
+import { useCallback } from "react";
+import { toast } from "sonner";
 
-import type { Container } from '@/generated/prisma/client';
+import type { Container } from "@/generated/prisma/client";
 
-import { DragAnnouncer, DragBoard, DropZone, Sortable } from '@/components/dnd';
-import { rankForNeighbors, sortByRank } from '@/lib/dnd/lexorank';
-import { useDragBoard, type SortableDrop } from '@/lib/dnd/use-drag-board';
-import { encodeZone, type Zone } from '@/lib/dnd/zone';
+import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
+import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
+import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
+import { encodeZone, type Zone } from "@/lib/dnd/zone";
 
-import { EmptyList } from '@/components/empty-list';
-import { Card, CardFooter } from '@/components/ui/card';
-import { imageSrc } from '@/lib/images';
-import { cn } from '@/lib/utils';
-import { reorderContainer } from './_data/api';
-import { containerKeys } from './_data/queries';
-import {
-	DeleteContainerDialog,
-	EditContainerDialog,
-} from './container-dialogs';
+import { EmptyList } from "@/components/empty-list";
+import { Card, CardFooter } from "@/components/ui/card";
+import { imageSrc } from "@/lib/images";
+import { cn } from "@/lib/utils";
+import { reorderContainer } from "./_data/api";
+import { containerKeys } from "./_data/queries";
+import { DeleteContainerDialog, EditContainerDialog } from "./container-dialogs";
 
 // The container library is one self-contained ordered scope; this zone only groups
 // the sortables (no cross-zone moves), so a stable synthetic identity is enough.
-const LIBRARY_ZONE: Zone = { kind: 'closet', ownerId: 'container-library' };
+const LIBRARY_ZONE: Zone = { kind: "closet", ownerId: "container-library" };
 
 /** One controlled group; array order = display order. */
 function buildGroups(containers: Container[]): Record<string, Container[]> {
@@ -47,7 +44,7 @@ export function ContainerList({ containers }: { containers: Container[] }) {
 				try {
 					await reorderContainer(drop.id, order);
 				} catch {
-					toast.error('Could not reorder');
+					toast.error("Could not reorder");
 				} finally {
 					await queryClient.invalidateQueries({ queryKey: containerKeys.all });
 				}
@@ -63,12 +60,7 @@ export function ContainerList({ containers }: { containers: Container[] }) {
 	});
 
 	if (containers.length === 0)
-		return (
-			<EmptyList
-				main="You have no containers"
-				sub="You can create one by clicking the Add Container button in the top right corner."
-			/>
-		);
+		return <EmptyList main="You have no containers" sub="You can create one by clicking the Add Container button in the top right corner." />;
 
 	const ordered = groups[encodeZone(LIBRARY_ZONE)] ?? [];
 
@@ -77,25 +69,12 @@ export function ContainerList({ containers }: { containers: Container[] }) {
 			<DragAnnouncer />
 			<DropZone
 				zone={LIBRARY_ZONE}
-				accepts={['container']}
+				accepts={["container"]}
 				className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
 			>
 				{ordered.map((container, index) => (
-					<Sortable
-						key={container.id}
-						id={container.id}
-						index={index}
-						type="container"
-						zone={LIBRARY_ZONE}
-						accept={['container']}
-					>
-						{({ ref, isDragging }) => (
-							<ContainerCard
-								container={container}
-								setNodeRef={ref}
-								isDragging={isDragging}
-							/>
-						)}
+					<Sortable key={container.id} id={container.id} index={index} type="container" zone={LIBRARY_ZONE} accept={["container"]}>
+						{({ ref, isDragging }) => <ContainerCard container={container} setNodeRef={ref} isDragging={isDragging} />}
 					</Sortable>
 				))}
 			</DropZone>
@@ -113,22 +92,11 @@ function ContainerCard({
 	isDragging?: boolean;
 }) {
 	return (
-		<Card
-			className={cn(
-				'flex h-full flex-col gap-0 py-0 cursor-grab touch-none select-none',
-				isDragging && 'opacity-50',
-			)}
-			ref={setNodeRef}
-		>
+		<Card className={cn("flex h-full flex-col gap-0 py-0 cursor-grab touch-none select-none", isDragging && "opacity-50")} ref={setNodeRef}>
 			<div className="bg-muted text-muted-foreground relative aspect-square w-full overflow-hidden">
 				{container.imageKey ? (
 					// eslint-disable-next-line @next/next/no-img-element
-					<img
-						src={imageSrc(container.imageKey)}
-						alt={container.name}
-						loading="lazy"
-						className="size-full object-cover"
-					/>
+					<img src={imageSrc(container.imageKey)} alt={container.name} loading="lazy" className="size-full object-cover" />
 				) : (
 					<Package className="absolute inset-0 m-auto size-1/3 opacity-40" />
 				)}
@@ -142,9 +110,7 @@ function ContainerCard({
 				)}
 			</div>
 			<div className="flex flex-1 flex-col gap-2 p-2.5">
-				<span className="font-heading text-sm leading-snug font-medium">
-					{container.name}
-				</span>
+				<span className="font-heading text-sm leading-snug font-medium">{container.name}</span>
 				<CardFooter className="mt-auto justify-between gap-2 rounded-none border-t-0 bg-transparent p-0">
 					<DeleteContainerDialog container={container} disabled={false} />
 					<EditContainerDialog container={container} disabled={false} />

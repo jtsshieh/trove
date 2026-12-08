@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { luggageQueryOptions } from './_data/queries';
-import { LuggageList } from './luggage-list';
+import { luggageQueryOptions } from "./_data/queries";
+import { LuggageList } from "./luggage-list";
 
 /**
  * The data-dependent grid only. The page's static toolbar (description + Add

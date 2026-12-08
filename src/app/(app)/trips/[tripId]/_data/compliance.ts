@@ -1,11 +1,8 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/lib/auth';
-import { prisma } from '@/lib/db.server';
-import {
-	type ComplianceItem,
-	evaluateTripCarryOn,
-} from '@/lib/liquids-compliance';
+import { getCurrentUserSafe } from "@/lib/auth";
+import { prisma } from "@/lib/db.server";
+import { type ComplianceItem, evaluateTripCarryOn } from "@/lib/liquids-compliance";
 
 const variantInclude = {
 	bathroomVariant: { include: { product: true } },
@@ -22,14 +19,14 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 	if (!trip) return null;
 
 	const bags = await prisma.luggageProvision.findMany({
-		where: { tripId, kind: 'CarryOn' },
+		where: { tripId, kind: "CarryOn" },
 		include: {
 			luggage: { select: { name: true } },
-			essentialProvisions: { where: { kind: 'Bathroom' }, include: variantInclude },
+			essentialProvisions: { where: { kind: "Bathroom" }, include: variantInclude },
 			containerProvisions: {
 				include: {
 					essentialProvisions: {
-						where: { kind: 'Bathroom' },
+						where: { kind: "Bathroom" },
 						include: variantInclude,
 					},
 				},
@@ -39,10 +36,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 
 	return evaluateTripCarryOn(
 		bags.map((bag) => {
-			const provisions = [
-				...bag.essentialProvisions,
-				...bag.containerProvisions.flatMap((cp) => cp.essentialProvisions),
-			];
+			const provisions = [...bag.essentialProvisions, ...bag.containerProvisions.flatMap((cp) => cp.essentialProvisions)];
 			const items: ComplianceItem[] = provisions
 				.map((p) => p.bathroomVariant)
 				.filter((v): v is NonNullable<typeof v> => v != null)

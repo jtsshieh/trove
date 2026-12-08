@@ -1,8 +1,5 @@
-import {
-	AuthenticationResponseJSON,
-	RegistrationResponseJSON,
-} from '@simplewebauthn/types';
-import { z } from 'zod';
+import { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/types";
+import { z } from "zod";
 
 export const renamePasskeySchema = z.object({
 	name: z.string(),
@@ -25,14 +22,10 @@ export const passwordSignInSchema = z.object({
  * objects and let the typed wrappers below carry the precise shape.
  */
 export const verifyAuthenticationSchema = z.object({
-	authenticationResponse: z.custom<AuthenticationResponseJSON>(
-		(v) => typeof v === 'object' && v !== null,
-	),
+	authenticationResponse: z.custom<AuthenticationResponseJSON>((v) => typeof v === "object" && v !== null),
 });
 
 export const verifyRegistrationSchema = z.object({
-	attestationResponse: z.custom<RegistrationResponseJSON>(
-		(v) => typeof v === 'object' && v !== null,
-	),
+	attestationResponse: z.custom<RegistrationResponseJSON>((v) => typeof v === "object" && v !== null),
 	webauthnUserId: z.string(),
 });

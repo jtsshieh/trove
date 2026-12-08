@@ -1,45 +1,19 @@
-'use client';
+"use client";
 
-import type { Document } from '@/generated/prisma/client';
-import { Pencil, Plus, ScanLine, Trash } from 'lucide-react';
-import React, {
-	FormEvent,
-	useEffect,
-	useRef,
-	useState,
-	type ChangeEvent,
-} from 'react';
-import { toast } from 'sonner';
+import type { Document } from "@/generated/prisma/client";
+import { Pencil, Plus, ScanLine, Trash } from "lucide-react";
+import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-	type AppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import { uploadImageFile } from '@/lib/image-pipeline';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { uploadImageFile } from "@/lib/image-pipeline";
 
-import { scanDocumentImage } from './_data/api';
-import {
-	useCreateDocument,
-	useDeleteDocument,
-	useEditDocument,
-} from './_data/mutations';
-import { createDocumentSchema, editDocumentSchema } from './_data/schemas';
+import { scanDocumentImage } from "./_data/api";
+import { useCreateDocument, useDeleteDocument, useEditDocument } from "./_data/mutations";
+import { createDocumentSchema, editDocumentSchema } from "./_data/schemas";
 
 /**
  * "Scan a photo" button for the name-only document form. Photographing a document
@@ -47,19 +21,13 @@ import { createDocumentSchema, editDocumentSchema } from './_data/schemas';
  * scans it for a generic name, and fills the name input. Best-effort: a failed read
  * just leaves the field for manual entry.
  */
-function ScanDocumentButton({
-	form,
-	disabled,
-}: {
-	form: AppForm<any>;
-	disabled?: boolean;
-}) {
+function ScanDocumentButton({ form, disabled }: { form: AppForm<any>; disabled?: boolean }) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [scanning, setScanning] = useState(false);
 
 	async function onSelect(event: ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
-		event.target.value = '';
+		event.target.value = "";
 		if (!file) return;
 		setScanning(true);
 		try {
@@ -68,14 +36,14 @@ function ScanDocumentButton({
 			const imageKey = await uploadImageFile(file);
 			const res = await scanDocumentImage(imageKey);
 			const name = res.suggestion?.name;
-			if (typeof name === 'string' && name.trim() !== '') {
-				form.setValue('name' as never, name as never);
-				toast.success('Scanned. Check the name.');
+			if (typeof name === "string" && name.trim() !== "") {
+				form.setValue("name" as never, name as never);
+				toast.success("Scanned. Check the name.");
 			} else {
 				toast.error("Couldn't read that photo. Type the name manually.");
 			}
 		} catch {
-			toast.error('Scan failed');
+			toast.error("Scan failed");
 		} finally {
 			setScanning(false);
 		}
@@ -83,15 +51,7 @@ function ScanDocumentButton({
 
 	return (
 		<>
-			<input
-				ref={inputRef}
-				type="file"
-				accept="image/*"
-				capture="environment"
-				className="hidden"
-				onChange={onSelect}
-				data-testid="document-scan-input"
-			/>
+			<input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onSelect} data-testid="document-scan-input" />
 			<Button
 				type="button"
 				variant="outline"
@@ -113,7 +73,7 @@ export function CreateDocumentDialog() {
 	const isPending = createDocument.isPending;
 	const form = useAppForm({
 		schema: createDocumentSchema,
-		defaultValues: { name: '' },
+		defaultValues: { name: "" },
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
@@ -138,11 +98,7 @@ export function CreateDocumentDialog() {
 				}
 			}}
 		>
-			<DialogTrigger
-				render={
-					<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
 				<Plus />
 				<span className="hidden sm:block">Add Document</span>
 			</DialogTrigger>
@@ -151,9 +107,7 @@ export function CreateDocumentDialog() {
 					<form onSubmit={onSubmit} className="space-y-8">
 						<DialogHeader>
 							<DialogTitle>Add document</DialogTitle>
-							<DialogDescription>
-								Type a name, or scan a photo of the document to fill it in.
-							</DialogDescription>
+							<DialogDescription>Type a name, or scan a photo of the document to fill it in.</DialogDescription>
 						</DialogHeader>
 						<FormField
 							control={form.control}
@@ -164,12 +118,7 @@ export function CreateDocumentDialog() {
 										<FormLabel>Name</FormLabel>
 										<ScanDocumentButton form={form} disabled={isPending} />
 									</div>
-									<Input
-										disabled={isPending}
-										placeholder="Enter a name for this document"
-										{...field}
-										value={field.value ?? ''}
-									/>
+									<Input disabled={isPending} placeholder="Enter a name for this document" {...field} value={field.value ?? ""} />
 									<FormMessage />
 								</FormItem>
 							)}
@@ -245,12 +194,7 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input
-										disabled={isPending}
-										placeholder="Enter a name for this document"
-										{...field}
-										value={field.value ?? ''}
-									/>
+									<Input disabled={isPending} placeholder="Enter a name for this document" {...field} value={field.value ?? ""} />
 									<FormMessage />
 								</FormItem>
 							)}
@@ -289,10 +233,7 @@ export function DeleteDocumentDialog({ document }: { document: Document }) {
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Delete document</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete {document.name}? This action is
-						irreversible.
-					</DialogDescription>
+					<DialogDescription>Are you sure you want to delete {document.name}? This action is irreversible.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button

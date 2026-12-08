@@ -1,11 +1,11 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/app/(app)/account/_data/fetchers';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
+import { prisma } from "@/lib/db.server";
 
-import { getAllLuggage } from '@/app/(app)/closet/packing-gear/luggage/_data/fetchers';
+import { getAllLuggage } from "@/app/(app)/closet/packing-gear/luggage/_data/fetchers";
 
-import { essentialItemInclude } from '../../../_data/essential-item';
+import { essentialItemInclude } from "../../../_data/essential-item";
 
 /**
  * The suitcases board: every suitcase with its packed containers (ordered by
@@ -18,7 +18,7 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 		where: { id: tripId, userId: user.id },
 		include: {
 			luggageProvisions: {
-				orderBy: [{ tripOrder: 'asc' }, { luggage: { order: 'asc' } }],
+				orderBy: [{ tripOrder: "asc" }, { luggage: { order: "asc" } }],
 				include: {
 					luggage: true,
 					containerProvisions: {
@@ -27,22 +27,22 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 							clothingProvisions: true,
 							essentialProvisions: true,
 						},
-						orderBy: { luggageOrder: 'asc' },
+						orderBy: { luggageOrder: "asc" },
 					},
 					// Direct ("containerless") items packed straight into this suitcase.
 					clothingProvisions: {
 						include: { clothing: { include: { type: true } } },
-						orderBy: { luggageOrder: 'asc' },
+						orderBy: { luggageOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
-						orderBy: { luggageOrder: 'asc' },
+						orderBy: { luggageOrder: "asc" },
 					},
 				},
 			},
 			containerProvisions: {
 				where: { luggageProvisionId: null },
-				orderBy: { container: { order: 'asc' } },
+				orderBy: { container: { order: "asc" } },
 				include: {
 					container: true,
 					clothingProvisions: true,
@@ -62,9 +62,7 @@ export const getLuggageBoard = cache(async (tripId: string) => {
 	});
 });
 
-export type LuggageBoard = NonNullable<
-	Awaited<ReturnType<typeof getLuggageBoard>>
->;
+export type LuggageBoard = NonNullable<Awaited<ReturnType<typeof getLuggageBoard>>>;
 
 /**
  * The full provisioning board in one shot: the trip's suitcases board plus the
@@ -73,14 +71,9 @@ export type LuggageBoard = NonNullable<
  * the available-suitcase list refresh together. Null when the trip isn't found.
  */
 export const getLuggageProvisioningBoard = cache(async (tripId: string) => {
-	const [board, luggage] = await Promise.all([
-		getLuggageBoard(tripId),
-		getAllLuggage(),
-	]);
+	const [board, luggage] = await Promise.all([getLuggageBoard(tripId), getAllLuggage()]);
 	if (!board) return null;
 	return { board, luggage };
 });
 
-export type LuggageProvisioningBoardData = NonNullable<
-	Awaited<ReturnType<typeof getLuggageProvisioningBoard>>
->;
+export type LuggageProvisioningBoardData = NonNullable<Awaited<ReturnType<typeof getLuggageProvisioningBoard>>>;

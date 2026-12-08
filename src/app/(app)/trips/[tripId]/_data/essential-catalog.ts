@@ -3,11 +3,11 @@
 // app — built from the bathroom / electronics / documents reads. A pick is the
 // (kind, itemId) pair the polymorphic create-data needs, plus display fields.
 
-import type { EssentialKind } from '@/generated/prisma/enums';
+import type { EssentialKind } from "@/generated/prisma/enums";
 
-import type { getAllBathroomProducts } from '@/app/(app)/bathroom/_data/fetchers';
-import type { getAllDocuments } from '@/app/(app)/documents/_data/fetchers';
-import type { getAllElectronics } from '@/app/(app)/electronics/_data/fetchers';
+import type { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
+import type { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
+import type { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
 
 /** One offerable item — the polymorphic FK pair plus how to display it. */
 export interface EssentialItemPickOption {
@@ -40,17 +40,13 @@ export function pickKey(kind: EssentialKind, itemId: string): string {
  * provisionable unit), labelled "Product · Variant"; electronics and documents offer
  * the row itself.
  */
-export function buildEssentialCatalog(
-	bathroom: BathroomProducts,
-	electronics: Electronics,
-	documents: Documents,
-): EssentialItemCatalog {
+export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: Electronics, documents: Documents): EssentialItemCatalog {
 	const bathroomPicks: EssentialItemPickOption[] = [];
 	for (const product of bathroom) {
 		for (const variant of product.variants) {
 			bathroomPicks.push({
-				key: pickKey('Bathroom', variant.id),
-				kind: 'Bathroom',
+				key: pickKey("Bathroom", variant.id),
+				kind: "Bathroom",
 				itemId: variant.id,
 				name: variant.label ? `${product.name} · ${variant.label}` : product.name,
 				imageKey: product.imageKey,
@@ -59,16 +55,16 @@ export function buildEssentialCatalog(
 	}
 
 	const electronicPicks: EssentialItemPickOption[] = electronics.map((e) => ({
-		key: pickKey('Electronic', e.id),
-		kind: 'Electronic',
+		key: pickKey("Electronic", e.id),
+		kind: "Electronic",
 		itemId: e.id,
 		name: e.name,
 		imageKey: e.imageKey,
 	}));
 
 	const documentPicks: EssentialItemPickOption[] = documents.map((d) => ({
-		key: pickKey('Document', d.id),
-		kind: 'Document',
+		key: pickKey("Document", d.id),
+		kind: "Document",
 		itemId: d.id,
 		name: d.name,
 		imageKey: null,

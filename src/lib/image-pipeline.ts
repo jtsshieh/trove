@@ -8,9 +8,9 @@
 /** Uploads a file and returns the stored object key. Throws on failure. */
 export async function uploadImageFile(file: File): Promise<string> {
 	const form = new FormData();
-	form.append('file', file);
-	const res = await fetch('/api/upload', { method: 'POST', body: form });
-	if (!res.ok) throw new Error('upload failed');
+	form.append("file", file);
+	const res = await fetch("/api/upload", { method: "POST", body: form });
+	if (!res.ok) throw new Error("upload failed");
 	const { key } = (await res.json()) as { key: string };
 	return key;
 }
@@ -21,20 +21,17 @@ export async function uploadImageFile(file: File): Promise<string> {
  * Pass `keepMask` (white-on-black, white = keep) to restore the whole connected
  * chunks the strokes touch — for areas RMBG wrongly removed.
  */
-export async function removeImageBackground(
-	file: File,
-	keepMask?: Blob,
-): Promise<File> {
+export async function removeImageBackground(file: File, keepMask?: Blob): Promise<File> {
 	const form = new FormData();
-	form.append('file', file);
-	if (keepMask) form.append('mask', keepMask, 'keep.png');
-	const res = await fetch('/api/remove-background', {
-		method: 'POST',
+	form.append("file", file);
+	if (keepMask) form.append("mask", keepMask, "keep.png");
+	const res = await fetch("/api/remove-background", {
+		method: "POST",
 		body: form,
 	});
-	if (!res.ok) throw new Error('removal failed');
+	if (!res.ok) throw new Error("removal failed");
 	const blob = await res.blob();
-	return new File([blob], 'cutout.png', { type: 'image/png' });
+	return new File([blob], "cutout.png", { type: "image/png" });
 }
 
 /**
@@ -45,10 +42,10 @@ export async function removeImageBackground(
  */
 export async function inpaintImage(file: File, mask: Blob): Promise<File> {
 	const form = new FormData();
-	form.append('file', file);
-	form.append('mask', mask, 'mask.png');
-	const res = await fetch('/api/inpaint', { method: 'POST', body: form });
-	if (!res.ok) throw new Error('inpaint failed');
+	form.append("file", file);
+	form.append("mask", mask, "mask.png");
+	const res = await fetch("/api/inpaint", { method: "POST", body: form });
+	if (!res.ok) throw new Error("inpaint failed");
 	const blob = await res.blob();
-	return new File([blob], 'erased.png', { type: 'image/png' });
+	return new File([blob], "erased.png", { type: "image/png" });
 }

@@ -1,8 +1,8 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import { getCurrentUserSafe } from '@/lib/auth';
+import { getCurrentUserSafe } from "@/lib/auth";
 
 /** Every saved outfit template with its items, for the builder/library. */
 export const getAllOutfits = cache(async () => {
@@ -12,10 +12,10 @@ export const getAllOutfits = cache(async () => {
 		include: {
 			items: {
 				include: { clothing: { include: { type: true } } },
-				orderBy: { order: 'asc' },
+				orderBy: { order: "asc" },
 			},
 		},
-		orderBy: { order: 'asc' },
+		orderBy: { order: "asc" },
 	});
 });
 

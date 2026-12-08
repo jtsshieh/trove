@@ -1,26 +1,21 @@
-import { Server, Users } from 'lucide-react';
-import Link from 'next/link';
-import React from 'react';
+import { Server, Users } from "lucide-react";
+import Link from "next/link";
+import React from "react";
 
-import {
-	Card,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from '@/components/ui/card';
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const SECTIONS = [
 	{
-		name: 'Users',
-		href: '/admin/users',
+		name: "Users",
+		href: "/admin/users",
 		icon: Users,
-		description: 'Create accounts and manage roles.',
+		description: "Create accounts and manage roles.",
 	},
 	{
-		name: 'System',
-		href: '/admin/system',
+		name: "System",
+		href: "/admin/system",
 		icon: Server,
-		description: 'Check for and apply updates.',
+		description: "Check for and apply updates.",
 	},
 ] as const;
 

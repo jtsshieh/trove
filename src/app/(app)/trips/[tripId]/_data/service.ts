@@ -1,8 +1,8 @@
-import { TripMode } from '@/generated/prisma/enums';
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
+import { TripMode } from "@/generated/prisma/enums";
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
 
-import type { CreateTripInput, EditTripInput } from './schemas';
+import type { CreateTripInput, EditTripInput } from "./schemas";
 
 /**
  * Server-side write logic for trips. Trips are user-scoped, so ownership is
@@ -16,7 +16,7 @@ import type { CreateTripInput, EditTripInput } from './schemas';
 /** Loads a trip, 404ing if it doesn't belong to `userId`. */
 async function requireTrip(userId: string, id: string) {
 	const trip = await prisma.trip.findUnique({ where: { id } });
-	if (trip?.userId !== userId) throw new ApiError(404, 'Trip not found');
+	if (trip?.userId !== userId) throw new ApiError(404, "Trip not found");
 	return trip;
 }
 
@@ -31,11 +31,7 @@ export function createTrip(userId: string, input: CreateTripInput) {
 	});
 }
 
-export async function editTrip(
-	userId: string,
-	id: string,
-	input: EditTripInput,
-) {
+export async function editTrip(userId: string, id: string, input: EditTripInput) {
 	const trip = await requireTrip(userId, id);
 	return prisma.trip.update({
 		where: { id: trip.id },
@@ -50,11 +46,7 @@ export async function deleteTrip(userId: string, id: string) {
 }
 
 /** Switch a trip between Provisioning / Packing / Auditing mode. */
-export async function changeTripMode(
-	userId: string,
-	id: string,
-	mode: TripMode,
-) {
+export async function changeTripMode(userId: string, id: string, mode: TripMode) {
 	const trip = await requireTrip(userId, id);
 	return prisma.trip.update({ where: { id: trip.id }, data: { mode } });
 }

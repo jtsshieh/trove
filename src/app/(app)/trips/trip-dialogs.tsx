@@ -1,53 +1,21 @@
-'use client';
+"use client";
 
-import type { Trip } from '@/generated/prisma/client';
-import { format } from 'date-fns';
-import { CalendarIcon, Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import React, {
-	Fragment,
-	PropsWithChildren,
-	ReactNode,
-	useEffect,
-	useState,
-} from 'react';
-import {
-	useCreateTrip,
-	useDeleteTrip,
-	useEditTrip,
-} from '@/app/(app)/trips/[tripId]/_data/mutations';
-import { createTripSchema } from '@/app/(app)/trips/[tripId]/_data/schemas';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from '@/components/ui/dialog';
-import {
-	Form,
-	FormControl,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-	useAppForm,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import type { Trip } from "@/generated/prisma/client";
+import { format } from "date-fns";
+import { CalendarIcon, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import React, { Fragment, PropsWithChildren, ReactNode, useEffect, useState } from "react";
+import { useCreateTrip, useDeleteTrip, useEditTrip } from "@/app/(app)/trips/[tripId]/_data/mutations";
+import { createTripSchema } from "@/app/(app)/trips/[tripId]/_data/schemas";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
-type BaseCreateEditTripDialogProps =
-	| { type: 'create' }
-	| { type: 'edit'; trip: Trip };
+type BaseCreateEditTripDialogProps = { type: "create" } | { type: "edit"; trip: Trip };
 
 export function BaseCreateEditTripForm(
 	props: BaseCreateEditTripDialogProps & {
@@ -69,11 +37,10 @@ export function BaseCreateEditTripForm(
 	const form = useAppForm({
 		schema: createTripSchema,
 		defaultValues: {
-			name: type === 'edit' ? props.trip.name : '',
+			name: type === "edit" ? props.trip.name : "",
 			date: {
-				from:
-					type === 'edit' ? props.trip.start : (undefined as Date | undefined),
-				to: type === 'edit' ? props.trip.end : (undefined as Date | undefined),
+				from: type === "edit" ? props.trip.start : (undefined as Date | undefined),
+				to: type === "edit" ? props.trip.end : (undefined as Date | undefined),
 			},
 		},
 	});
@@ -81,18 +48,18 @@ export function BaseCreateEditTripForm(
 
 	useEffect(
 		() => {
-			if (type === 'edit')
+			if (type === "edit")
 				form.reset({
 					name: props.trip.name,
 					date: { from: props.trip.start, to: props.trip.end },
 				});
 		},
-		type === 'edit' ? [props.trip.name, props.trip.start, props.trip.end] : [],
+		type === "edit" ? [props.trip.name, props.trip.start, props.trip.end] : [],
 	);
 
 	const onSubmit = form.handleSubmit(async (data) => {
 		try {
-			if (type === 'create') {
+			if (type === "create") {
 				const trip = await createTrip.mutateAsync(data);
 				router.push(`/trips/${trip.id}`);
 			} else {
@@ -115,11 +82,7 @@ export function BaseCreateEditTripForm(
 								<FormItem>
 									<FormLabel>Name</FormLabel>
 									<FormControl>
-										<Input
-											disabled={isPending}
-											placeholder="Give your trip a nice title"
-											{...field}
-										/>
+										<Input disabled={isPending} placeholder="Give your trip a nice title" {...field} />
 									</FormControl>
 									<FormMessage />
 								</FormItem>
@@ -133,19 +96,14 @@ export function BaseCreateEditTripForm(
 									<FormLabel>Dates</FormLabel>
 									<Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
 										<PopoverTrigger render={<FormControl />}>
-											<Button
-												disabled={isPending}
-												variant="outline"
-												className={cn('pl-3 text-left font-normal')}
-											>
+											<Button disabled={isPending} variant="outline" className={cn("pl-3 text-left font-normal")}>
 												{field.value?.from ? (
 													field.value?.to ? (
 														<>
-															{format(field.value.from, 'LLL dd, y')} -{' '}
-															{format(field.value.to, 'LLL dd, y')}
+															{format(field.value.from, "LLL dd, y")} - {format(field.value.to, "LLL dd, y")}
 														</>
 													) : (
-														format(field.value.from, 'LLL dd, y')
+														format(field.value.from, "LLL dd, y")
 													)
 												) : (
 													<span>Select the dates of your trip</span>
@@ -153,10 +111,7 @@ export function BaseCreateEditTripForm(
 												<CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
 											</Button>
 										</PopoverTrigger>
-										<PopoverContent
-											className="flex w-auto flex-col p-0"
-											align="start"
-										>
+										<PopoverContent className="flex w-auto flex-col p-0" align="start">
 											<Calendar
 												mode="range"
 												defaultMonth={field.value?.from}
@@ -170,23 +125,13 @@ export function BaseCreateEditTripForm(
 													// DISTINCT endpoints; otherwise keep the popover open
 													// so they can choose an end day (or confirm a
 													// single-day trip with Done below).
-													if (
-														range?.from &&
-														range?.to &&
-														range.from.getTime() !== range.to.getTime()
-													) {
+													if (range?.from && range?.to && range.from.getTime() !== range.to.getTime()) {
 														setCalendarOpen(false);
 													}
 												}}
 											/>
 											<div className="flex justify-end border-t p-2">
-												<Button
-													type="button"
-													variant="outline"
-													size="sm"
-													disabled={!field.value?.from}
-													onClick={() => setCalendarOpen(false)}
-												>
+												<Button type="button" variant="outline" size="sm" disabled={!field.value?.from} onClick={() => setCalendarOpen(false)}>
 													Done
 												</Button>
 											</div>
@@ -211,11 +156,7 @@ export function BaseCreateEditTripForm(
 export function CreateTripDialog() {
 	return (
 		<Dialog>
-			<DialogTrigger
-				render={
-					<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />
-				}
-			>
+			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
 				<Plus />
 				<span className="hidden sm:block">Create Trip</span>
 			</DialogTrigger>
@@ -223,12 +164,7 @@ export function CreateTripDialog() {
 				<DialogHeader>
 					<DialogTitle>Create Trip</DialogTitle>
 				</DialogHeader>
-				<BaseCreateEditTripForm
-					SubmitWrapper={({ children }) => (
-						<DialogFooter className="mt-8">{children}</DialogFooter>
-					)}
-					type="create"
-				/>
+				<BaseCreateEditTripForm SubmitWrapper={({ children }) => <DialogFooter className="mt-8">{children}</DialogFooter>} type="create" />
 			</DialogContent>
 		</Dialog>
 	);
@@ -252,16 +188,11 @@ export function DeleteTripDialog({ trip }: { trip: Trip }) {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="destructive" />}>
-				Delete Trip
-			</DialogTrigger>
+			<DialogTrigger render={<Button variant="destructive" />}>Delete Trip</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Delete trip</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete {trip.name}? This action is
-						irreversible.
-					</DialogDescription>
+					<DialogDescription>Are you sure you want to delete {trip.name}? This action is irreversible.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -273,12 +204,7 @@ export function DeleteTripDialog({ trip }: { trip: Trip }) {
 					>
 						Cancel
 					</Button>
-					<Button
-						type="submit"
-						onClick={onClick}
-						loading={isPending}
-						className="flex gap-1"
-					>
+					<Button type="submit" onClick={onClick} loading={isPending} className="flex gap-1">
 						Delete
 					</Button>
 				</DialogFooter>

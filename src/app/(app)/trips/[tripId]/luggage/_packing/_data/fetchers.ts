@@ -1,9 +1,9 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/lib/auth';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/lib/auth";
+import { prisma } from "@/lib/db.server";
 
-import { essentialItemInclude } from '../../../_data/essential-item';
+import { essentialItemInclude } from "../../../_data/essential-item";
 
 /**
  * The full luggage packing board for a trip: every suitcase (luggage provision)
@@ -18,7 +18,7 @@ export const getLuggagePackingBoard = cache(async (tripId: string) => {
 		where: { id: tripId, userId: currentUser.id },
 		include: {
 			luggageProvisions: {
-				orderBy: [{ tripOrder: 'asc' }, { luggage: { order: 'asc' } }],
+				orderBy: [{ tripOrder: "asc" }, { luggage: { order: "asc" } }],
 				include: {
 					containerProvisions: {
 						include: {
@@ -30,23 +30,21 @@ export const getLuggagePackingBoard = cache(async (tripId: string) => {
 					// Direct ("containerless") items packed straight into this suitcase.
 					clothingProvisions: {
 						include: { clothing: true },
-						orderBy: { luggageOrder: 'asc' },
+						orderBy: { luggageOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
-						orderBy: { luggageOrder: 'asc' },
+						orderBy: { luggageOrder: "asc" },
 					},
 					luggage: true,
 				},
 			},
 			containerProvisions: {
-				orderBy: { container: { order: 'asc' } },
+				orderBy: { container: { order: "asc" } },
 				include: { container: true },
 			},
 		},
 	});
 });
 
-export type LuggagePackingBoard = NonNullable<
-	Awaited<ReturnType<typeof getLuggagePackingBoard>>
->;
+export type LuggagePackingBoard = NonNullable<Awaited<ReturnType<typeof getLuggagePackingBoard>>>;

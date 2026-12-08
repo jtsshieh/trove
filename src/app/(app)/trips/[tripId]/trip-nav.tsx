@@ -1,90 +1,71 @@
-'use client';
+"use client";
 
-import type { Trip } from '@/generated/prisma/client';
-import { TripMode } from '@/generated/prisma/enums';
-import { format } from 'date-fns';
-import {
-	Box,
-	Home,
-	Kanban,
-	Luggage,
-	type LucideIcon,
-	Menu,
-	PanelLeftClose,
-	PanelLeftOpen,
-	PillBottle,
-	Search,
-	Settings,
-	Shirt,
-} from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import type { Trip } from "@/generated/prisma/client";
+import { TripMode } from "@/generated/prisma/enums";
+import { format } from "date-fns";
+import { Box, Home, Kanban, Luggage, type LucideIcon, Menu, PanelLeftClose, PanelLeftOpen, PillBottle, Search, Settings, Shirt } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
-import { changeTripMode } from './_data/api';
-import { SIDEBAR_COOKIE } from './sidebar-cookie';
+import { changeTripMode } from "./_data/api";
+import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 
 const navRoutes = [
 	{
-		name: 'Home',
+		name: "Home",
 		icon: <Home />,
-		href: '',
+		href: "",
 		mode: [TripMode.Provision, TripMode.Pack, TripMode.Audit],
 	},
 	{
-		name: 'Clothing',
+		name: "Clothing",
 		icon: <Shirt />,
-		href: '/clothing',
+		href: "/clothing",
 		mode: [TripMode.Provision],
 	},
 	{
-		name: 'Essentials',
+		name: "Essentials",
 		icon: <PillBottle />,
-		href: '/essentials',
+		href: "/essentials",
 		mode: [TripMode.Provision],
 	},
 	{
-		name: 'Containers',
+		name: "Containers",
 		icon: <Box />,
-		href: '/containers',
+		href: "/containers",
 		mode: [TripMode.Provision, TripMode.Pack],
 	},
 	{
-		name: 'Luggage',
+		name: "Luggage",
 		icon: <Luggage />,
-		href: '/luggage',
+		href: "/luggage",
 		mode: [TripMode.Provision, TripMode.Pack],
 	},
 	{
-		name: 'Search',
+		name: "Search",
 		icon: <Search />,
-		href: '/search',
+		href: "/search",
 		mode: [TripMode.Audit],
 	},
 	{
-		name: 'Manage Trip',
+		name: "Manage Trip",
 		icon: <Settings />,
-		href: '/manage',
+		href: "/manage",
 		mode: [TripMode.Provision, TripMode.Pack, TripMode.Audit],
 	},
 ] as const;
 
 const MODE_META: Record<TripMode, { label: string; icon: LucideIcon }> = {
-	[TripMode.Provision]: { label: 'Provisioning', icon: Kanban },
-	[TripMode.Pack]: { label: 'Packing', icon: Luggage },
-	[TripMode.Audit]: { label: 'Auditing', icon: Search },
+	[TripMode.Provision]: { label: "Provisioning", icon: Kanban },
+	[TripMode.Pack]: { label: "Packing", icon: Luggage },
+	[TripMode.Audit]: { label: "Auditing", icon: Search },
 };
 
 /**
@@ -93,15 +74,7 @@ const MODE_META: Record<TripMode, { label: string; icon: LucideIcon }> = {
  * renders the right width with no hydration flash. Inside the mobile Sheet it is
  * always expanded (`collapsible={false}`).
  */
-export function TripSideNav({
-	trip,
-	defaultCollapsed = false,
-	collapsible = true,
-}: {
-	trip: Trip;
-	defaultCollapsed?: boolean;
-	collapsible?: boolean;
-}) {
+export function TripSideNav({ trip, defaultCollapsed = false, collapsible = true }: { trip: Trip; defaultCollapsed?: boolean; collapsible?: boolean }) {
 	const pathname = usePathname();
 	const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
@@ -118,19 +91,14 @@ export function TripSideNav({
 	useEffect(() => {
 		if (!collapsible) return;
 		function onKey(e: KeyboardEvent) {
-			if (e.key !== 'b' || !(e.metaKey || e.ctrlKey)) return;
+			if (e.key !== "b" || !(e.metaKey || e.ctrlKey)) return;
 			const el = document.activeElement;
-			if (
-				el instanceof HTMLInputElement ||
-				el instanceof HTMLTextAreaElement ||
-				(el instanceof HTMLElement && el.isContentEditable)
-			)
-				return;
+			if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) return;
 			e.preventDefault();
 			toggle();
 		}
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
 	}, [collapsible, toggle]);
 
 	const isCollapsed = collapsible && collapsed;
@@ -139,34 +107,17 @@ export function TripSideNav({
 		<nav
 			data-collapsed={isCollapsed || undefined}
 			className={cn(
-				'flex h-full min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto sm:border-r',
-				collapsible
-					? cn(
-							'transition-[width] duration-[var(--dur-dropdown)] ease-[var(--ease-out)]',
-							isCollapsed ? 'w-16' : 'w-64',
-						)
-					: 'w-full',
+				"flex h-full min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto sm:border-r",
+				collapsible ? cn("transition-[width] duration-[var(--dur-dropdown)] ease-[var(--ease-out)]", isCollapsed ? "w-16" : "w-64") : "w-full",
 			)}
 		>
-			<div
-				className={cn(
-					'flex flex-col border-b',
-					isCollapsed ? 'gap-3 px-2 pt-6 pb-4' : 'gap-4 px-6 pt-6 pb-4',
-				)}
-			>
-				<div
-					className={cn(
-						'flex items-center gap-2',
-						isCollapsed && 'justify-center',
-					)}
-				>
+			<div className={cn("flex flex-col border-b", isCollapsed ? "gap-3 px-2 pt-6 pb-4" : "gap-4 px-6 pt-6 pb-4")}>
+				<div className={cn("flex items-center gap-2", isCollapsed && "justify-center")}>
 					{!isCollapsed && (
 						<div className="flex min-w-0 flex-1 flex-col">
-							<h1 className="truncate text-lg font-bold tracking-tight">
-								{trip.name}
-							</h1>
+							<h1 className="truncate text-lg font-bold tracking-tight">{trip.name}</h1>
 							<p className="text-muted-foreground truncate text-xs">
-								{format(trip.start, 'LLL d')} – {format(trip.end, 'LLL d, y')}
+								{format(trip.start, "LLL d")} – {format(trip.end, "LLL d, y")}
 							</p>
 						</div>
 					)}
@@ -176,46 +127,33 @@ export function TripSideNav({
 							size="icon-sm"
 							onClick={toggle}
 							className="shrink-0"
-							aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-							title={
-								isCollapsed ? 'Expand sidebar (⌘B)' : 'Collapse sidebar (⌘B)'
-							}
+							aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+							title={isCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
 						>
 							{isCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
 						</Button>
 					)}
 				</div>
-				<TripModeSelector
-					tripId={trip.id}
-					tripMode={trip.mode}
-					collapsed={isCollapsed}
-				/>
+				<TripModeSelector tripId={trip.id} tripMode={trip.mode} collapsed={isCollapsed} />
 			</div>
 
-			<div
-				className={cn('flex flex-col gap-1', isCollapsed ? 'px-2 py-2' : 'p-4')}
-			>
+			<div className={cn("flex flex-col gap-1", isCollapsed ? "px-2 py-2" : "p-4")}>
 				{navRoutes
-					.filter((route) =>
-						(route.mode as readonly TripMode[]).includes(trip.mode),
-					)
+					.filter((route) => (route.mode as readonly TripMode[]).includes(trip.mode))
 					.map(({ href, icon, name }) => {
-						const active = [href, href.replace('/', '')].includes(
-							pathname.split('/')[3] ?? '',
-						);
+						const active = [href, href.replace("/", "")].includes(pathname.split("/")[3] ?? "");
 						return (
 							<Button
 								key={href}
 								variant="ghost"
 								data-active={active || undefined}
-								aria-current={active ? 'page' : undefined}
+								aria-current={active ? "page" : undefined}
 								aria-label={isCollapsed ? name : undefined}
 								title={isCollapsed ? name : undefined}
 								className={cn(
-									'w-full gap-2',
-									isCollapsed ? 'justify-center px-0' : 'justify-start',
-									active &&
-										'bg-brand-subtle text-brand hover:bg-brand-subtle hover:text-brand',
+									"w-full gap-2",
+									isCollapsed ? "justify-center px-0" : "justify-start",
+									active && "bg-brand-subtle text-brand hover:bg-brand-subtle hover:text-brand",
 								)}
 								nativeButton={false}
 								render={<Link href={`/trips/${trip.id}${href}`} />}
@@ -250,15 +188,7 @@ export function MobileTripNav({ trip }: { trip: Trip }) {
 	);
 }
 
-function TripModeSelector({
-	tripId,
-	tripMode,
-	collapsed,
-}: {
-	tripId: string;
-	tripMode: TripMode;
-	collapsed: boolean;
-}) {
+function TripModeSelector({ tripId, tripMode, collapsed }: { tripId: string; tripMode: TripMode; collapsed: boolean }) {
 	const meta = MODE_META[tripMode];
 	const Icon = meta.icon;
 	const router = useRouter();
@@ -272,7 +202,7 @@ function TripModeSelector({
 					// refresh the layout to reflect the new mode.
 					router.refresh();
 				} catch {
-					toast.error('Could not change trip mode');
+					toast.error("Could not change trip mode");
 				}
 			}}
 		>

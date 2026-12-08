@@ -1,9 +1,9 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { getCurrentUserSafe } from '@/app/(app)/account/_data/fetchers';
-import { prisma } from '@/lib/db.server';
+import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
+import { prisma } from "@/lib/db.server";
 
-import { essentialItemInclude } from '../../../_data/essential-item';
+import { essentialItemInclude } from "../../../_data/essential-item";
 
 /**
  * The full container packing board for a trip: every container provision (ordered
@@ -19,15 +19,15 @@ export const getContainerPackingBoard = cache(async (tripId: string) => {
 		where: { id: tripId, userId: currentUser.id },
 		include: {
 			containerProvisions: {
-				orderBy: { container: { order: 'asc' } },
+				orderBy: { container: { order: "asc" } },
 				include: {
 					clothingProvisions: {
 						include: { clothing: true },
-						orderBy: { containerOrder: 'asc' },
+						orderBy: { containerOrder: "asc" },
 					},
 					essentialProvisions: {
 						include: essentialItemInclude,
-						orderBy: { containerOrder: 'asc' },
+						orderBy: { containerOrder: "asc" },
 					},
 					container: true,
 				},
@@ -36,6 +36,4 @@ export const getContainerPackingBoard = cache(async (tripId: string) => {
 	});
 });
 
-export type ContainerPackingBoard = NonNullable<
-	Awaited<ReturnType<typeof getContainerPackingBoard>>
->;
+export type ContainerPackingBoard = NonNullable<Awaited<ReturnType<typeof getContainerPackingBoard>>>;

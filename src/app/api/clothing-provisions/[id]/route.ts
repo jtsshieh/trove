@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { deleteClothingProvisionSchema } from '@/app/(app)/trips/[tripId]/clothing/_data/schemas';
-import * as service from '@/app/(app)/trips/[tripId]/clothing/_data/service';
-import { authedRoute } from '@/lib/api/http';
+import { deleteClothingProvisionSchema } from "@/app/(app)/trips/[tripId]/clothing/_data/schemas";
+import * as service from "@/app/(app)/trips/[tripId]/clothing/_data/service";
+import { authedRoute } from "@/lib/api/http";
 
 const paramsSchema = z.object({ id: z.string() });
 
@@ -12,6 +12,5 @@ const bodySchema = deleteClothingProvisionSchema.optional();
 export const DELETE = authedRoute({
 	params: paramsSchema,
 	body: bodySchema,
-	handler: ({ user, params, body }) =>
-		service.deleteClothingProvision(user.id, params.id, body?.force),
+	handler: ({ user, params, body }) => service.deleteClothingProvision(user.id, params.id, body?.force),
 });

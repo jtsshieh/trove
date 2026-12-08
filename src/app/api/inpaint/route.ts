@@ -1,7 +1,7 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from "next/server";
 
-import { getCurrentUser } from '@/app/(app)/account/_data/fetchers';
-import { runInpaint } from '@/lib/image-pool.server';
+import { getCurrentUser } from "@/app/(app)/account/_data/fetchers";
+import { runInpaint } from "@/lib/image-pool.server";
 
 // CPU inference can take a while, especially on the first (cold) request that also
 // downloads the model. Inference runs on a worker thread (see image-pool.server)
@@ -16,26 +16,23 @@ export const maxDuration = 120;
  */
 export async function POST(request: NextRequest) {
 	const user = await getCurrentUser();
-	if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+	if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
 	const form = await request.formData();
-	const file = form.get('file');
-	const mask = form.get('mask');
+	const file = form.get("file");
+	const mask = form.get("mask");
 	if (!(file instanceof File) || !(mask instanceof File)) {
-		return NextResponse.json({ error: 'Missing file or mask' }, { status: 400 });
+		return NextResponse.json({ error: "Missing file or mask" }, { status: 400 });
 	}
 
 	try {
-		const png = await runInpaint(
-			new Uint8Array(await file.arrayBuffer()),
-			new Uint8Array(await mask.arrayBuffer()),
-		);
+		const png = await runInpaint(new Uint8Array(await file.arrayBuffer()), new Uint8Array(await mask.arrayBuffer()));
 		return new NextResponse(new Uint8Array(png), {
-			headers: { 'Content-Type': 'image/png' },
+			headers: { "Content-Type": "image/png" },
 		});
 	} catch (error) {
 		// Covers worker failures and pool backpressure (queue at limit).
-		console.error('inpaint failed', error);
-		return NextResponse.json({ error: 'Inpainting unavailable' }, { status: 503 });
+		console.error("inpaint failed", error);
+		return NextResponse.json({ error: "Inpainting unavailable" }, { status: 503 });
 	}
 }

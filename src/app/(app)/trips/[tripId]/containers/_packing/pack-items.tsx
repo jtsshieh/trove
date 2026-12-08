@@ -1,16 +1,13 @@
-'use client';
+"use client";
 
-import { PillBottle, Shirt } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { PillBottle, Shirt } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { Checkbox } from '@/components/ui/checkbox';
-import { ItemDisplay } from '@/components/ui/item-display';
-import { cn } from '@/lib/utils';
+import { Checkbox } from "@/components/ui/checkbox";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { cn } from "@/lib/utils";
 
-import {
-	useMarkClothingProvisionPacked,
-	useMarkEssentialProvisionPacked,
-} from './_data/mutations';
+import { useMarkClothingProvisionPacked, useMarkEssentialProvisionPacked } from "./_data/mutations";
 
 function PackRow({
 	id,
@@ -36,26 +33,17 @@ function PackRow({
 		<label
 			htmlFor={id}
 			className={cn(
-				'group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]',
-				isLoading && 'opacity-60',
+				"group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]",
+				isLoading && "opacity-60",
 			)}
 		>
-			<Checkbox
-				id={id}
-				checked={packed}
-				disabled={isLoading}
-				onCheckedChange={(checked) => onToggle(Boolean(checked))}
-				className="size-5 rounded-md"
-			/>
+			<Checkbox id={id} checked={packed} disabled={isLoading} onCheckedChange={(checked) => onToggle(Boolean(checked))} className="size-5 rounded-md" />
 			<ItemDisplay
 				size="chip"
 				name={name}
 				imageKey={imageKey}
 				fallbackIcon={fallbackIcon}
-				className={cn(
-					'flex-1 transition-opacity duration-[var(--dur-fast)]',
-					packed && 'opacity-50 [&_span]:line-through',
-				)}
+				className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
 			/>
 			{count > 1 && (
 				<span

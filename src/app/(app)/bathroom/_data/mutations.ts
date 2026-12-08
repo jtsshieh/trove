@@ -1,20 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
-import { ApiError } from '@/lib/api/errors';
+import { ApiError } from "@/lib/api/errors";
 
-import * as api from './api';
-import { bathroomKeys } from './queries';
+import * as api from "./api";
+import { bathroomKeys } from "./queries";
 import type {
 	AddBathroomBatchInput,
 	CreateBathroomProductInput,
 	CreateBathroomVariantInput,
 	EditBathroomProductInput,
 	EditBathroomVariantInput,
-} from './schemas';
+} from "./schemas";
 
 function onMutationError(error: unknown) {
-	toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
+	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
 }
 
 /** The catalog reflects any product/variant write. */
@@ -50,8 +50,7 @@ function useInvalidateStock() {
 export function useCreateBathroomProduct() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: (input: CreateBathroomProductInput) =>
-			api.createBathroomProduct(input),
+		mutationFn: (input: CreateBathroomProductInput) => api.createBathroomProduct(input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -60,13 +59,7 @@ export function useCreateBathroomProduct() {
 export function useEditBathroomProduct() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: ({
-			id,
-			input,
-		}: {
-			id: string;
-			input: EditBathroomProductInput;
-		}) => api.editBathroomProduct(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditBathroomProductInput }) => api.editBathroomProduct(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -84,13 +77,7 @@ export function useDeleteBathroomProduct() {
 export function useAddBathroomVariant() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: ({
-			productId,
-			input,
-		}: {
-			productId: string;
-			input: CreateBathroomVariantInput;
-		}) => api.addBathroomVariant(productId, input),
+		mutationFn: ({ productId, input }: { productId: string; input: CreateBathroomVariantInput }) => api.addBathroomVariant(productId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -99,13 +86,7 @@ export function useAddBathroomVariant() {
 export function useEditBathroomVariant() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: ({
-			id,
-			input,
-		}: {
-			id: string;
-			input: EditBathroomVariantInput;
-		}) => api.editBathroomVariant(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditBathroomVariantInput }) => api.editBathroomVariant(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -123,13 +104,7 @@ export function useDeleteBathroomVariant() {
 export function useAddBathroomBatch() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({
-			variantId,
-			input,
-		}: {
-			variantId: string;
-			input: AddBathroomBatchInput;
-		}) => api.addBathroomBatch(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: AddBathroomBatchInput }) => api.addBathroomBatch(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -148,8 +123,7 @@ export function useUseOneBathroomVariant() {
 export function useCheckOutBathroomUnit() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ id, tripId }: { id: string; tripId?: string | null }) =>
-			api.checkOutBathroomUnit(id, tripId),
+		mutationFn: ({ id, tripId }: { id: string; tripId?: string | null }) => api.checkOutBathroomUnit(id, tripId),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -203,13 +177,7 @@ export function useCreateBathroomType() {
 export function useEditBathroomType() {
 	const invalidate = useInvalidateTypes();
 	return useMutation({
-		mutationFn: ({
-			name,
-			input,
-		}: {
-			name: string;
-			input: { name: string };
-		}) => api.editBathroomType(name, input),
+		mutationFn: ({ name, input }: { name: string; input: { name: string } }) => api.editBathroomType(name, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

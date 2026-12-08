@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { containersQueryOptions } from './_data/queries';
-import { ContainerList } from './container-list';
+import { containersQueryOptions } from "./_data/queries";
+import { ContainerList } from "./container-list";
 
 /**
  * The data-dependent grid only. The page's static toolbar (description + Add

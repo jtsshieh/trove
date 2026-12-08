@@ -1,9 +1,9 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions } from "@tanstack/react-query";
 
-import { fetchSystemStatus } from './api';
+import { fetchSystemStatus } from "./api";
 
 export const systemKeys = {
-	status: ['system', 'status'] as const,
+	status: ["system", "status"] as const,
 };
 
 export const systemStatusQueryOptions = queryOptions({

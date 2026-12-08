@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import { ClothingCategory } from '@/generated/prisma/enums';
+import { ClothingCategory } from "@/generated/prisma/enums";
 
 export const clothingTypeInputSchema = z.object({
 	name: z.string().min(1),
@@ -16,6 +16,4 @@ export const clothingTypeNameParamSchema = z.object({
 });
 
 export type ClothingTypeInput = z.infer<typeof clothingTypeInputSchema>;
-export type CreateClothingTypesInput = z.infer<
-	typeof createClothingTypesSchema
->;
+export type CreateClothingTypesInput = z.infer<typeof createClothingTypesSchema>;

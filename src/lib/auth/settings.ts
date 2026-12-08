@@ -1,15 +1,10 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import {
-	DisplayMode,
-	PieceSize,
-	ProvisionView,
-	VolumeUnit,
-} from '@/generated/prisma/enums';
+import { DisplayMode, PieceSize, ProvisionView, VolumeUnit } from "@/generated/prisma/enums";
 
-import { getCurrentUserSafe } from './current-user';
+import { getCurrentUserSafe } from "./current-user";
 
 export interface UserSettingsDTO {
 	displayMode: DisplayMode;

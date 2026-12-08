@@ -1,6 +1,6 @@
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import { ApiError } from './errors';
+import { ApiError } from "./errors";
 
 /**
  * Shared server-side ownership guards — the API-layer replacement for the old
@@ -18,35 +18,35 @@ const NOT_FOUND = (what: string) => new ApiError(404, `${what} not found`);
 /** A user-owned trip. */
 export async function requireTrip(userId: string, tripId: string) {
 	const trip = await prisma.trip.findUnique({ where: { id: tripId } });
-	if (trip?.userId !== userId) throw NOT_FOUND('Trip');
+	if (trip?.userId !== userId) throw NOT_FOUND("Trip");
 	return trip;
 }
 
 /** A user-owned wardrobe piece (catalog). */
 export async function requireClothing(userId: string, id: string) {
 	const clothing = await prisma.clothing.findUnique({ where: { id } });
-	if (clothing?.userId !== userId) throw NOT_FOUND('Clothing');
+	if (clothing?.userId !== userId) throw NOT_FOUND("Clothing");
 	return clothing;
 }
 
 /** A user-owned container (catalog). */
 export async function requireContainer(userId: string, id: string) {
 	const container = await prisma.container.findUnique({ where: { id } });
-	if (container?.userId !== userId) throw NOT_FOUND('Container');
+	if (container?.userId !== userId) throw NOT_FOUND("Container");
 	return container;
 }
 
 /** A user-owned suitcase (catalog). */
 export async function requireLuggage(userId: string, id: string) {
 	const luggage = await prisma.luggage.findUnique({ where: { id } });
-	if (luggage?.userId !== userId) throw NOT_FOUND('Luggage');
+	if (luggage?.userId !== userId) throw NOT_FOUND("Luggage");
 	return luggage;
 }
 
 /** A user-owned outfit template. */
 export async function requireOutfit(userId: string, id: string) {
 	const outfit = await prisma.outfit.findUnique({ where: { id } });
-	if (outfit?.userId !== userId) throw NOT_FOUND('Outfit');
+	if (outfit?.userId !== userId) throw NOT_FOUND("Outfit");
 	return outfit;
 }
 
@@ -56,7 +56,7 @@ export async function requireClothingProvision(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (provision?.trip.userId !== userId) throw NOT_FOUND('Clothing provision');
+	if (provision?.trip.userId !== userId) throw NOT_FOUND("Clothing provision");
 	return provision;
 }
 
@@ -66,7 +66,7 @@ export async function requireEssentialProvision(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (provision?.trip.userId !== userId) throw NOT_FOUND('Essential provision');
+	if (provision?.trip.userId !== userId) throw NOT_FOUND("Essential provision");
 	return provision;
 }
 
@@ -76,7 +76,7 @@ export async function requireContainerProvision(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (provision?.trip.userId !== userId) throw NOT_FOUND('Container provision');
+	if (provision?.trip.userId !== userId) throw NOT_FOUND("Container provision");
 	return provision;
 }
 
@@ -86,7 +86,7 @@ export async function requireLuggageProvision(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (provision?.trip.userId !== userId) throw NOT_FOUND('Luggage provision');
+	if (provision?.trip.userId !== userId) throw NOT_FOUND("Luggage provision");
 	return provision;
 }
 
@@ -96,7 +96,7 @@ export async function requireTripOutfit(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (tripOutfit?.trip.userId !== userId) throw NOT_FOUND('Trip outfit');
+	if (tripOutfit?.trip.userId !== userId) throw NOT_FOUND("Trip outfit");
 	return tripOutfit;
 }
 
@@ -106,6 +106,6 @@ export async function requireTripEssentialGroup(userId: string, id: string) {
 		where: { id },
 		include: { trip: true },
 	});
-	if (group?.trip.userId !== userId) throw NOT_FOUND('Trip essential group');
+	if (group?.trip.userId !== userId) throw NOT_FOUND("Trip essential group");
 	return group;
 }

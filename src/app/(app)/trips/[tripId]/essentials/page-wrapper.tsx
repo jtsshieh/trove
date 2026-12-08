@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from "@tanstack/react-query";
 
-import { DisplayToggle } from '@/components/display-mode';
+import { DisplayToggle } from "@/components/display-mode";
 
-import { AddEssentials, AddGroup, EssentialsBoard } from './essentials-board';
-import { essentialsBoardQueryOptions } from './_data/queries';
+import { AddEssentials, AddGroup, EssentialsBoard } from "./essentials-board";
+import { essentialsBoardQueryOptions } from "./_data/queries";
 
 /**
  * The streamed header actions for the essentials board — the import-group /
@@ -42,11 +42,5 @@ export function EssentialsBoardContent({ tripId }: { tripId: string }) {
 	const { data } = useSuspenseQuery(essentialsBoardQueryOptions(tripId));
 	const { board } = data;
 
-	return (
-		<EssentialsBoard
-			tripId={board.id}
-			provisions={board.essentialProvisions}
-			subGroups={board.tripEssentialGroups}
-		/>
-	);
+	return <EssentialsBoard tripId={board.id} provisions={board.essentialProvisions} subGroups={board.tripEssentialGroups} />;
 }

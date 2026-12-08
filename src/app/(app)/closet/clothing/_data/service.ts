@@ -1,17 +1,13 @@
-import { LexoRank } from 'lexorank';
+import { LexoRank } from "lexorank";
 
-import { scanClothing, type ClothingTaxonomy } from '@/lib/ai.server';
-import { ApiError } from '@/lib/api/errors';
-import { prisma } from '@/lib/db.server';
-import { rankAfter } from '@/lib/dnd/lexorank';
-import { getObject } from '@/lib/storage.server';
+import { scanClothing, type ClothingTaxonomy } from "@/lib/ai.server";
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { rankAfter } from "@/lib/dnd/lexorank";
+import { getObject } from "@/lib/storage.server";
 
-import { colors } from '../constants';
-import type {
-	ClothingScanSuggestion,
-	CreateClothingInput,
-	EditClothingInput,
-} from './schemas';
+import { colors } from "../constants";
+import type { ClothingScanSuggestion, CreateClothingInput, EditClothingInput } from "./schemas";
 
 /**
  * Server-side write logic for clothing. Ownership is enforced here (every mutating
@@ -36,17 +32,13 @@ function brandConnectOrCreate(userId: string, brand: string) {
  * Connects a piece to its (per-user) type, creating it if the user doesn't own it
  * yet. A scanned type may be new, so its category is set on create.
  */
-function typeConnectOrCreate(
-	userId: string,
-	type: string,
-	typeCategory?: 'Top' | 'Bottom' | 'Accessory',
-) {
+function typeConnectOrCreate(userId: string, type: string, typeCategory?: "Top" | "Bottom" | "Accessory") {
 	return {
 		connectOrCreate: {
 			where: { userId_name: { userId, name: type } },
 			create: {
 				name: type,
-				category: typeCategory ?? 'Accessory',
+				category: typeCategory ?? "Accessory",
 				user: { connect: { id: userId } },
 			},
 		},
@@ -57,28 +49,15 @@ function typeConnectOrCreate(
 async function nextClothingOrder(userId: string): Promise<string> {
 	const last = await prisma.clothing.findFirst({
 		where: { userId },
-		orderBy: { order: 'desc' },
+		orderBy: { order: "desc" },
 		select: { order: true },
 	});
 	return rankAfter(last?.order);
 }
 
 /** Persists one clothing row for `userId`, upserting its brand/type. */
-function persistClothing(
-	userId: string,
-	input: CreateClothingInput,
-	order: string,
-) {
-	const {
-		brandLine,
-		color,
-		modifier,
-		quantity,
-		type,
-		typeCategory,
-		brand,
-		imageKey,
-	} = input;
+function persistClothing(userId: string, input: CreateClothingInput, order: string) {
+	const { brandLine, color, modifier, quantity, type, typeCategory, brand, imageKey } = input;
 	return prisma.clothing.create({
 		data: {
 			// Denormalized display strings + the id relations (kept in sync).
@@ -100,33 +79,25 @@ function persistClothing(
 /** Loads a clothing row, 404ing if it doesn't belong to `userId`. */
 async function requireClothing(userId: string, id: string) {
 	const clothing = await prisma.clothing.findUnique({ where: { id } });
-	if (clothing?.userId !== userId)
-		throw new ApiError(404, 'Clothing not found');
+	if (clothing?.userId !== userId) throw new ApiError(404, "Clothing not found");
 	return clothing;
 }
 
 export function createClothing(userId: string, input: CreateClothingInput) {
-	return nextClothingOrder(userId).then((order) =>
-		persistClothing(userId, input, order),
-	);
+	return nextClothingOrder(userId).then((order) => persistClothing(userId, input, order));
 }
 
-export async function createClothingBatch(
-	userId: string,
-	items: CreateClothingInput[],
-) {
+export async function createClothingBatch(userId: string, items: CreateClothingInput[]) {
 	// Pre-create the distinct brands/types up front. The concurrent creates below
 	// each do a brand/type `connectOrCreate`; if two rows share the SAME new brand
 	// or type they'd race and both try to insert it, violating the unique `name`
 	// constraint (P2002). Seeding them first means every row just connects.
-	const brandNames = [...new Set(items.map((i) => i.brand.trim()))].filter(
-		Boolean,
-	);
-	const typeMap = new Map<string, 'Top' | 'Bottom' | 'Accessory'>();
+	const brandNames = [...new Set(items.map((i) => i.brand.trim()))].filter(Boolean);
+	const typeMap = new Map<string, "Top" | "Bottom" | "Accessory">();
 	for (const item of items) {
 		const name = item.type.trim();
 		if (name && !typeMap.has(name)) {
-			typeMap.set(name, item.typeCategory ?? 'Accessory');
+			typeMap.set(name, item.typeCategory ?? "Accessory");
 		}
 	}
 	await Promise.all([
@@ -147,9 +118,7 @@ export async function createClothingBatch(
 	// Pre-compute one ascending lexorank per row (appended after the user's current
 	// last piece) so the concurrent creates below don't collide on order.
 	let rank = LexoRank.parse(await nextClothingOrder(userId));
-	const orders = items.map((_, i) =>
-		i === 0 ? rank.toString() : (rank = rank.genNext()).toString(),
-	);
+	const orders = items.map((_, i) => (i === 0 ? rank.toString() : (rank = rank.genNext()).toString()));
 
 	// Create independently so one bad row never rolls back the whole batch — the UI
 	// keeps failed rows around (with their error) for a retry.
@@ -159,7 +128,7 @@ export async function createClothingBatch(
 				await persistClothing(userId, item, orders[index]);
 				return { index, ok: true as const };
 			} catch (error) {
-				console.error('createClothingBatch row failed', index, error);
+				console.error("createClothingBatch row failed", index, error);
 				return { index, ok: false as const };
 			}
 		}),
@@ -169,22 +138,9 @@ export async function createClothingBatch(
 	return { created: items.length - failed.length, failed };
 }
 
-export async function editClothing(
-	userId: string,
-	id: string,
-	input: EditClothingInput,
-) {
+export async function editClothing(userId: string, id: string, input: EditClothingInput) {
 	const clothing = await requireClothing(userId, id);
-	const {
-		brandLine,
-		color,
-		modifier,
-		quantity,
-		type,
-		typeCategory,
-		brand,
-		imageKey,
-	} = input;
+	const { brandLine, color, modifier, quantity, type, typeCategory, brand, imageKey } = input;
 
 	const payload = { brandLine, color, modifier, quantity, imageKey };
 	if (type) {
@@ -214,11 +170,7 @@ export async function deleteClothing(userId: string, id: string) {
  * controlled @dnd-kit board computes the new rank from the piece's final neighbours
  * within its type group and sends it, so the server just validates ownership + sets it.
  */
-export async function reorderClothing(
-	userId: string,
-	id: string,
-	order: string,
-) {
+export async function reorderClothing(userId: string, id: string, order: string) {
 	const clothing = await requireClothing(userId, id);
 	await prisma.clothing.update({
 		where: { id: clothing.id },
@@ -227,20 +179,17 @@ export async function reorderClothing(
 	return { ok: true as const };
 }
 
-export async function scanClothingImage(
-	userId: string,
-	imageKey: string,
-): Promise<{ suggestion: ClothingScanSuggestion | null }> {
+export async function scanClothingImage(userId: string, imageKey: string): Promise<{ suggestion: ClothingScanSuggestion | null }> {
 	const [types, brands, { body, contentType }] = await Promise.all([
 		prisma.clothingType.findMany({
 			where: { userId },
 			select: { name: true, category: true },
-			orderBy: { name: 'asc' },
+			orderBy: { name: "asc" },
 		}),
 		prisma.brand.findMany({
 			where: { userId },
 			select: { name: true },
-			orderBy: { name: 'asc' },
+			orderBy: { name: "asc" },
 		}),
 		getObject(imageKey),
 	]);
@@ -251,7 +200,7 @@ export async function scanClothingImage(
 		colors,
 	};
 
-	const ext = contentType.split('/')[1] ?? 'webp';
+	const ext = contentType.split("/")[1] ?? "webp";
 	const suggestion = await scanClothing(body, ext, taxonomy);
 	return { suggestion: (suggestion as ClothingScanSuggestion | null) ?? null };
 }

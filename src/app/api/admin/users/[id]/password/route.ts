@@ -1,10 +1,7 @@
-import { requireAdmin } from '@/lib/auth';
-import { authedRoute } from '@/lib/api/http';
-import {
-	resetPasswordSchema,
-	userIdParamSchema,
-} from '@/lib/domains/admin/schemas';
-import * as users from '@/lib/domains/admin/users';
+import { requireAdmin } from "@/lib/auth";
+import { authedRoute } from "@/lib/api/http";
+import { resetPasswordSchema, userIdParamSchema } from "@/lib/domains/admin/schemas";
+import * as users from "@/lib/domains/admin/users";
 
 export const PATCH = authedRoute({
 	params: userIdParamSchema,

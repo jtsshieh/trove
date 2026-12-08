@@ -1,5 +1,5 @@
 export interface SearchResult {
-	type: 'clothing' | 'essential' | 'container' | 'luggage';
+	type: "clothing" | "essential" | "container" | "luggage";
 	name: string;
 	container?: string;
 	luggage?: string;

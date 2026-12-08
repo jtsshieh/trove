@@ -1,19 +1,19 @@
-import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import { Shirt } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { Shirt } from "lucide-react";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { getUserSettings } from '@/app/(app)/account/_data/fetchers';
-import { getQueryClient } from '@/lib/query-client';
+import { getUserSettings } from "@/app/(app)/account/_data/fetchers";
+import { getQueryClient } from "@/lib/query-client";
 
-import { DayCardListSkeleton } from '../_components/board-skeletons';
-import { TripPageHeader } from '../_components/trip-page-header';
-import { getTrip } from '../_data/fetchers';
-import { ClothingBoardControlsProvider } from './board-controls';
-import { ClothingBoardActions, ClothingBoardContent } from './page-wrapper';
-import { getClothingBoardData } from './_data/fetchers';
-import { clothingBoardKeys } from './_data/queries';
+import { DayCardListSkeleton } from "../_components/board-skeletons";
+import { TripPageHeader } from "../_components/trip-page-header";
+import { getTrip } from "../_data/fetchers";
+import { ClothingBoardControlsProvider } from "./board-controls";
+import { ClothingBoardActions, ClothingBoardContent } from "./page-wrapper";
+import { getClothingBoardData } from "./_data/fetchers";
+import { clothingBoardKeys } from "./_data/queries";
 
 /**
  * The static header paints from cheap reads (the cache()d trip for the date range +
@@ -21,25 +21,17 @@ import { clothingBoardKeys } from './_data/queries';
  * in their own boundary. The view/piece-size/closet controls are shared between the
  * header and board via ClothingBoardControlsProvider, which wraps both.
  */
-export default async function ClothingPage(props: {
-	params: Promise<{ tripId: string }>;
-}) {
+export default async function ClothingPage(props: { params: Promise<{ tripId: string }> }) {
 	const { tripId } = await props.params;
-	const [trip, settings] = await Promise.all([
-		getTrip(tripId),
-		getUserSettings(),
-	]);
+	const [trip, settings] = await Promise.all([getTrip(tripId), getUserSettings()]);
 	if (!trip) return notFound();
 
 	return (
-		<ClothingBoardControlsProvider
-			initialView={settings.defaultProvisionView}
-			initialPieceSize={settings.pieceSize}
-		>
+		<ClothingBoardControlsProvider initialView={settings.defaultProvisionView} initialPieceSize={settings.pieceSize}>
 			<TripPageHeader
 				icon={<Shirt />}
 				title="Clothing"
-				description={`${format(trip.start, 'MMM d')} – ${format(trip.end, 'MMM d')}`}
+				description={`${format(trip.start, "MMM d")} – ${format(trip.end, "MMM d")}`}
 				actions={<ClothingBoardActions />}
 			/>
 			<Suspense fallback={<DayCardListSkeleton />}>

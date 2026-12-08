@@ -1,19 +1,13 @@
-'use client';
+"use client";
 
-import { ContainerType } from '@/generated/prisma/enums';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
+import { ContainerType } from "@/generated/prisma/enums";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { GearBulkAddDialog } from '../_components/gear-bulk-add-dialog';
-import { createContainer, scanContainerImage } from './_data/api';
-import { containerKeys } from './_data/queries';
+import { GearBulkAddDialog } from "../_components/gear-bulk-add-dialog";
+import { createContainer, scanContainerImage } from "./_data/api";
+import { containerKeys } from "./_data/queries";
 
 interface ContainerDraft {
 	name: string;
@@ -31,7 +25,7 @@ export function ContainerBulkAddDialog() {
 			triggerTestId="container-bulk-add-trigger"
 			dialogTestId="container-bulk-add-dialog"
 			invalidateKey={containerKeys.all}
-			newDraft={() => ({ name: '', type: null, quantity: 1 })}
+			newDraft={() => ({ name: "", type: null, quantity: 1 })}
 			isReady={(d) => !!d.name.trim() && !!d.type}
 			createItem={(d, imageKey) =>
 				createContainer({
@@ -48,11 +42,8 @@ export function ContainerBulkAddDialog() {
 			applySuggestion={(d, s) => {
 				const type = s?.type;
 				return {
-					name: typeof s?.name === 'string' ? s.name : '',
-					type:
-						type === ContainerType.Clothes || type === ContainerType.Essentials
-							? (type as ContainerType)
-							: null,
+					name: typeof s?.name === "string" ? s.name : "",
+					type: type === ContainerType.Clothes || type === ContainerType.Essentials ? (type as ContainerType) : null,
 					quantity: d.quantity,
 				};
 			}}
@@ -75,11 +66,7 @@ export function ContainerBulkAddDialog() {
 						<Label htmlFor={`${idBase}-type`} className="text-xs">
 							Type
 						</Label>
-						<Select
-							value={draft.type ?? null}
-							onValueChange={(v) => patch({ type: (v as ContainerType) ?? null })}
-							disabled={disabled}
-						>
+						<Select value={draft.type ?? null} onValueChange={(v) => patch({ type: (v as ContainerType) ?? null })} disabled={disabled}>
 							<SelectTrigger id={`${idBase}-type`} size="sm" data-testid="bulk-type">
 								<SelectValue placeholder="Type" />
 							</SelectTrigger>
@@ -105,10 +92,7 @@ export function ContainerBulkAddDialog() {
 							data-testid="bulk-quantity"
 							onChange={(e) =>
 								patch({
-									quantity:
-										e.target.value === ''
-											? 1
-											: Math.max(1, Math.trunc(+e.target.value)),
+									quantity: e.target.value === "" ? 1 : Math.max(1, Math.trunc(+e.target.value)),
 								})
 							}
 						/>

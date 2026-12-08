@@ -1,35 +1,22 @@
-'use client';
+"use client";
 
-import type { Clothing } from '@/generated/prisma/client';
-import { ImageDown, Plus, Shirt, X } from 'lucide-react';
-import {
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	type PointerEvent,
-} from 'react';
-import { toast } from 'sonner';
+import type { Clothing } from "@/generated/prisma/client";
+import { ImageDown, Plus, Shirt, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { toast } from "sonner";
 
-import { Button } from '@/components/ui/button';
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '@/components/ui/dialog';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ImageUpload } from '@/components/image-upload';
-import { Input } from '@/components/ui/input';
-import { ItemDisplay } from '@/components/ui/item-display';
-import type { MultiSelectGroup } from '@/components/ui/multi-select-command';
-import { MultiSelectGallery } from '@/components/ui/multi-select-gallery';
-import { generateClothingName } from '@/lib/generate-clothing-name';
-import { uploadImageFile } from '@/lib/image-pipeline';
-import { imageSrc } from '@/lib/images';
-import { cn } from '@/lib/utils';
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ImageUpload } from "@/components/image-upload";
+import { Input } from "@/components/ui/input";
+import { ItemDisplay } from "@/components/ui/item-display";
+import type { MultiSelectGroup } from "@/components/ui/multi-select-command";
+import { MultiSelectGallery } from "@/components/ui/multi-select-gallery";
+import { generateClothingName } from "@/lib/generate-clothing-name";
+import { uploadImageFile } from "@/lib/image-pipeline";
+import { imageSrc } from "@/lib/images";
+import { cn } from "@/lib/utils";
 
 /** Per-piece placement on the cover canvas — center (0–1) + width fraction. */
 interface CoverSpot {
@@ -38,12 +25,10 @@ interface CoverSpot {
 	scale: number;
 }
 
-const clamp = (v: number, lo: number, hi: number) =>
-	Math.max(lo, Math.min(hi, v));
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** Checkerboard fill to signal a transparent cover background. */
-const CHECKER =
-	'repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 50% / 16px 16px';
+const CHECKER = "repeating-conic-gradient(#d4d4d4 0% 25%, #ffffff 0% 50%) 50% / 16px 16px";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
@@ -54,13 +39,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 	});
 }
 
-import type { OutfitWithItems } from '../_data/fetchers';
-import {
-	useAddOutfitItem,
-	useCreateOutfit,
-	useEditOutfit,
-	useRemoveOutfitItem,
-} from '../_data/mutations';
+import type { OutfitWithItems } from "../_data/fetchers";
+import { useAddOutfitItem, useCreateOutfit, useEditOutfit, useRemoveOutfitItem } from "../_data/mutations";
 
 interface OutfitEditorDialogProps {
 	open: boolean;
@@ -71,12 +51,7 @@ interface OutfitEditorDialogProps {
 }
 
 /** Compose or refine a reusable outfit template — cover, name, and its pieces. */
-export function OutfitEditorDialog({
-	open,
-	onOpenChange,
-	outfit,
-	wardrobe,
-}: OutfitEditorDialogProps) {
+export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe }: OutfitEditorDialogProps) {
 	const isEdit = Boolean(outfit);
 	const createOutfit = useCreateOutfit();
 	const editOutfit = useEditOutfit();
@@ -85,29 +60,21 @@ export function OutfitEditorDialog({
 	// `saving` spans the whole save flow (auto-compose + the writes) so the form
 	// stays disabled across the async cover composition too, not just the mutation.
 	const [saving, setSaving] = useState(false);
-	const pending =
-		saving ||
-		createOutfit.isPending ||
-		editOutfit.isPending ||
-		addOutfitItem.isPending ||
-		removeOutfitItem.isPending;
+	const pending = saving || createOutfit.isPending || editOutfit.isPending || addOutfitItem.isPending || removeOutfitItem.isPending;
 
-	const [name, setName] = useState('');
+	const [name, setName] = useState("");
 	const [imageKey, setImageKey] = useState<string | null>(null);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
 	// Seed the form whenever the dialog opens (or its target outfit changes).
 	useEffect(() => {
 		if (!open) return;
-		setName(outfit?.name ?? '');
+		setName(outfit?.name ?? "");
 		setImageKey(outfit?.imageKey ?? null);
 		setSelectedIds(outfit?.items.map((item) => item.clothingId) ?? []);
 	}, [open, outfit]);
 
-	const byId = useMemo(
-		() => new Map(wardrobe.map((piece) => [piece.id, piece])),
-		[wardrobe],
-	);
+	const byId = useMemo(() => new Map(wardrobe.map((piece) => [piece.id, piece])), [wardrobe]);
 
 	const groups = useMemo<MultiSelectGroup<Clothing>[]>(() => {
 		const buckets = new Map<string, Clothing[]>();
@@ -116,21 +83,17 @@ export function OutfitEditorDialog({
 			list.push(piece);
 			buckets.set(piece.typeName, list);
 		}
-		return [...buckets.entries()]
-			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([heading, items]) => ({ heading, items }));
+		return [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([heading, items]) => ({ heading, items }));
 	}, [wardrobe]);
 
-	const selectedPieces = selectedIds
-		.map((id) => byId.get(id))
-		.filter((piece): piece is Clothing => Boolean(piece));
+	const selectedPieces = selectedIds.map((id) => byId.get(id)).filter((piece): piece is Clothing => Boolean(piece));
 
 	// --- Cover composer: arrange the chosen pieces' photos into a cover image. ---
 	const composablePieces = selectedPieces.filter((p) => p.imageKey);
 	const composerRef = useRef<HTMLDivElement>(null);
 	const dragRef = useRef<{
 		id: string;
-		mode: 'move' | 'resize';
+		mode: "move" | "resize";
 		sx: number;
 		sy: number;
 		spot: CoverSpot;
@@ -138,7 +101,7 @@ export function OutfitEditorDialog({
 	} | null>(null);
 	const [spots, setSpots] = useState<Record<string, CoverSpot>>({});
 	const [order, setOrder] = useState<string[]>([]);
-	const [coverBg, setCoverBg] = useState<string>('transparent');
+	const [coverBg, setCoverBg] = useState<string>("transparent");
 	const [composing, setComposing] = useState(false);
 
 	// Seed a starting spot (grid) for each chosen piece, keeping any the user has
@@ -170,16 +133,12 @@ export function OutfitEditorDialog({
 		setOrder((prev) => [...prev.filter((x) => x !== id), id]);
 	}
 
-	function startSpotDrag(
-		e: PointerEvent<HTMLElement>,
-		id: string,
-		mode: 'move' | 'resize',
-	) {
+	function startSpotDrag(e: PointerEvent<HTMLElement>, id: string, mode: "move" | "resize") {
 		e.stopPropagation();
 		const side = composerRef.current?.getBoundingClientRect().width ?? 1;
 		const spot = spots[id];
 		if (!spot) return;
-		if (mode === 'move') bringFront(id);
+		if (mode === "move") bringFront(id);
 		dragRef.current = { id, mode, sx: e.clientX, sy: e.clientY, spot, side };
 		e.currentTarget.setPointerCapture(e.pointerId);
 	}
@@ -192,7 +151,7 @@ export function OutfitEditorDialog({
 		setSpots((prev) => {
 			const cur = prev[d.id];
 			if (!cur) return prev;
-			if (d.mode === 'move') {
+			if (d.mode === "move") {
 				return {
 					...prev,
 					[d.id]: {
@@ -223,12 +182,12 @@ export function OutfitEditorDialog({
 		const ids = order.filter((id) => byId.get(id)?.imageKey && spots[id]);
 		if (ids.length === 0) return null;
 		const S = 1024;
-		const canvas = document.createElement('canvas');
+		const canvas = document.createElement("canvas");
 		canvas.width = S;
 		canvas.height = S;
-		const ctx = canvas.getContext('2d');
+		const ctx = canvas.getContext("2d");
 		if (!ctx) return null;
-		if (coverBg !== 'transparent') {
+		if (coverBg !== "transparent") {
 			ctx.fillStyle = coverBg;
 			ctx.fillRect(0, 0, S, S);
 		}
@@ -239,10 +198,8 @@ export function OutfitEditorDialog({
 			const side = spot.scale * S;
 			ctx.drawImage(img, spot.x * S - side / 2, spot.y * S - side / 2, side, side);
 		}
-		const blob = await new Promise<Blob | null>((resolve) =>
-			canvas.toBlob(resolve, 'image/webp', 0.92),
-		);
-		return blob ? new File([blob], 'cover.webp', { type: 'image/webp' }) : null;
+		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
+		return blob ? new File([blob], "cover.webp", { type: "image/webp" }) : null;
 	}
 
 	function useArrangementAsCover() {
@@ -251,13 +208,13 @@ export function OutfitEditorDialog({
 			try {
 				const composed = await composeCover();
 				if (!composed) {
-					toast.error('Add pieces with photos to compose a cover');
+					toast.error("Add pieces with photos to compose a cover");
 					return;
 				}
 				setImageKey(await uploadImageFile(composed));
-				toast.success('Cover updated');
+				toast.success("Cover updated");
 			} catch {
-				toast.error('Could not compose the cover');
+				toast.error("Could not compose the cover");
 			} finally {
 				setComposing(false);
 			}
@@ -272,11 +229,11 @@ export function OutfitEditorDialog({
 	async function save() {
 		const trimmed = name.trim();
 		if (!trimmed) {
-			toast.error('Name your outfit');
+			toast.error("Name your outfit");
 			return;
 		}
 		if (selectedIds.length === 0) {
-			toast.error('Add at least one piece');
+			toast.error("Add at least one piece");
 			return;
 		}
 
@@ -311,16 +268,8 @@ export function OutfitEditorDialog({
 				input: { name: trimmed, imageKey: cover ?? null },
 			});
 			await Promise.all([
-				...selectedIds
-					.filter((id) => !current.has(id))
-					.map((id) =>
-						addOutfitItem.mutateAsync({ id: outfit.id, input: { clothingId: id } }),
-					),
-				...[...current]
-					.filter((id) => !next.has(id))
-					.map((id) =>
-						removeOutfitItem.mutateAsync({ id: outfit.id, clothingId: id }),
-					),
+				...selectedIds.filter((id) => !current.has(id)).map((id) => addOutfitItem.mutateAsync({ id: outfit.id, input: { clothingId: id } })),
+				...[...current].filter((id) => !next.has(id)).map((id) => removeOutfitItem.mutateAsync({ id: outfit.id, clothingId: id })),
 			]);
 			onOpenChange(false);
 		} catch {
@@ -331,17 +280,11 @@ export function OutfitEditorDialog({
 	}
 
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(next) => (next ? onOpenChange(true) : close())}
-		>
+		<Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
 			<DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-3xl">
 				<DialogHeader>
-					<DialogTitle>{isEdit ? 'Edit outfit' : 'New outfit'}</DialogTitle>
-					<DialogDescription>
-						Group pieces into a reusable template you can drop onto any trip
-						day.
-					</DialogDescription>
+					<DialogTitle>{isEdit ? "Edit outfit" : "New outfit"}</DialogTitle>
+					<DialogDescription>Group pieces into a reusable template you can drop onto any trip day.</DialogDescription>
 				</DialogHeader>
 
 				<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row">
@@ -364,10 +307,7 @@ export function OutfitEditorDialog({
 							<span className="text-sm font-medium">Cover</span>
 							{composablePieces.length === 0 ? (
 								<>
-									<p className="text-muted-foreground text-xs">
-										Add pieces with photos to compose a cover from them, or
-										upload one.
-									</p>
+									<p className="text-muted-foreground text-xs">Add pieces with photos to compose a cover from them, or upload one.</p>
 									<ImageUpload value={imageKey} onChange={setImageKey} />
 								</>
 							) : (
@@ -377,38 +317,27 @@ export function OutfitEditorDialog({
 										<button
 											type="button"
 											title="Transparent"
-											onClick={() => setCoverBg('transparent')}
+											onClick={() => setCoverBg("transparent")}
 											style={{ background: CHECKER }}
-											className={cn(
-												'size-6 rounded border border-border',
-												coverBg === 'transparent' && 'ring-2 ring-ring',
-											)}
+											className={cn("size-6 rounded border border-border", coverBg === "transparent" && "ring-2 ring-ring")}
 										/>
 										<button
 											type="button"
 											title="White"
-											onClick={() => setCoverBg('#ffffff')}
-											className={cn(
-												'size-6 rounded border border-border bg-white',
-												coverBg === '#ffffff' && 'ring-2 ring-ring',
-											)}
+											onClick={() => setCoverBg("#ffffff")}
+											className={cn("size-6 rounded border border-border bg-white", coverBg === "#ffffff" && "ring-2 ring-ring")}
 										/>
-										<label
-											title="Custom color"
-											className="relative size-6 overflow-hidden rounded border border-border"
-										>
+										<label title="Custom color" className="relative size-6 overflow-hidden rounded border border-border">
 											<span
 												className="block size-full"
 												style={{
 													background:
-														coverBg === 'transparent' || coverBg === '#ffffff'
-															? 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)'
-															: coverBg,
+														coverBg === "transparent" || coverBg === "#ffffff" ? "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" : coverBg,
 												}}
 											/>
 											<input
 												type="color"
-												value={coverBg.startsWith('#') ? coverBg : '#888888'}
+												value={coverBg.startsWith("#") ? coverBg : "#888888"}
 												onChange={(e) => setCoverBg(e.target.value)}
 												className="absolute inset-0 cursor-pointer opacity-0"
 											/>
@@ -418,7 +347,7 @@ export function OutfitEditorDialog({
 									<div
 										ref={composerRef}
 										style={{
-											background: coverBg === 'transparent' ? CHECKER : coverBg,
+											background: coverBg === "transparent" ? CHECKER : coverBg,
 										}}
 										className="relative mx-auto aspect-square w-full max-w-xs touch-none overflow-hidden rounded-lg border border-border"
 									>
@@ -429,7 +358,7 @@ export function OutfitEditorDialog({
 											return (
 												<div
 													key={id}
-													onPointerDown={(e) => startSpotDrag(e, id, 'move')}
+													onPointerDown={(e) => startSpotDrag(e, id, "move")}
 													onPointerMove={onSpotMove}
 													onPointerUp={onSpotUp}
 													onPointerLeave={onSpotUp}
@@ -442,14 +371,9 @@ export function OutfitEditorDialog({
 													className="group/spot absolute cursor-grab touch-none active:cursor-grabbing"
 												>
 													{/* eslint-disable-next-line @next/next/no-img-element */}
-													<img
-														src={imageSrc(piece.imageKey)}
-														alt=""
-														draggable={false}
-														className="pointer-events-none size-full object-contain select-none"
-													/>
+													<img src={imageSrc(piece.imageKey)} alt="" draggable={false} className="pointer-events-none size-full object-contain select-none" />
 													<span
-														onPointerDown={(e) => startSpotDrag(e, id, 'resize')}
+														onPointerDown={(e) => startSpotDrag(e, id, "resize")}
 														onPointerMove={onSpotMove}
 														onPointerUp={onSpotUp}
 														className="absolute right-0 bottom-0 size-3.5 translate-x-1/3 translate-y-1/3 cursor-nwse-resize touch-none rounded-full border-2 border-white bg-foreground/70 opacity-0 group-hover/spot:opacity-100"
@@ -459,19 +383,11 @@ export function OutfitEditorDialog({
 										})}
 									</div>
 
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										loading={composing}
-										onClick={useArrangementAsCover}
-										className="w-full"
-									>
+									<Button type="button" variant="outline" size="sm" loading={composing} onClick={useArrangementAsCover} className="w-full">
 										<ImageDown /> Use this arrangement as cover
 									</Button>
 									<p className="text-muted-foreground text-[0.7rem]">
-										Drag to arrange, drag a corner to resize. Transparent cutouts
-										layer cleanly; pick a background above if you want one.
+										Drag to arrange, drag a corner to resize. Transparent cutouts layer cleanly; pick a background above if you want one.
 									</p>
 								</>
 							)}
@@ -480,41 +396,23 @@ export function OutfitEditorDialog({
 						<div className="space-y-1.5">
 							<div className="flex items-center justify-between">
 								<span className="text-sm font-medium">Pieces</span>
-								<span className="text-muted-foreground text-xs">
-									{selectedPieces.length} selected
-								</span>
+								<span className="text-muted-foreground text-xs">{selectedPieces.length} selected</span>
 							</div>
 
 							{selectedPieces.length === 0 ? (
-								<EmptyState
-									icon={<Shirt />}
-									title="No pieces yet"
-									description="Pick from your wardrobe to build this look."
-									className="py-6"
-								/>
+								<EmptyState icon={<Shirt />} title="No pieces yet" description="Pick from your wardrobe to build this look." className="py-6" />
 							) : (
 								<ul className="flex flex-wrap gap-1.5">
 									{selectedPieces.map((piece) => (
-										<li
-											key={piece.id}
-											className="bg-card ring-foreground/10 flex items-center gap-1.5 rounded-lg py-1 pr-1 pl-1.5 ring-1"
-										>
-											<ItemDisplay
-												name={generateClothingName(piece)}
-												imageKey={piece.imageKey}
-												size="chip"
-											/>
+										<li key={piece.id} className="bg-card ring-foreground/10 flex items-center gap-1.5 rounded-lg py-1 pr-1 pl-1.5 ring-1">
+											<ItemDisplay name={generateClothingName(piece)} imageKey={piece.imageKey} size="chip" />
 											<Button
 												type="button"
 												variant="ghost"
 												size="icon-xs"
 												aria-label={`Remove ${generateClothingName(piece)}`}
 												disabled={pending}
-												onClick={() =>
-													setSelectedIds((ids) =>
-														ids.filter((id) => id !== piece.id),
-													)
-												}
+												onClick={() => setSelectedIds((ids) => ids.filter((id) => id !== piece.id))}
 											>
 												<X />
 											</Button>
@@ -527,9 +425,7 @@ export function OutfitEditorDialog({
 
 					<div className="flex min-h-0 flex-1 flex-col">
 						{wardrobe.length === 0 ? (
-							<p className="text-muted-foreground px-3 py-6 text-center text-sm">
-								Your wardrobe is empty. Add clothing first.
-							</p>
+							<p className="text-muted-foreground px-3 py-6 text-center text-sm">Your wardrobe is empty. Add clothing first.</p>
 						) : (
 							<MultiSelectGallery<Clothing>
 								groups={groups}
@@ -552,7 +448,7 @@ export function OutfitEditorDialog({
 					</Button>
 					<Button variant="brand" loading={pending} onClick={save}>
 						{!isEdit && <Plus />}
-						{isEdit ? 'Save changes' : 'Create outfit'}
+						{isEdit ? "Save changes" : "Create outfit"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

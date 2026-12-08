@@ -1,10 +1,6 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-import {
-	BathroomForm,
-	BathroomNature,
-	BathroomUnitState,
-} from '@/generated/prisma/enums';
+import { BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
 
 /**
  * One variant of a bathroom product (e.g. a 250 mL bottle). `capacityMl` is the
@@ -18,23 +14,10 @@ export const bathroomVariantInputSchema = z.object({
 
 export const createBathroomProductSchema = z.object({
 	name: z.string().min(1),
-	nature: z.enum([
-		BathroomNature.Consumable,
-		BathroomNature.Appliance,
-		BathroomNature.Launderable,
-	]),
+	nature: z.enum([BathroomNature.Consumable, BathroomNature.Appliance, BathroomNature.Launderable]),
 	// Only meaningful for Consumables; the UI hides it otherwise and the form is
 	// what drives TSA liquids compliance downstream.
-	form: z
-		.enum([
-			BathroomForm.Liquid,
-			BathroomForm.Gel,
-			BathroomForm.Aerosol,
-			BathroomForm.Cream,
-			BathroomForm.Paste,
-			BathroomForm.Powder,
-		])
-		.nullish(),
+	form: z.enum([BathroomForm.Liquid, BathroomForm.Gel, BathroomForm.Aerosol, BathroomForm.Cream, BathroomForm.Paste, BathroomForm.Powder]).nullish(),
 	notes: z.string().nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
@@ -44,23 +27,8 @@ export const createBathroomProductSchema = z.object({
 
 export const editBathroomProductSchema = z.object({
 	name: z.string().min(1).optional(),
-	nature: z
-		.enum([
-			BathroomNature.Consumable,
-			BathroomNature.Appliance,
-			BathroomNature.Launderable,
-		])
-		.optional(),
-	form: z
-		.enum([
-			BathroomForm.Liquid,
-			BathroomForm.Gel,
-			BathroomForm.Aerosol,
-			BathroomForm.Cream,
-			BathroomForm.Paste,
-			BathroomForm.Powder,
-		])
-		.nullish(),
+	nature: z.enum([BathroomNature.Consumable, BathroomNature.Appliance, BathroomNature.Launderable]).optional(),
+	form: z.enum([BathroomForm.Liquid, BathroomForm.Gel, BathroomForm.Aerosol, BathroomForm.Cream, BathroomForm.Paste, BathroomForm.Powder]).nullish(),
 	notes: z.string().nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
@@ -111,22 +79,12 @@ export const editBathroomTypeSchema = z.object({
 });
 
 export type BathroomVariantInput = z.infer<typeof bathroomVariantInputSchema>;
-export type CreateBathroomProductInput = z.infer<
-	typeof createBathroomProductSchema
->;
-export type EditBathroomProductInput = z.infer<
-	typeof editBathroomProductSchema
->;
-export type CreateBathroomVariantInput = z.infer<
-	typeof createBathroomVariantSchema
->;
-export type EditBathroomVariantInput = z.infer<
-	typeof editBathroomVariantSchema
->;
+export type CreateBathroomProductInput = z.infer<typeof createBathroomProductSchema>;
+export type EditBathroomProductInput = z.infer<typeof editBathroomProductSchema>;
+export type CreateBathroomVariantInput = z.infer<typeof createBathroomVariantSchema>;
+export type EditBathroomVariantInput = z.infer<typeof editBathroomVariantSchema>;
 export type AddBathroomBatchInput = z.infer<typeof addBathroomBatchSchema>;
-export type CheckOutBathroomUnitInput = z.infer<
-	typeof checkOutBathroomUnitSchema
->;
+export type CheckOutBathroomUnitInput = z.infer<typeof checkOutBathroomUnitSchema>;
 export type CreateBathroomTypeInput = z.infer<typeof createBathroomTypeSchema>;
 export type EditBathroomTypeInput = z.infer<typeof editBathroomTypeSchema>;
 

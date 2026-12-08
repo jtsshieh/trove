@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-import { GearBulkAddDialog } from '../_components/gear-bulk-add-dialog';
-import { createLuggage, scanLuggageImage } from './_data/api';
-import { luggageKeys } from './_data/queries';
+import { GearBulkAddDialog } from "../_components/gear-bulk-add-dialog";
+import { createLuggage, scanLuggageImage } from "./_data/api";
+import { luggageKeys } from "./_data/queries";
 
 interface LuggageDraft {
 	name: string;
@@ -20,7 +20,7 @@ export function LuggageBulkAddDialog() {
 			triggerTestId="luggage-bulk-add-trigger"
 			dialogTestId="luggage-bulk-add-dialog"
 			invalidateKey={luggageKeys.luggage}
-			newDraft={() => ({ name: '', quantity: 1 })}
+			newDraft={() => ({ name: "", quantity: 1 })}
 			isReady={(d) => !!d.name.trim()}
 			createItem={(d, imageKey) =>
 				createLuggage({
@@ -34,7 +34,7 @@ export function LuggageBulkAddDialog() {
 				return { suggestion: res.suggestion as Record<string, unknown> | null };
 			}}
 			applySuggestion={(d, s) => ({
-				name: typeof s?.name === 'string' ? s.name : '',
+				name: typeof s?.name === "string" ? s.name : "",
 				quantity: d.quantity,
 			})}
 			renderFields={({ draft, patch, disabled, idBase }) => (
@@ -65,10 +65,7 @@ export function LuggageBulkAddDialog() {
 							data-testid="bulk-quantity"
 							onChange={(e) =>
 								patch({
-									quantity:
-										e.target.value === ''
-											? 1
-											: Math.max(1, Math.trunc(+e.target.value)),
+									quantity: e.target.value === "" ? 1 : Math.max(1, Math.trunc(+e.target.value)),
 								})
 							}
 						/>

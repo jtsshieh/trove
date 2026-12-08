@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useSuspenseQuery } from '@tanstack/react-query';
-import React from 'react';
+import { useSuspenseQuery } from "@tanstack/react-query";
+import React from "react";
 
-import { tripsQueryOptions } from '@/app/(app)/trips/[tripId]/_data/queries';
-import { TripList } from './trip-list';
+import { tripsQueryOptions } from "@/app/(app)/trips/[tripId]/_data/queries";
+import { TripList } from "./trip-list";
 
 export function TripListContent() {
 	const { data: trips } = useSuspenseQuery(tripsQueryOptions);

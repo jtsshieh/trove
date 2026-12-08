@@ -1,9 +1,9 @@
-import React from 'react';
+import React from "react";
 
-import { AccountMenu } from '@/components/app-shell/account-menu';
-import { AppTiles } from '@/components/app-shell/app-tiles';
-import { LAUNCHER_APPS } from '@/lib/apps';
-import { getCurrentUserSafe, isAdmin } from '@/lib/auth';
+import { AccountMenu } from "@/components/app-shell/account-menu";
+import { AppTiles } from "@/components/app-shell/app-tiles";
+import { LAUNCHER_APPS } from "@/lib/apps";
+import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
 export default async function LauncherPage() {
 	const user = await getCurrentUserSafe();

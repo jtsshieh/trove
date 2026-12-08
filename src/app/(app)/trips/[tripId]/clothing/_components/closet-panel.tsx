@@ -1,37 +1,29 @@
-'use client';
+"use client";
 
-import {
-	CalendarPlus,
-	GripVertical,
-	Minus,
-	Plus,
-	Search,
-	Shirt,
-	X,
-} from 'lucide-react';
-import { CoatHanger } from '@phosphor-icons/react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { toast } from 'sonner';
+import { CalendarPlus, GripVertical, Minus, Plus, Search, Shirt, X } from "lucide-react";
+import { CoatHanger } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
-import { DragSource } from '@/components/dnd';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ItemDisplay } from '@/components/ui/item-display';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Clothing } from '@/generated/prisma/client';
-import type { OutfitWithItems } from '@/app/(app)/closet/outfits/_data/fetchers';
-import { generateClothingName } from '@/lib/generate-clothing-name';
-import { imageSrc } from '@/lib/images';
-import { sortByRank } from '@/lib/dnd/lexorank';
-import type { Zone } from '@/lib/dnd/zone';
-import { effectiveBringing, remaining, type BringMap } from '@/lib/reuse';
-import { cn } from '@/lib/utils';
+import { DragSource } from "@/components/dnd";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Clothing } from "@/generated/prisma/client";
+import type { OutfitWithItems } from "@/app/(app)/closet/outfits/_data/fetchers";
+import { generateClothingName } from "@/lib/generate-clothing-name";
+import { imageSrc } from "@/lib/images";
+import { sortByRank } from "@/lib/dnd/lexorank";
+import type { Zone } from "@/lib/dnd/zone";
+import { effectiveBringing, remaining, type BringMap } from "@/lib/reuse";
+import { cn } from "@/lib/utils";
 
-import { setClothingBringing } from '../_data/api';
-import { useAddClothingToDays } from '../_data/mutations';
-import { clothingBoardKeys } from '../_data/queries';
+import { setClothingBringing } from "../_data/api";
+import { useAddClothingToDays } from "../_data/mutations";
+import { clothingBoardKeys } from "../_data/queries";
 
 type ClosetClothing = Clothing & { type: { name: string; category: string } };
 
@@ -60,7 +52,7 @@ export function ClosetSidebar({
 	bringOverrides: BringMap;
 	onClose: () => void;
 }) {
-	const closetZone: Zone = { kind: 'closet', ownerId: tripId };
+	const closetZone: Zone = { kind: "closet", ownerId: tripId };
 
 	return (
 		<aside
@@ -70,21 +62,12 @@ export function ClosetSidebar({
 			<div className="border-border flex items-center gap-2 border-b px-3 py-2.5">
 				<Shirt className="size-4" />
 				<span className="text-sm font-semibold">Closet</span>
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					className="ml-auto"
-					onClick={onClose}
-					aria-label="Hide closet"
-				>
+				<Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onClose} aria-label="Hide closet">
 					<X />
 				</Button>
 			</div>
 
-			<Tabs
-				defaultValue="clothes"
-				className="min-h-0 flex-1 gap-0 overflow-hidden"
-			>
+			<Tabs defaultValue="clothes" className="min-h-0 flex-1 gap-0 overflow-hidden">
 				<div className="border-border border-b p-3 pb-2.5">
 					<TabsList className="w-full">
 						<TabsTrigger value="clothes">
@@ -98,23 +81,11 @@ export function ClosetSidebar({
 					</TabsList>
 				</div>
 
-				<TabsContent
-					value="clothes"
-					className="flex min-h-0 flex-1 flex-col overflow-hidden"
-				>
-					<ClothesTab
-						tripId={tripId}
-						clothing={clothing}
-						zone={closetZone}
-						placed={placed}
-						bringOverrides={bringOverrides}
-					/>
+				<TabsContent value="clothes" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<ClothesTab tripId={tripId} clothing={clothing} zone={closetZone} placed={placed} bringOverrides={bringOverrides} />
 				</TabsContent>
 
-				<TabsContent
-					value="outfits"
-					className="flex min-h-0 flex-1 flex-col overflow-hidden"
-				>
+				<TabsContent value="outfits" className="flex min-h-0 flex-1 flex-col overflow-hidden">
 					<OutfitsTab outfits={outfits} zone={closetZone} />
 				</TabsContent>
 			</Tabs>
@@ -136,7 +107,7 @@ function ClothesTab({
 	placed: Map<string, number>;
 	bringOverrides: BringMap;
 }) {
-	const [query, setQuery] = useState('');
+	const [query, setQuery] = useState("");
 
 	const groups = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -159,11 +130,7 @@ function ClothesTab({
 	if (clothing.length === 0) {
 		return (
 			<div className="p-4">
-				<EmptyState
-					icon={<Shirt />}
-					title="Your wardrobe is empty"
-					description="Add clothing in your wardrobe, then drag it onto a day."
-				/>
+				<EmptyState icon={<Shirt />} title="Your wardrobe is empty" description="Add clothing in your wardrobe, then drag it onto a day." />
 			</div>
 		);
 	}
@@ -186,15 +153,11 @@ function ClothesTab({
 			<ScrollArea className="min-h-0 flex-1">
 				<div className="flex flex-col gap-4 p-3">
 					{groups.length === 0 ? (
-						<p className="text-muted-foreground px-1 py-8 text-center text-sm">
-							No matches.
-						</p>
+						<p className="text-muted-foreground px-1 py-8 text-center text-sm">No matches.</p>
 					) : (
 						groups.map((group) => (
 							<div key={group.heading} className="flex flex-col gap-1.5">
-								<p className="text-muted-foreground px-0.5 text-xs font-semibold tracking-wide uppercase">
-									{group.heading}
-								</p>
+								<p className="text-muted-foreground px-0.5 text-xs font-semibold tracking-wide uppercase">{group.heading}</p>
 								<div className="flex flex-col gap-1">
 									{group.items.map((item) => (
 										<ClosetPiece
@@ -203,11 +166,7 @@ function ClothesTab({
 											item={item}
 											zone={zone}
 											placedCount={placed.get(item.id) ?? 0}
-											bringing={effectiveBringing(
-												bringOverrides,
-												item.id,
-												item.quantity,
-											)}
+											bringing={effectiveBringing(bringOverrides, item.id, item.quantity)}
 										/>
 									))}
 								</div>
@@ -221,21 +180,11 @@ function ClothesTab({
 }
 
 /** The user's outfit templates, each draggable onto a day to materialize it. */
-function OutfitsTab({
-	outfits,
-	zone,
-}: {
-	outfits: OutfitWithItems[];
-	zone: Zone;
-}) {
+function OutfitsTab({ outfits, zone }: { outfits: OutfitWithItems[]; zone: Zone }) {
 	if (outfits.length === 0) {
 		return (
 			<div className="p-4">
-				<EmptyState
-					icon={<CoatHanger />}
-					title="No outfits yet"
-					description="Build outfit templates, then drag one onto a day."
-				/>
+				<EmptyState icon={<CoatHanger />} title="No outfits yet" description="Build outfit templates, then drag one onto a day." />
 			</div>
 		);
 	}
@@ -252,17 +201,8 @@ function OutfitsTab({
 }
 
 /** A draggable outfit-template chip — a cover thumbnail + name + piece count. */
-function ClosetOutfit({
-	outfit,
-	zone,
-}: {
-	outfit: OutfitWithItems;
-	zone: Zone;
-}) {
-	const cover =
-		outfit.imageKey ??
-		outfit.items.find((item) => item.clothing.imageKey)?.clothing.imageKey ??
-		null;
+function ClosetOutfit({ outfit, zone }: { outfit: OutfitWithItems; zone: Zone }) {
+	const cover = outfit.imageKey ?? outfit.items.find((item) => item.clothing.imageKey)?.clothing.imageKey ?? null;
 	const count = outfit.items.length;
 
 	return (
@@ -277,20 +217,15 @@ function ClosetOutfit({
 					data-name={outfit.name}
 					aria-label={`Drag ${outfit.name} onto a day`}
 					className={cn(
-						'group/outfit bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-2 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing',
-						isDragging && 'opacity-50',
+						"group/outfit bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-2 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing",
+						isDragging && "opacity-50",
 					)}
 				>
 					<GripVertical className="text-muted-foreground/40 group-hover/outfit:text-muted-foreground -ml-0.5 size-4 shrink-0 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]" />
 					<div className="bg-muted text-muted-foreground relative size-10 shrink-0 overflow-hidden rounded-lg">
 						{cover ? (
 							// eslint-disable-next-line @next/next/no-img-element
-							<img
-								src={imageSrc(cover)}
-								alt=""
-								loading="lazy"
-								className="size-full object-cover"
-							/>
+							<img src={imageSrc(cover)} alt="" loading="lazy" className="size-full object-cover" />
 						) : (
 							<CoatHanger className="absolute inset-0 m-auto size-1/2 opacity-40" />
 						)}
@@ -298,7 +233,7 @@ function ClosetOutfit({
 					<div className="flex min-w-0 flex-1 flex-col">
 						<span className="truncate text-sm font-medium">{outfit.name}</span>
 						<span className="text-muted-foreground text-xs">
-							{count} piece{count === 1 ? '' : 's'}
+							{count} piece{count === 1 ? "" : "s"}
 						</span>
 					</div>
 				</div>
@@ -383,11 +318,7 @@ function ClosetPiece({
 	const multiQty = item.quantity > 1;
 
 	return (
-		<div
-			className="flex flex-col gap-1"
-			data-testid="closet-entry"
-			data-name={name}
-		>
+		<div className="flex flex-col gap-1" data-testid="closet-entry" data-name={name}>
 			<DragSource id={item.id} type="clothing" zone={zone}>
 				{({ ref, handleRef, isDragging }) => (
 					// The whole chip is the drag handle (matches the board's piece cards),
@@ -404,18 +335,13 @@ function ClosetPiece({
 						data-used={fullyUsed || undefined}
 						aria-label={`Drag ${name} onto the board`}
 						className={cn(
-							'group/closet bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-1 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing',
-							isDragging && 'opacity-50',
-							fullyUsed && 'opacity-60',
+							"group/closet bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-1 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing",
+							isDragging && "opacity-50",
+							fullyUsed && "opacity-60",
 						)}
 					>
 						<GripVertical className="text-muted-foreground/40 group-hover/closet:text-muted-foreground -ml-0.5 size-4 shrink-0 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]" />
-						<ItemDisplay
-							name={name}
-							imageKey={item.imageKey}
-							size="chip"
-							className="min-w-0 flex-1"
-						/>
+						<ItemDisplay name={name} imageKey={item.imageKey} size="chip" className="min-w-0 flex-1" />
 						<Button
 							size="icon-xs"
 							variant="ghost"
@@ -432,79 +358,38 @@ function ClosetPiece({
 							<span
 								data-testid="closet-left"
 								className={cn(
-									'mr-1 shrink-0 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums',
-									fullyUsed
-										? 'bg-muted text-muted-foreground'
-										: 'bg-brand-subtle text-brand',
+									"mr-1 shrink-0 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums",
+									fullyUsed ? "bg-muted text-muted-foreground" : "bg-brand-subtle text-brand",
 								)}
-								title={`${placedCount} of ${value} placed${
-									fullyUsed ? '' : ` · ${left} still to place`
-								}`}
+								title={`${placedCount} of ${value} placed${fullyUsed ? "" : ` · ${left} still to place`}`}
 							>
-								{fullyUsed ? 'used' : `${left} left`}
+								{fullyUsed ? "used" : `${left} left`}
 							</span>
 						)}
 					</div>
 				)}
 			</DragSource>
-			{multiQty && (
-				<BringStepper
-					name={name}
-					value={value}
-					owned={item.quantity}
-					onStep={step}
-				/>
-			)}
+			{multiQty && <BringStepper name={name} value={value} owned={item.quantity} onStep={step} />}
 		</div>
 	);
 }
 
 /** Inline +/- control for the per-trip "bringing" count (presentational). */
-function BringStepper({
-	name,
-	value,
-	owned,
-	onStep,
-}: {
-	name: string;
-	value: number;
-	owned: number;
-	onStep: (delta: number) => void;
-}) {
+function BringStepper({ name, value, owned, onStep }: { name: string; value: number; owned: number; onStep: (delta: number) => void }) {
 	return (
-		<div
-			className="text-muted-foreground flex items-center gap-1.5 pl-1 text-[0.7rem]"
-			data-testid="bring-stepper"
-		>
+		<div className="text-muted-foreground flex items-center gap-1.5 pl-1 text-[0.7rem]" data-testid="bring-stepper">
 			<span className="shrink-0">Bringing</span>
 			<div className="ml-auto flex items-center gap-1">
-				<Button
-					size="icon-xs"
-					variant="ghost"
-					disabled={value <= 0}
-					onClick={() => onStep(-1)}
-					aria-label={`Bring one fewer ${name}`}
-				>
+				<Button size="icon-xs" variant="ghost" disabled={value <= 0} onClick={() => onStep(-1)} aria-label={`Bring one fewer ${name}`}>
 					<Minus />
 				</Button>
-				<span
-					data-testid="bring-value"
-					className="text-foreground w-8 text-center text-xs font-semibold tabular-nums"
-				>
+				<span data-testid="bring-value" className="text-foreground w-8 text-center text-xs font-semibold tabular-nums">
 					{value}
 				</span>
-				<Button
-					size="icon-xs"
-					variant="ghost"
-					disabled={value >= 999}
-					onClick={() => onStep(1)}
-					aria-label={`Bring one more ${name}`}
-				>
+				<Button size="icon-xs" variant="ghost" disabled={value >= 999} onClick={() => onStep(1)} aria-label={`Bring one more ${name}`}>
 					<Plus />
 				</Button>
-				<span className="text-muted-foreground/70 ml-0.5 shrink-0 tabular-nums">
-					/ {owned}
-				</span>
+				<span className="text-muted-foreground/70 ml-0.5 shrink-0 tabular-nums">/ {owned}</span>
 			</div>
 		</div>
 	);

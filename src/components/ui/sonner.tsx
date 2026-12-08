@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { Toaster as Sonner, type ToasterProps } from 'sonner';
-import * as React from 'react';
+import { Toaster as Sonner, type ToasterProps } from "sonner";
+import * as React from "react";
 
 function Toaster({ ...props }: ToasterProps) {
 	return (
@@ -9,9 +9,9 @@ function Toaster({ ...props }: ToasterProps) {
 			className="toaster group"
 			style={
 				{
-					'--normal-bg': 'var(--popover)',
-					'--normal-text': 'var(--popover-foreground)',
-					'--normal-border': 'var(--border)',
+					"--normal-bg": "var(--popover)",
+					"--normal-text": "var(--popover-foreground)",
+					"--normal-border": "var(--border)",
 				} as React.CSSProperties
 			}
 			{...props}

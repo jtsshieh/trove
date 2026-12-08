@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import { Box } from 'lucide-react';
+import { Box } from "lucide-react";
 
-import { Checkbox } from '@/components/ui/checkbox';
-import { ItemDisplay } from '@/components/ui/item-display';
-import { cn } from '@/lib/utils';
+import { Checkbox } from "@/components/ui/checkbox";
+import { ItemDisplay } from "@/components/ui/item-display";
+import { cn } from "@/lib/utils";
 
-import { useMarkContainerPacked } from './_data/mutations';
+import { useMarkContainerPacked } from "./_data/mutations";
 
 export function ContainerPackItem({
 	tripId,
@@ -28,8 +28,8 @@ export function ContainerPackItem({
 		<label
 			htmlFor={containerProvisionId}
 			className={cn(
-				'group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]',
-				isLoading && 'opacity-60',
+				"group/row -mx-1.5 flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors duration-[var(--dur-fast)] outline-none hover-hover:hover:bg-surface-sunken has-[:focus-visible]:bg-surface-sunken motion-safe:active:scale-[0.99]",
+				isLoading && "opacity-60",
 			)}
 		>
 			<Checkbox
@@ -53,10 +53,7 @@ export function ContainerPackItem({
 				name={containerName}
 				imageKey={imageKey}
 				fallbackIcon={<Box />}
-				className={cn(
-					'flex-1 transition-opacity duration-[var(--dur-fast)]',
-					packed && 'opacity-50 [&_span]:line-through',
-				)}
+				className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
 			/>
 		</label>
 	);

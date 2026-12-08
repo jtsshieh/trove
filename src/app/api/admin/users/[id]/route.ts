@@ -1,7 +1,7 @@
-import { requireAdmin } from '@/lib/auth';
-import { authedRoute } from '@/lib/api/http';
-import { setRoleSchema, userIdParamSchema } from '@/lib/domains/admin/schemas';
-import * as users from '@/lib/domains/admin/users';
+import { requireAdmin } from "@/lib/auth";
+import { authedRoute } from "@/lib/api/http";
+import { setRoleSchema, userIdParamSchema } from "@/lib/domains/admin/schemas";
+import * as users from "@/lib/domains/admin/users";
 
 export const DELETE = authedRoute({
 	params: userIdParamSchema,

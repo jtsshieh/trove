@@ -1,16 +1,16 @@
-import { cache } from 'react';
+import { cache } from "react";
 
-import { prisma } from '@/lib/db.server';
+import { prisma } from "@/lib/db.server";
 
-import { getCurrentUserSafe } from '@/lib/auth';
+import { getCurrentUserSafe } from "@/lib/auth";
 
-import { essentialItemInclude } from './essential-item';
+import { essentialItemInclude } from "./essential-item";
 
 export const getAllTrips = cache(async () => {
 	const currentUser = await getCurrentUserSafe();
 
 	return prisma.trip.findMany({
-		orderBy: { start: 'asc' },
+		orderBy: { start: "asc" },
 		where: {
 			userId: currentUser.id,
 		},
@@ -41,15 +41,15 @@ export const getTripOverview = cache(async (tripId: string) => {
 		where: { id: tripId, userId: currentUser.id },
 		include: {
 			clothingProvisions: {
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 				include: { clothing: true },
 			},
 			essentialProvisions: {
-				orderBy: [{ section: 'asc' }, { day: 'asc' }, { dayOrder: 'asc' }],
+				orderBy: [{ section: "asc" }, { day: "asc" }, { dayOrder: "asc" }],
 				include: essentialItemInclude,
 			},
 			containerProvisions: {
-				orderBy: { container: { order: 'asc' } },
+				orderBy: { container: { order: "asc" } },
 				include: {
 					container: { select: { name: true, type: true, imageKey: true } },
 					clothingProvisions: { select: { packed: true } },
@@ -57,7 +57,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 				},
 			},
 			luggageProvisions: {
-				orderBy: { luggage: { order: 'asc' } },
+				orderBy: { luggage: { order: "asc" } },
 				include: {
 					luggage: { select: { name: true, imageKey: true } },
 					containerProvisions: { select: { packed: true } },
@@ -68,9 +68,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 	});
 });
 
-export type TripOverview = NonNullable<
-	Awaited<ReturnType<typeof getTripOverview>>
->;
+export type TripOverview = NonNullable<Awaited<ReturnType<typeof getTripOverview>>>;
 
 export const getFullTrip = cache(async (tripId: string) => {
 	const currentUser = await getCurrentUserSafe();

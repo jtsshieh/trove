@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const createClothingSchema = z.object({
 	brandLine: z.string().optional(),
@@ -7,7 +7,7 @@ export const createClothingSchema = z.object({
 	quantity: z.number().int().min(1).max(999).optional(),
 
 	type: z.string(),
-	typeCategory: z.enum(['Top', 'Bottom', 'Accessory']).optional(),
+	typeCategory: z.enum(["Top", "Bottom", "Accessory"]).optional(),
 	brand: z.string(),
 
 	imageKey: z.string().nullish(),
@@ -20,7 +20,7 @@ export const editClothingSchema = z.object({
 	quantity: z.number().int().min(1).max(999).optional(),
 
 	type: z.string().optional(),
-	typeCategory: z.enum(['Top', 'Bottom', 'Accessory']).optional(),
+	typeCategory: z.enum(["Top", "Bottom", "Accessory"]).optional(),
 	brand: z.string().optional(),
 
 	imageKey: z.string().nullish(),
@@ -53,7 +53,7 @@ export type EditClothingInput = z.infer<typeof editClothingSchema>;
 /** What the LLM scan returns to prefill the create form. All fields optional. */
 export interface ClothingScanSuggestion {
 	type?: string;
-	typeCategory?: 'Top' | 'Bottom' | 'Accessory';
+	typeCategory?: "Top" | "Bottom" | "Accessory";
 	brand?: string;
 	color?: string;
 	brandLine?: string;

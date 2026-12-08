@@ -1,4 +1,4 @@
-import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from './zone';
+import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from "./zone";
 
 /**
  * Stable per-zone predicates so dnd-kit only treats SAME-zone items as drop

@@ -93,6 +93,7 @@ docker run --rm --network trove_internal \
 		set -e
 		mkdir -p /tmp/conv && cd /tmp/conv
 		npm init -y >/dev/null
+		npm pkg set type=module  # npm 11 writes "type": "commonjs"; the converter is ESM
 		npm install --silent --no-audit --no-fund pg better-sqlite3@12
 		cp /src/scripts/sqlite-migrate.ts /src/scripts/pg-to-sqlite.ts .
 		node pg-to-sqlite.ts'

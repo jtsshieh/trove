@@ -53,6 +53,30 @@ test("closet — drag a piece from the closet onto a day", async ({ page }) => {
 	await expect(page.getByTestId("day-column").nth(1)).toContainText("Chinos");
 });
 
+test("clothing — add pieces to a day by click, without the closet", async ({ page }) => {
+	await gotoBoard(page, "/clothing");
+	await page.getByRole("radio", { name: "List" }).click();
+
+	// An empty day's slot opens the picker.
+	await page.getByTestId("day-column").nth(1).getByTestId("day-empty").click();
+	await page.getByRole("option", { name: /Beige Uniqlo Chinos/ }).click();
+	await page.getByRole("button", { name: /^Add 1$/ }).click();
+	await expect(page.getByTestId("day-column").nth(1)).toContainText("Chinos");
+
+	// A filled day's + does too.
+	await page
+		.getByTestId("day-column")
+		.nth(0)
+		.getByRole("button", { name: /^Add to / })
+		.click();
+	await page.getByRole("option", { name: /Blue Levi's Jeans/ }).click();
+	await page.getByRole("button", { name: /^Add 1$/ }).click();
+
+	await page.reload();
+	await expect(page.getByTestId("day-column").nth(1)).toContainText("Chinos");
+	await expect(page.getByTestId("day-column").nth(0)).toContainText("Jeans");
+});
+
 test("closet — search filters the draggable catalog", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
 	await page.getByRole("button", { name: "Closet" }).click();

@@ -5,9 +5,6 @@
  * Bookkeeping uses Prisma's own `_prisma_migrations` table and checksum (sha256 of
  * the file), so `prisma migrate status` reads the result. Production runs this at
  * startup (src/instrumentation.ts); dev keeps using `prisma migrate dev`.
- *
- * Self-contained on purpose (only node builtins + a better-sqlite3 handle passed
- * in, type-only imports): scripts/pg-to-sqlite.ts runs it with plain `node`.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

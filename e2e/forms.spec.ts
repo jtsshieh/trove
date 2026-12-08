@@ -11,72 +11,58 @@ test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("brand create — TanStack submit creates, closes, and resets the dialog", async ({ page }) => {
+test("brand create — Enter adds the brand inline and resets the field", async ({ page }) => {
 	await page.goto("/closet/clothing/brands");
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	// The create trigger is the icon-only "+" button in the page header row — the
-	// flex row that also holds the "Brands" <h1> (card footers reuse justify-between,
-	// so scope to the header via :has(h1) to avoid matching a card's Edit button).
-	await page.getByRole("heading", { name: "Brands", exact: true }).waitFor();
-	const openCreate = () => page.locator("div.flex.justify-between:has(h1)").getByRole("button").last().click();
-
-	await openCreate();
-	const dialog = page.getByRole("dialog");
-	await expect(dialog).toBeVisible();
-
+	// The always-visible "Add a brand" field: type, press Enter.
+	const field = page.getByPlaceholder("Add a brand");
 	const name = "QA Brand TanStack";
-	await dialog.getByPlaceholder("Enter a name for this brand").fill(name);
-	await dialog.getByRole("button", { name: "Save changes" }).click();
-	await expect(dialog).not.toBeVisible();
-	await expect(page.getByText(name)).toBeVisible();
+	await field.fill(name);
+	await field.press("Enter");
+	await expect(page.getByRole("button", { name: `Rename ${name}` })).toBeVisible();
+	// The field resets after a create, ready for the next one.
+	await expect(field).toHaveValue("");
 
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page.getByText(name)).toBeVisible();
-
-	// Reopening the create dialog shows a reset (empty) input, not the last value.
-	await openCreate();
-	await expect(page.getByRole("dialog").getByPlaceholder("Enter a name for this brand")).toHaveValue("");
+	await expect(page.getByRole("button", { name: `Rename ${name}` })).toBeVisible();
+	await expect(page.getByPlaceholder("Add a brand")).toHaveValue("");
 });
 
 test("clothing create — required Selects (null defaults) block submit with a validation message", async ({ page }) => {
 	await page.goto("/closet/clothing");
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	await page.getByRole("button", { name: "Add Clothing" }).click();
+	await page.getByRole("button", { name: "Add clothing" }).click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
 	// type/brand/color default to null (placeholder shown, no uncontrolled flip).
 	// zod requires strings, so an immediate submit fails and FormMessage renders;
 	// the dialog stays open.
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(dialog.locator('[data-slot="form-message"]').first()).toBeVisible();
 	await expect(dialog).toBeVisible();
 });
 
-test("brand edit — dialog preloads the current name (defaultValues) and renames", async ({ page }) => {
+test("brand rename — clicking a name opens it prefilled and Enter renames", async ({ page }) => {
 	await page.goto("/closet/clothing/brands");
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	const card = page.locator('[data-slot="card"]').filter({ hasText: "Uniqlo" });
-	await card.getByRole("button", { name: "Edit" }).click();
-
-	const dialog = page.getByRole("dialog");
-	await expect(dialog).toBeVisible();
-	// Edit defaultValues must prefill the input.
-	const input = dialog.getByPlaceholder("Enter a name for this brand");
+	await page.getByRole("button", { name: "Rename Uniqlo" }).click();
+	// The inline field is prefilled with the current name.
+	const input = page.getByRole("textbox", { name: "Brand name", exact: true });
 	await expect(input).toHaveValue("Uniqlo");
 
 	const renamed = "Uniqlo Renamed";
 	await input.fill(renamed);
-	await dialog.getByRole("button", { name: "Save changes" }).click();
-	await expect(dialog).not.toBeVisible();
+	await input.press("Enter");
+	await expect(page.getByRole("button", { name: `Rename ${renamed}` })).toBeVisible();
 
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page.getByText(renamed, { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: `Rename ${renamed}` })).toBeVisible();
 });
 
 test("clothing edit — Type/Brand/Color selects preload from the item (controlled prefill)", async ({ page }) => {
@@ -85,7 +71,8 @@ test("clothing edit — Type/Brand/Color selects preload from the item (controll
 
 	const card = page.getByTestId("wardrobe-card").filter({ hasText: "Black Uniqlo Hoodie" });
 	await expect(card).toBeVisible();
-	await card.getByRole("button", { name: "Edit" }).click();
+	// The whole card is the edit button.
+	await card.click();
 
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
@@ -95,12 +82,12 @@ test("clothing edit — Type/Brand/Color selects preload from the item (controll
 	await expect(dialog).toContainText("Hoodie");
 	await expect(dialog).toContainText("Uniqlo");
 	await expect(dialog).toContainText("Black");
-	await expect(dialog.getByText("Select the type of clothing")).toHaveCount(0);
+	await expect(dialog.getByText("Pick a type")).toHaveCount(0);
 
 	// Change the color and persist.
 	await dialog.getByText("Black", { exact: true }).first().click();
 	await page.getByRole("option", { name: "White", exact: true }).click();
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 
 	await page.reload();

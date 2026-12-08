@@ -1,12 +1,12 @@
 "use client";
 
 import type { Brand, Clothing, ClothingType } from "@/generated/prisma/client";
-import { ImageOff, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
+import { ImageOff, Loader2, Pencil, Plus, ScanLine, Trash2, Upload, X } from "lucide-react";
 import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,7 +28,7 @@ function options(known: string[], current?: string) {
 	return known;
 }
 
-export function CreateClothingDialog({ brands, types }: CreateClothingDialogProps) {
+export function CreateClothingDialog({ brands, types, render }: CreateClothingDialogProps) {
 	const [open, setOpen] = useState(false);
 	const createClothing = useCreateClothing();
 	const isPending = createClothing.isPending;
@@ -68,20 +68,20 @@ export function CreateClothingDialog({ brands, types }: CreateClothingDialogProp
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
+			<DialogTrigger render={render ?? <Button aria-label="Add clothing" className="max-sm:w-8 max-sm:px-0" />}>
 				<Plus />
-				<span className="hidden sm:block">Add Clothing</span>
+				<span className="max-sm:sr-only">Add clothing</span>
 			</DialogTrigger>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-5">
+					<form onSubmit={onSubmit} className="flex flex-col gap-5">
 						<DialogHeader>
-							<DialogTitle>Create clothing</DialogTitle>
+							<DialogTitle>Add clothing</DialogTitle>
 						</DialogHeader>
 						<ClothingBody form={form} brands={brands} types={types} disabled={isPending} scan />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Add
 							</Button>
 						</DialogFooter>
 					</form>
@@ -94,22 +94,40 @@ export function CreateClothingDialog({ brands, types }: CreateClothingDialogProp
 interface CreateClothingDialogProps {
 	brands: Brand[];
 	types: ClothingType[];
+	/** A custom trigger (e.g. inside an empty state); defaults to the header button. */
+	render?: React.ReactElement;
 }
 
-export function EditClothingDialog({ clothing, brands, types }: { clothing: Clothing; brands: Brand[]; types: ClothingType[] }) {
-	const [open, setOpen] = useState(false);
+/**
+ * Edit a piece. Controlled: the wardrobe opens it when a card is clicked, so one
+ * dialog serves the whole grid. Delete lives here (bottom-left) rather than on
+ * every card.
+ */
+export function EditClothingDialog({
+	clothing,
+	brands,
+	types,
+	open,
+	onOpenChange,
+}: {
+	clothing: Clothing | null;
+	brands: Brand[];
+	types: ClothingType[];
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
 	const editClothing = useEditClothing();
 	const isPending = editClothing.isPending;
 	const defaults = () => ({
-		brandLine: clothing.brandLine ?? undefined,
-		color: clothing.color as string | null,
-		modifier: clothing.modifier ?? undefined,
-		quantity: clothing.quantity as number | undefined,
-		imageKey: clothing.imageKey as string | null | undefined,
+		brandLine: clothing?.brandLine ?? undefined,
+		color: (clothing?.color ?? null) as string | null,
+		modifier: clothing?.modifier ?? undefined,
+		quantity: (clothing?.quantity ?? 1) as number | undefined,
+		imageKey: (clothing?.imageKey ?? null) as string | null | undefined,
 		typeCategory: undefined as "Top" | "Bottom" | "Accessory" | undefined,
 
-		type: clothing.typeName as string | null,
-		brand: clothing.brandName as string | null,
+		type: (clothing?.typeName ?? null) as string | null,
+		brand: (clothing?.brandName ?? null) as string | null,
 	});
 	const form = useAppForm({
 		schema: editClothingSchema,
@@ -117,9 +135,10 @@ export function EditClothingDialog({ clothing, brands, types }: { clothing: Clot
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
+		if (!clothing) return;
 		try {
 			await editClothing.mutateAsync({ id: clothing.id, input: data });
-			setOpen(false);
+			onOpenChange(false);
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
 		}
@@ -127,30 +146,29 @@ export function EditClothingDialog({ clothing, brands, types }: { clothing: Clot
 
 	useEffect(() => {
 		form.reset(defaults());
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [clothing]);
+
 	return (
 		<Dialog
 			open={open}
 			onOpenChange={(newOpen) => {
-				if (!newOpen) {
-					form.reset(defaults());
-					setOpen(false);
-				} else {
-					setOpen(true);
-				}
+				if (!newOpen) form.reset(defaults());
+				onOpenChange(newOpen);
 			}}
 		>
-			<DialogTrigger render={<Button variant="secondary" />}>Edit</DialogTrigger>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+			<DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-5">
-						<DialogHeader>
-							<DialogTitle>Edit clothing</DialogTitle>
+					<form onSubmit={onSubmit} className="flex flex-col gap-5">
+						<DialogHeader className="gap-1 pr-8">
+							<span className="text-eyebrow text-brand-ink">Edit piece</span>
+							<DialogTitle>{clothing ? generateClothingName(clothing) : "Edit clothing"}</DialogTitle>
 						</DialogHeader>
 						<ClothingBody form={form} brands={brands} types={types} disabled={isPending} />
-						<DialogFooter>
+						<DialogFooter className="sm:justify-between">
+							{clothing && <DeleteClothingDialog clothing={clothing} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Save
 							</Button>
 						</DialogFooter>
 					</form>
@@ -255,11 +273,11 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 				const canEdit = !!file || !!field.value;
 
 				return (
-					<FormItem className="flex flex-col gap-2 sm:w-56 sm:shrink-0">
-						<FormLabel>Photo</FormLabel>
+					<FormItem className="flex flex-col gap-2 sm:w-52 sm:shrink-0">
+						<FormLabel className="sr-only">Photo</FormLabel>
 						<FormControl>
-							<div className="flex flex-col gap-3">
-								<div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-muted text-muted-foreground">
+							<div className="flex gap-3 sm:flex-col">
+								<div className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-xl bg-brand-subtle text-brand shadow-[inset_0_0_0_0.5px_color-mix(in_oklch,var(--brand)_25%,transparent)] sm:w-full">
 									<button
 										type="button"
 										onClick={() => canEdit && setEditing(true)}
@@ -272,8 +290,8 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
 										) : (
 											<div className="flex size-full flex-col items-center justify-center gap-2">
-												<ImageOff className="size-8 opacity-40" />
-												<span className="text-xs">No photo yet</span>
+												<ImageOff className="size-7 opacity-50" />
+												<span className="text-meta text-brand-ink">No photo yet</span>
 											</div>
 										)}
 										{canEdit && !busy && (
@@ -305,34 +323,36 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 									)}
 								</div>
 								<input ref={inputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onSelect} />
-								<div className="flex flex-wrap gap-1.5">
-									<Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy || disabled}>
-										<Upload /> {field.value ? "Replace" : "Add photo"}
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="ghost"
-										onClick={() => setEditing(true)}
-										disabled={!canEdit || busy || disabled}
-										title="Crop, erase a hanger, or remove the background"
-									>
-										<Pencil /> Edit
-									</Button>
+								<div className="flex min-w-0 flex-col gap-1.5 sm:contents">
+									<div className="flex flex-wrap gap-1.5">
+										<Button type="button" size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy || disabled}>
+											<Upload /> {field.value ? "Replace" : "Add photo"}
+										</Button>
+										<Button
+											type="button"
+											size="sm"
+											variant="ghost"
+											onClick={() => setEditing(true)}
+											disabled={!canEdit || busy || disabled}
+											title="Crop, erase a hanger, or remove the background"
+										>
+											<Pencil /> Edit
+										</Button>
+									</div>
+									{scan && (
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											className="w-full"
+											loading={scanning}
+											disabled={!field.value || disabled || busy}
+											onClick={onScan}
+										>
+											<ScanLine /> Scan a photo
+										</Button>
+									)}
 								</div>
-								{scan && (
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										className="w-full"
-										loading={scanning}
-										disabled={!field.value || disabled || busy}
-										onClick={onScan}
-									>
-										<ScanLine /> Scan a photo
-									</Button>
-								)}
 								<ImageEditorDialog
 									open={editing}
 									onOpenChange={setEditing}
@@ -358,7 +378,7 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 	const typeNames = types.map((t) => t.name);
 	const brandNames = brands.map((b) => b.name);
 	return (
-		<div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+		<div className="grid min-w-0 flex-1 grid-cols-2 content-start gap-x-3 gap-y-4">
 			<FormField
 				control={form.control}
 				name="type"
@@ -368,7 +388,7 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
 							<FormControl>
 								<SelectTrigger className="w-full">
-									<SelectValue placeholder="Select the type of clothing" />
+									<SelectValue placeholder="Pick a type" />
 								</SelectTrigger>
 							</FormControl>
 							<SelectContent>
@@ -392,7 +412,7 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
 							<FormControl>
 								<SelectTrigger className="w-full">
-									<SelectValue placeholder="Select the brand of clothing" />
+									<SelectValue placeholder="Pick a brand" />
 								</SelectTrigger>
 							</FormControl>
 							<SelectContent>
@@ -416,7 +436,7 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
 							<FormControl>
 								<SelectTrigger className="w-full">
-									<SelectValue placeholder="Select the color of clothing" />
+									<SelectValue placeholder="Pick a color" />
 								</SelectTrigger>
 							</FormControl>
 							<SelectContent>
@@ -433,11 +453,30 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 			/>
 			<FormField
 				control={form.control}
+				name="quantity"
+				render={({ field }) => (
+					<FormItem className="flex flex-col">
+						<FormLabel>Quantity</FormLabel>
+						<Input
+							type="number"
+							min={1}
+							disabled={disabled}
+							data-testid="quantity-input"
+							{...field}
+							value={field.value ?? ""}
+							onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
+						/>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+			<FormField
+				control={form.control}
 				name="brandLine"
 				render={({ field }) => (
 					<FormItem className="flex flex-col">
-						<FormLabel>Brand Line</FormLabel>
-						<Input disabled={disabled} placeholder="Optional brand line" {...field} value={field.value ?? ""} />
+						<FormLabel>Brand line</FormLabel>
+						<Input disabled={disabled} placeholder="Optional" {...field} value={field.value ?? ""} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -447,29 +486,8 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 				name="modifier"
 				render={({ field }) => (
 					<FormItem className="flex flex-col">
-						<FormLabel>Modifier</FormLabel>
-						<Input disabled={disabled} placeholder="Optional modifier" {...field} value={field.value ?? ""} />
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
-				name="quantity"
-				render={({ field }) => (
-					<FormItem className="flex flex-col sm:col-span-2">
-						<FormLabel>Quantity</FormLabel>
-						<Input
-							type="number"
-							min={1}
-							disabled={disabled}
-							data-testid="quantity-input"
-							placeholder="How many identical units you own"
-							{...field}
-							value={field.value ?? ""}
-							onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
-						/>
-						<p className="text-muted-foreground text-xs">Shown as a stack in your wardrobe; each drag still places a single unit.</p>
+						<FormLabel>Detail</FormLabel>
+						<Input disabled={disabled} placeholder="e.g. short sleeve" {...field} value={field.value ?? ""} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -478,15 +496,17 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 	);
 }
 
-export function DeleteClothingDialog({ clothing }: { clothing: Clothing }) {
+export function DeleteClothingDialog({ clothing, onDeleted }: { clothing: Clothing; onDeleted?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const deleteClothing = useDeleteClothing();
 	const isPending = deleteClothing.isPending;
 	const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		e.stopPropagation();
 		try {
 			await deleteClothing.mutateAsync(clothing.id);
 			setOpen(false);
+			onDeleted?.();
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
 		}
@@ -494,26 +514,17 @@ export function DeleteClothingDialog({ clothing }: { clothing: Clothing }) {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon" variant="destructive" />}>
-				<Trash />
+			<DialogTrigger render={<Button type="button" variant="destructive" />}>
+				<Trash2 /> Delete
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete clothing</DialogTitle>
-					<DialogDescription>Are you sure you want to delete {generateClothingName(clothing)}? This action is irreversible.</DialogDescription>
+					<DialogTitle>Delete {generateClothingName(clothing)}?</DialogTitle>
+					<DialogDescription>It comes out of your closet and off any outfits and trips that use it.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
-					<Button
-						onClick={(e) => {
-							e.preventDefault();
-							setOpen(false);
-						}}
-						variant="secondary"
-						disabled={isPending}
-					>
-						Cancel
-					</Button>
-					<Button type="submit" loading={isPending}>
+					<DialogClose render={<Button type="button" variant="outline" disabled={isPending} />}>Keep it</DialogClose>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

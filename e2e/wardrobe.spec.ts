@@ -38,7 +38,7 @@ test("wardrobe — create dialog shows the large photo + all fields + scan", asy
 	await page.goto("/closet/clothing");
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	await page.getByRole("button", { name: "Add Clothing" }).click();
+	await page.getByRole("button", { name: "Add clothing" }).click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
@@ -49,13 +49,13 @@ test("wardrobe — create dialog shows the large photo + all fields + scan", asy
 	// Crop / erase / remove-background all live in the image editor, opened via Edit.
 	await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
 	await expect(dialog.getByRole("button", { name: "Scan a photo" })).toBeVisible();
-	await expect(dialog.getByText("Select the type of clothing")).toBeVisible();
-	await expect(dialog.getByText("Select the brand of clothing")).toBeVisible();
-	await expect(dialog.getByText("Select the color of clothing")).toBeVisible();
-	await expect(dialog.getByText("Brand Line")).toBeVisible();
-	await expect(dialog.getByText("Modifier")).toBeVisible();
+	await expect(dialog.getByText("Pick a type")).toBeVisible();
+	await expect(dialog.getByText("Pick a brand")).toBeVisible();
+	await expect(dialog.getByText("Pick a color")).toBeVisible();
+	await expect(dialog.getByText("Brand line")).toBeVisible();
+	await expect(dialog.getByText("Detail")).toBeVisible();
 	await expect(dialog.getByTestId("quantity-input")).toBeVisible();
-	await expect(dialog.getByRole("button", { name: "Save changes" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: "Add", exact: true })).toBeVisible();
 });
 
 test("wardrobe — edit dialog has no scan button and prefills the item", async ({ page }) => {
@@ -63,7 +63,7 @@ test("wardrobe — edit dialog has no scan button and prefills the item", async 
 	await page.waitForLoadState("networkidle").catch(() => {});
 
 	const hoodie = page.getByTestId("wardrobe-card").filter({ hasText: "Black Uniqlo Hoodie" });
-	await hoodie.getByRole("button", { name: "Edit" }).click();
+	await hoodie.click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
@@ -80,25 +80,25 @@ test("wardrobe — create a clothing item with quantity 4 shows a ×4 stack badg
 	await page.goto("/closet/clothing");
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	await page.getByRole("button", { name: "Add Clothing" }).click();
+	await page.getByRole("button", { name: "Add clothing" }).click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
 	// Base UI Selects: click the trigger by its visible placeholder text, then the
 	// option (options render in a portal, so query at the page level).
-	await dialog.getByText("Select the type of clothing").click();
+	await dialog.getByText("Pick a type").click();
 	await page.getByRole("option", { name: "Beanie", exact: true }).click();
 
-	await dialog.getByText("Select the brand of clothing").click();
+	await dialog.getByText("Pick a brand").click();
 	await page.getByRole("option", { name: "Uniqlo", exact: true }).click();
 
-	await dialog.getByText("Select the color of clothing").click();
+	await dialog.getByText("Pick a color").click();
 	await page.getByRole("option", { name: "Black", exact: true }).click();
 
 	const quantity = page.getByTestId("quantity-input");
 	await quantity.fill("4");
 
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 
 	const card = page.getByTestId("wardrobe-card").filter({ hasText: "Black Uniqlo Beanie" });
@@ -120,15 +120,15 @@ test("wardrobe — drag-to-reorder within a type group persists", async ({ page 
 	await page.waitForLoadState("networkidle").catch(() => {});
 
 	// Seed has one Hoodie; add a second so the Hoodie group has two cards to order.
-	await page.getByRole("button", { name: "Add Clothing" }).click();
+	await page.getByRole("button", { name: "Add clothing" }).click();
 	const dialog = page.getByRole("dialog");
-	await dialog.getByText("Select the type of clothing").click();
+	await dialog.getByText("Pick a type").click();
 	await page.getByRole("option", { name: "Hoodie", exact: true }).click();
-	await dialog.getByText("Select the brand of clothing").click();
+	await dialog.getByText("Pick a brand").click();
 	await page.getByRole("option", { name: "Nike", exact: true }).click();
-	await dialog.getByText("Select the color of clothing").click();
+	await dialog.getByText("Pick a color").click();
 	await page.getByRole("option", { name: "Grey", exact: true }).click();
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 
 	// Both hoodies share the only Hoodie group; the new one appends after the

@@ -3,7 +3,7 @@
 import type { Document } from "@/generated/prisma/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Plus } from "lucide-react";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
@@ -99,8 +99,9 @@ export function DocumentsList({ documents }: DocumentsListProps) {
 function QuickAdd({ first }: { first: boolean }) {
 	const create = useCreateDocument();
 	const [name, setName] = useState("");
-	const submit = async (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
+	// A form action, not onSubmit: React holds a Return pressed before hydration
+	// and replays it, where a plain form would reload the page and drop the name.
+	const submit = async () => {
 		const trimmed = name.trim();
 		if (!trimmed) return;
 		try {
@@ -111,7 +112,7 @@ function QuickAdd({ first }: { first: boolean }) {
 		}
 	};
 	return (
-		<form onSubmit={submit} className={cn("flex items-center gap-3 px-3 py-2.5", !first && "border-t border-black/[0.06]")}>
+		<form action={submit} className={cn("flex items-center gap-3 px-3 py-2.5", !first && "border-t border-black/[0.06]")}>
 			<span className="text-brand grid size-9 shrink-0 place-content-center rounded-[10px] border border-dashed border-[color-mix(in_oklch,var(--brand)_40%,transparent)]">
 				<Plus className="size-4" />
 			</span>

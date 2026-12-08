@@ -36,8 +36,8 @@ test("documents — the inline row adds a document on Return", async ({ page }) 
 	await input.fill("Visa");
 	await input.press("Enter");
 	await expect(input).toHaveValue("");
-	await expect(page.getByTestId("document-row").filter({ hasText: "Visa" })).toBeVisible();
+	await expect(page.getByTestId("document-row").filter({ hasText: "Visa", visible: true })).toBeVisible();
 
 	await page.reload();
-	await expect(page.getByTestId("document-row").filter({ hasText: "Visa" })).toBeVisible();
+	await expect(page.getByTestId("document-row").filter({ hasText: "Visa", visible: true })).toBeVisible();
 });

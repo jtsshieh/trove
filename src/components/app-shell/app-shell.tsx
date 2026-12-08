@@ -1,13 +1,12 @@
 "use client";
 
 import type { Route } from "next";
-import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { createContext, use, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 
 import { accentRootCss, accentStyle, getApp } from "@/lib/apps";
-import { GLIDE, INSTANT } from "@/lib/motion";
+import { Glider, useGlide, useHoverTarget } from "@/components/glider";
 import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "./account-menu";
@@ -70,7 +69,11 @@ export function AppShell({
 			<div className="flex h-svh w-full flex-col overflow-y-auto overscroll-y-none" style={app ? accentStyle(app.accent) : undefined}>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
-						{app ? <AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} /> : <span className="text-heading px-1 text-[16px] font-bold">Trove</span>}
+						{app ? (
+							<AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} />
+						) : (
+							<span className="text-heading px-1 text-[16px] font-bold">Trove</span>
+						)}
 						{title}
 						<div className="flex min-w-0 items-center gap-2">
 							{meta && <span className="text-muted-foreground text-meta hidden truncate sm:inline">{meta}</span>}
@@ -110,78 +113,55 @@ function SectionTabs({ sections }: { sections: AppSection[] }) {
 	);
 }
 
-/** Which tab the pointer is over, shared so one hover highlight can travel between tabs. */
-const TabHoverContext = createContext<{ hovered: string | null; setHovered: (href: string | null) => void }>({
-	hovered: null,
-	setHovered: () => {},
-});
+const isCurrent = (el: Element) => el.getAttribute("aria-current") === "page";
+const pickCurrent = (c: HTMLElement) => c.querySelector('a[aria-current="page"]');
 
+/**
+ * The header's tab row. The current tab's accent underline glides to whichever
+ * tab you open; under the pointer a soft fill and a faint bar slide from tab
+ * to tab, so you can see where a click will land. Each is one persistent
+ * element (see Glider), so nothing flickers as it crosses the labels.
+ */
 function TabsNav({ label, children }: { label: string; children: React.ReactNode }) {
-	const [hovered, setHovered] = useState<string | null>(null);
-	const value = useMemo(() => ({ hovered, setHovered }), [hovered]);
+	const [nav, setNav] = useState<HTMLElement | null>(null);
+	const current = useGlide(nav, pickCurrent);
+	const hover = useHoverTarget("a");
+	const hoverFill = useGlide(nav, hover.pick);
+	const pickHoverBar = useCallback(() => {
+		const el = hover.pick();
+		return el && !isCurrent(el) ? el : null;
+	}, [hover]);
+	const hoverBar = useGlide(nav, pickHoverBar);
 	return (
 		<nav
+			ref={setNav}
 			aria-label={label}
-			onPointerLeave={() => setHovered(null)}
-			className="-mb-px flex min-w-0 basis-full overflow-x-auto [scrollbar-width:none] sm:flex-1 sm:basis-auto"
+			{...hover.handlers}
+			className="relative -mb-px flex min-w-0 basis-full overflow-x-auto [scrollbar-width:none] sm:flex-1 sm:basis-auto"
 		>
-			<TabHoverContext value={value}>{children}</TabHoverContext>
+			<Glider state={hoverFill} inset={[2, 6]} className="bg-brand/[0.07] rounded-lg" />
+			<Glider state={hoverBar} shape="underline" inset={8} className="bg-brand/35 rounded-full" />
+			<Glider state={current} shape="underline" inset={8} className="bg-brand rounded-full" />
+			{children}
 		</nav>
 	);
 }
 
-/**
- * One tab in the header's second row. The active tab carries the accent
- * underline, which glides to whichever tab you open; under the pointer a soft
- * highlight and a faint bar slide from tab to tab, so you can see where a
- * click will land before you make it.
- */
+/** One tab in the header's second row. */
 export function HeaderTab({ href, icon, active, children }: { href: string; icon?: React.ReactNode; active: boolean; children: React.ReactNode }) {
-	const reduce = useReducedMotion();
-	const spring = reduce ? INSTANT : GLIDE;
-	const { hovered, setHovered } = use(TabHoverContext);
-	const isHovered = hovered === href;
 	return (
 		<Link
 			href={href as Route}
 			aria-current={active ? "page" : undefined}
-			onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(href)}
-			onFocus={() => setHovered(href)}
-			onBlur={() => setHovered(null)}
 			className={cn(
-				"relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-label whitespace-nowrap outline-none transition-colors duration-(--dur-fast) [&_svg]:relative [&_svg]:size-4",
-				active ? "text-brand-ink [&_svg]:text-brand font-semibold" : "text-muted-foreground [&_svg]:opacity-80",
-				isHovered && "text-foreground",
+				"group relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-label whitespace-nowrap outline-none focus-visible:shadow-[inset_var(--focus-ring)] [&_svg]:size-4",
+				active ? "text-brand-ink [&_svg]:text-brand font-semibold" : "text-muted-foreground hover:text-foreground [&_svg]:opacity-80",
 			)}
 		>
-			{isHovered && (
-				<motion.span
-					layoutId="header-tab-hover"
-					aria-hidden
-					className="absolute inset-x-0.5 inset-y-1.5 rounded-lg bg-brand/[0.07]"
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ layout: spring, opacity: { duration: 0.12 } }}
-				/>
-			)}
-			{isHovered && !active && (
-				<motion.span
-					layoutId="header-tab-hover-bar"
-					aria-hidden
-					className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand/35"
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ layout: spring, opacity: { duration: 0.12 } }}
-				/>
-			)}
-			<span className="relative inline-flex items-center gap-1.5">
+			<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active:scale-[0.97]">
 				{icon}
 				{children}
 			</span>
-			{/* One underline for the whole row: it glides to the tab you open. */}
-			{active && (
-				<motion.span layoutId="header-tab-underline" aria-hidden className="bg-brand absolute inset-x-2 bottom-0 h-0.5 rounded-full" transition={spring} />
-			)}
 		</Link>
 	);
 }

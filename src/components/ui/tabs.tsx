@@ -2,10 +2,9 @@
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { cva, type VariantProps } from "class-variance-authority";
-import { motion, useReducedMotion } from "motion/react";
-import { createContext, use, useId, useState } from "react";
+import { useCallback, useState } from "react";
 
-import { GLIDE, INSTANT } from "@/lib/motion";
+import { Glider, useGlide, useHoverTarget } from "@/components/glider";
 import { cn } from "@/lib/utils";
 
 function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
@@ -34,78 +33,60 @@ const tabsListVariants = cva(
 	},
 );
 
-/** Shared by a list's tabs so one pill (and one hover pill) can travel between them. */
-const TabsListContext = createContext<{ id: string; variant: "default" | "line"; hovered: string | null; setHovered: (v: string | null) => void }>({
-	id: "",
-	variant: "default",
-	hovered: null,
-	setHovered: () => {},
-});
+const isSelected = (el: Element) => el.getAttribute("aria-selected") === "true";
+const pickSelected = (c: HTMLElement) => c.querySelector('[role="tab"][aria-selected="true"]');
 
 /**
  * The selected tab is marked by one raised pill (an accent underline in the
- * `line` variant) that glides between tabs on the same spring as Segmented,
- * with a faint hover pill following the pointer.
+ * `line` variant) that glides between tabs, with a faint hover highlight that
+ * follows the pointer. Both are single persistent elements (see Glider), so
+ * nothing flickers as they cross the labels.
  */
 function TabsList({ className, variant = "default", children, ...props }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
-	const id = useId();
-	const [hovered, setHovered] = useState<string | null>(null);
+	const [list, setList] = useState<HTMLDivElement | null>(null);
+	const pill = useGlide(list, pickSelected);
+	const hover = useHoverTarget(
+		'[role="tab"]',
+		useCallback((el: Element) => variant !== "line" && isSelected(el), [variant]),
+	);
+	const hoverBox = useGlide(list, hover.pick);
 	return (
-		<TabsListContext value={{ id, variant: variant ?? "default", hovered, setHovered }}>
-			<TabsPrimitive.List
-				data-slot="tabs-list"
-				data-variant={variant}
-				onPointerLeave={() => setHovered(null)}
-				className={cn("relative", tabsListVariants({ variant }), className)}
-				{...props}
-			>
-				{children}
-			</TabsPrimitive.List>
-		</TabsListContext>
+		<TabsPrimitive.List
+			ref={setList}
+			data-slot="tabs-list"
+			data-variant={variant}
+			{...hover.handlers}
+			className={cn("relative", tabsListVariants({ variant }), className)}
+			{...props}
+		>
+			{variant === "line" ? (
+				<>
+					<Glider state={hoverBox} shape="underline" inset={4} className="bg-brand/30 rounded-full" />
+					<Glider state={pill} shape="underline" inset={4} className="bg-brand rounded-full" />
+				</>
+			) : (
+				<>
+					<Glider state={hoverBox} className="rounded-[7px] bg-white/55" />
+					<Glider state={pill} className="pill rounded-[7px]" />
+				</>
+			)}
+			{children}
+		</TabsPrimitive.List>
 	);
 }
 
-function TabsTrigger({ className, value, children, ...props }: TabsPrimitive.Tab.Props) {
-	const { id, variant, hovered, setHovered } = use(TabsListContext);
-	const reduce = useReducedMotion();
-	const spring = reduce ? INSTANT : GLIDE;
-	const key = String(value);
+function TabsTrigger({ className, children, ...props }: TabsPrimitive.Tab.Props) {
 	return (
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
-			value={value}
-			onPointerEnter={() => setHovered(key)}
 			className={cn(
-				"group/tab relative inline-flex h-full flex-1 items-center justify-center rounded-[7px] border border-transparent px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap text-foreground/60 outline-none transition-colors duration-(--dur-fast) group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:shadow-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-brand-ink [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:[&_svg]:text-brand",
+				"group/tab relative inline-flex h-full flex-1 items-center justify-center rounded-[7px] border border-transparent px-2.5 py-0.5 text-label whitespace-nowrap text-foreground/60 outline-none group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:shadow-[var(--focus-ring)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-brand-ink [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-active:[&_svg]:text-brand",
 				className,
-			)}
-			render={(renderProps, state) => (
-				<button {...renderProps}>
-					{variant === "default" && hovered === key && !state.active && (
-						<motion.span
-							layoutId={`${id}-hover`}
-							aria-hidden
-							className="absolute inset-0 rounded-[7px] bg-white/55"
-							initial={{ opacity: 0 }}
-							animate={{ opacity: 1 }}
-							transition={{ layout: spring, opacity: { duration: 0.12 } }}
-						/>
-					)}
-					{state.active &&
-						(variant === "line" ? (
-							<motion.span layoutId={`${id}-pill`} aria-hidden className="bg-primary absolute inset-x-1 bottom-[-5px] h-0.5 rounded-full" transition={spring} />
-						) : (
-							<motion.span layoutId={`${id}-pill`} aria-hidden className="pill absolute inset-0 rounded-[7px]" transition={spring} />
-						))}
-					{/* Shrinks on press; kept off the button, whose box the pill measures. */}
-					<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active/tab:scale-[0.96]">
-						{renderProps.children}
-					</span>
-				</button>
 			)}
 			{...props}
 		>
-			{children}
+			{/* Shrinks on press; kept off the tab, whose box the pill measures. */}
+			<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active/tab:scale-[0.96]">{children}</span>
 		</TabsPrimitive.Tab>
 	);
 }

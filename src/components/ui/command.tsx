@@ -1,23 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Command as CommandPrimitive, useCommandState } from "cmdk";
-import { motion, useReducedMotion } from "motion/react";
+import { Command as CommandPrimitive } from "cmdk";
 
+import { Glider, useGlide } from "@/components/glider";
 import { cn } from "@/lib/utils";
-import { GLIDE, INSTANT } from "@/lib/motion";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchIcon, CheckIcon } from "lucide-react";
 
-/** One id per list, so its highlight can glide from item to item. */
-const CommandIdContext = React.createContext("");
-
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
-	return (
-		<CommandIdContext value={React.useId()}>
-			<CommandPrimitive data-slot="command" className={cn("flex size-full flex-col overflow-hidden text-popover-foreground", className)} {...props} />
-		</CommandIdContext>
-	);
+	return <CommandPrimitive data-slot="command" className={cn("flex size-full flex-col overflow-hidden text-popover-foreground", className)} {...props} />;
 }
 
 function CommandDialog({
@@ -64,13 +56,22 @@ function CommandInput({ className, ...props }: React.ComponentProps<typeof Comma
 	);
 }
 
-function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+const pickHighlighted = (c: HTMLElement) => c.querySelector('[cmdk-item][data-selected="true"]');
+
+/** The scrolling list. One accent-tinted highlight glides to the row the pointer or arrow keys land on. */
+function CommandList({ className, children, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
+	const [list, setList] = React.useState<HTMLDivElement | null>(null);
+	const highlight = useGlide(list, pickHighlighted);
 	return (
 		<CommandPrimitive.List
+			ref={setList}
 			data-slot="command-list"
-			className={cn("max-h-72 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none [scrollbar-width:thin]", className)}
+			className={cn("relative max-h-72 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none [scrollbar-width:thin]", className)}
 			{...props}
-		/>
+		>
+			<Glider state={highlight} className="bg-brand/[0.13] rounded-[8px]" />
+			{children}
+		</CommandPrimitive.List>
 	);
 }
 
@@ -97,35 +98,17 @@ function CommandSeparator({ className, ...props }: React.ComponentProps<typeof C
 	return <CommandPrimitive.Separator data-slot="command-separator" className={cn("-mx-1.5 my-1 h-px bg-black/[0.07]", className)} {...props} />;
 }
 
-/**
- * A row. The highlighted row is marked by one accent-tinted fill that glides
- * to whichever row the pointer or arrow keys land on; a ticked row's check
- * pops in.
- */
-function CommandItem({ className, children, value, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
-	const listId = React.use(CommandIdContext);
-	const reduce = useReducedMotion();
-	const highlighted = useCommandState((state) => value !== undefined && state.value === value);
+/** A row; the list's glider marks the highlighted one. A ticked row's check pops in. */
+function CommandItem({ className, children, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
 	return (
 		<CommandPrimitive.Item
 			data-slot="command-item"
-			value={value}
 			className={cn(
 				"group/command-item relative flex min-h-8 cursor-default items-center gap-2 rounded-[8px] px-2 py-1 text-[13.5px] outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-45 data-selected:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-				// Rows without a value can't be tracked for the gliding fill: they fill in place.
-				value === undefined && "data-selected:bg-accent",
 				className,
 			)}
 			{...props}
 		>
-			{highlighted && (
-				<motion.span
-					layoutId={`${listId}-highlight`}
-					aria-hidden
-					className="bg-accent absolute inset-0 rounded-[8px]"
-					transition={reduce ? INSTANT : { ...GLIDE, stiffness: 700 }}
-				/>
-			)}
 			<span className="relative flex min-w-0 flex-1 items-center gap-2">{children}</span>
 			<CheckIcon className="text-brand relative ml-auto hidden size-4 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:block group-data-[checked=true]/command-item:animate-[check-pop_280ms_var(--ease-out)]" />
 		</CommandPrimitive.Item>

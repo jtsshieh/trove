@@ -1,9 +1,8 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
-import { GLIDE, INSTANT } from "@/lib/motion";
+import { Glider, useGlide, useHoverTarget } from "@/components/glider";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -32,11 +31,17 @@ export function Segmented<T extends string>({
 	className?: string;
 	label?: string;
 }) {
-	const id = useId();
-	const reduce = useReducedMotion();
+	const [group, setGroup] = useState<HTMLDivElement | null>(null);
 	const refs = useRef<(HTMLButtonElement | null)[]>([]);
-	const [hover, setHover] = useState<T | null>(null);
-	const spring = reduce ? INSTANT : GLIDE;
+	const pill = useGlide(
+		group,
+		useCallback((c: HTMLElement) => c.querySelector('[aria-checked="true"]'), []),
+	);
+	const hover = useHoverTarget(
+		"[role=radio]",
+		useCallback((el: Element) => el.getAttribute("aria-checked") === "true", []),
+	);
+	const hoverBox = useGlide(group, hover.pick);
 
 	const move = (from: number, dir: 1 | -1) => {
 		const n = (from + dir + options.length) % options.length;
@@ -46,11 +51,14 @@ export function Segmented<T extends string>({
 
 	return (
 		<div
+			ref={setGroup}
 			role="radiogroup"
 			aria-label={label}
-			onPointerLeave={() => setHover(null)}
+			{...hover.handlers}
 			className={cn("recessed relative inline-flex h-8 items-center gap-0.5 rounded-(--control-radius) p-[2px]", className)}
 		>
+			<Glider state={hoverBox} className="rounded-[7px] bg-white/55" />
+			<Glider state={pill} className="pill rounded-[7px]" />
 			{options.map((option, i) => {
 				const active = option.value === value;
 				return (
@@ -66,7 +74,6 @@ export function Segmented<T extends string>({
 						tabIndex={active ? 0 : -1}
 						title={option.title}
 						onClick={() => onValueChange(option.value)}
-						onPointerEnter={() => setHover(option.value)}
 						onKeyDown={(e) => {
 							if (e.key === "ArrowRight" || e.key === "ArrowDown") {
 								e.preventDefault();
@@ -77,22 +84,10 @@ export function Segmented<T extends string>({
 							}
 						}}
 						className={cn(
-							"group relative inline-flex h-full items-center rounded-[7px] px-2.5 text-[13px] font-medium outline-none transition-colors duration-[var(--dur-fast)] focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4 [&_svg]:transition-colors",
+							"group relative inline-flex h-full items-center rounded-[7px] px-2.5 text-[13px] font-medium outline-none focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4",
 							active ? "text-brand-ink [&_svg]:text-brand" : "text-muted-foreground hover:text-foreground",
 						)}
 					>
-						{hover === option.value && !active && (
-							<motion.span
-								layoutId={`${id}-hover`}
-								aria-hidden
-								className="absolute inset-0 rounded-[7px] bg-white/55"
-								initial={{ opacity: 0 }}
-								animate={{ opacity: 1 }}
-								exit={{ opacity: 0 }}
-								transition={{ layout: spring, opacity: { duration: 0.12 } }}
-							/>
-						)}
-						{active && <motion.span layoutId={`${id}-pill`} aria-hidden className="pill absolute inset-0 rounded-[7px]" transition={spring} />}
 						{/* Shrinks on press. Kept off the button itself, whose box the pills measure. */}
 						<span className="relative inline-flex items-center gap-1.5 transition-transform duration-(--dur-fast) group-active:scale-[0.96]">
 							{option.icon}

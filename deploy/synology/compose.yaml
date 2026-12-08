@@ -10,7 +10,9 @@ services:
     image: ghcr.io/jtsshieh/trove:latest
     container_name: trove-app
     restart: unless-stopped
-    env_file: .env
+    # ${ENV_FILE} lets the updater point at its own mount (/deploy/.env): compose
+    # resolves a relative path against the NAS folder, which it can't see.
+    env_file: ${ENV_FILE:-.env}
     environment:
       - TZ=America/New_York
     ports:
@@ -50,6 +52,7 @@ services:
       - GHCR_USER=${GHCR_USER:-}
       - GHCR_TOKEN=${GHCR_TOKEN:-}
       - INTERVAL=300
+      - ENV_FILE=/deploy/.env
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - .:/deploy:ro

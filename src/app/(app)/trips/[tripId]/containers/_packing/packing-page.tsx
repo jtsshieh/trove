@@ -20,7 +20,6 @@ export function PackingPage({ tripId }: { tripId: string }) {
 		<>
 			<TripPageHeader
 				title="Pack containers"
-				description="Check off each item as it goes into its container."
 				actions={
 					<Suspense fallback={null}>
 						<ContainerPackingActionsData tripId={tripId} />

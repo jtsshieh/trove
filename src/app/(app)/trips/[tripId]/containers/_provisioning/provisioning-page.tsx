@@ -20,7 +20,6 @@ export function ProvisioningPage({ tripId }: { tripId: string }) {
 		<>
 			<TripPageHeader
 				title="Containers"
-				description="Sort every provisioned item into the bags and cubes you’re bringing."
 				actions={
 					<Suspense fallback={<HeaderActionsSkeleton />}>
 						<ContainerBoardActionsData tripId={tripId} />

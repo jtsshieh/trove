@@ -23,7 +23,6 @@ export default async function EssentialsPage(props: { params: Promise<{ tripId: 
 		<>
 			<TripPageHeader
 				title="Essentials"
-				description="Grouped by type. Drop items into a sub-group, or import a premade group."
 				actions={
 					<Suspense fallback={<HeaderActionsSkeleton />}>
 						<EssentialsBoardActionsData tripId={tripId} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Backpack, GripVertical, X } from "lucide-react";
+import { Backpack, X } from "lucide-react";
 import { TShirt } from "@phosphor-icons/react";
 
 import { Sortable } from "@/components/dnd";
@@ -48,25 +48,16 @@ export function ProvisionTile({
 					ref={ref}
 					data-drop-target={isDropTarget || undefined}
 					className={cn(
-						"group/tile relative flex items-center gap-1 rounded-lg bg-card p-1.5 pr-2.5 ring-1 ring-foreground/10",
-						"transition-shadow duration-[var(--dur-fast)] ease-[var(--ease-out)] hover-hover:hover:ring-foreground/20",
-						isDragging && "opacity-50",
-						isDropTarget && "bg-brand-subtle",
+						"group/tile raised relative flex cursor-grab items-center gap-1 rounded-xl p-1 pr-2 active:cursor-grabbing active:scale-[0.98]",
+						"transition-[box-shadow,transform,opacity] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:shadow-[var(--shadow-raised-hover)]",
+						isDragging && "opacity-40",
+						isDropTarget && "shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 					)}
 				>
-					<span
-						aria-hidden
-						className={cn(
-							"flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60",
-							"transition-colors duration-[var(--dur-fast)] hover-hover:hover:text-muted-foreground active:cursor-grabbing",
-						)}
-					>
-						<GripVertical className="size-4" />
-					</span>
 					<ItemDisplay
 						name={item.name}
 						imageKey={item.imageKey}
-						size="panel"
+						size="chip"
 						fallbackIcon={item.type === "clothing" ? <TShirt className="size-1/2 opacity-40" /> : <Backpack className="size-1/2 opacity-40" />}
 						className="min-w-0 flex-1"
 					/>

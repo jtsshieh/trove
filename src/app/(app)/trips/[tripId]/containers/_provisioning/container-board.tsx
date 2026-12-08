@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ItemDisplay } from "@/components/ui/item-display";
-import { Progress } from "@/components/ui/progress";
 import { ContainerType } from "@/generated/prisma/enums";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
@@ -353,31 +352,30 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_1fr] lg:items-start">
-				<div className="flex flex-col gap-4 lg:sticky lg:top-4">
+			<div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_1fr] lg:items-start lg:gap-6">
+				<div className="flex flex-col gap-3 lg:sticky lg:top-0">
 					<UnassignedPool reps={poolReps} countById={countById} />
 					<ContainerlessCard tripId={tripId} reps={containerlessReps} countById={countById} onUnpack={unpack} />
 				</div>
 				<div className="flex flex-col gap-3">
 					<div className="flex items-center justify-between gap-3 px-0.5">
-						<p className="text-sm font-medium">
+						<h2 className="text-heading">
 							Containers
-							<span className="text-muted-foreground ml-2 tabular-nums">
-								{packed}/{total} placed
+							<span className="text-meta text-muted-foreground ml-2 font-normal tabular-nums">
+								{packed}/{total} items placed
 							</span>
-						</p>
-						<div className="w-40">
-							<Progress value={total ? (packed / total) * 100 : 0} />
+						</h2>
+						<div className="recessed h-1.5 w-32 overflow-hidden rounded-full sm:w-40">
+							<div
+								className="bg-brand h-full rounded-full transition-[width] duration-(--dur-drawer) ease-(--ease-out)"
+								style={{ width: `${total ? (packed / total) * 100 : 0}%` }}
+							/>
 						</div>
 					</div>
 					{containers.length === 0 ? (
-						<EmptyState
-							icon={<Package />}
-							title="No containers on this trip yet"
-							description="Add a bag or packing cube to start sorting your provisions into it."
-						/>
+						<EmptyState icon={<Package />} title="No containers yet" description="Add a bag or packing cube to sort into." />
 					) : (
-						<DropZone zone={cardsZone(tripId)} accepts={["container"]} className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+						<DropZone zone={cardsZone(tripId)} accepts={["container"]} className="grid grid-cols-1 gap-3 xl:grid-cols-2">
 							{cards.map((card, i) => {
 								const cp = cpById.get(card.id);
 								if (!cp) return null;
@@ -436,7 +434,7 @@ function StackedTile({
 			{count > 1 && (
 				<span
 					data-testid={countTestId}
-					className="bg-brand text-brand-foreground pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums shadow-sm"
+					className="bg-brand text-brand-foreground text-eyebrow pointer-events-none absolute top-1 right-1 z-10 rounded-full px-1.5 py-0.5 tabular-nums shadow-sm"
 					title={`${count} units`}
 				>
 					×{count}
@@ -449,26 +447,21 @@ function StackedTile({
 function UnassignedPool({ reps, countById }: { reps: FlatItem[]; countById: Map<string, number> }) {
 	return (
 		<aside data-testid="pool">
-			<div className="bg-panel text-panel-foreground ring-foreground/5 flex flex-col gap-3 rounded-xl p-3 ring-1">
+			<div className="card-surface flex flex-col gap-2 rounded-2xl p-3">
 				<div className="flex items-center justify-between px-1">
-					<h2 className="text-sm font-semibold">Unassigned</h2>
-					<span className="text-muted-foreground text-xs tabular-nums">{reps.length}</span>
+					<h2 className="text-heading">Unassigned</h2>
+					<span className="text-meta text-muted-foreground tabular-nums">{reps.length}</span>
 				</div>
 				<DropZone
 					zone={POOL_ZONE}
 					accepts={["clothing", "essential"]}
 					className={cn(
-						"flex min-h-32 flex-col gap-1.5 rounded-lg p-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-						"data-[drop-target]:bg-brand-subtle",
+						"flex min-h-24 flex-col gap-1.5 rounded-xl p-1 transition-colors duration-(--dur-fast) ease-(--ease-out)",
+						"data-[drop-target]:bg-accent",
 					)}
 				>
 					{reps.length === 0 ? (
-						<EmptyState
-							icon={<Inbox />}
-							title="Everything is packed"
-							description="Drag a provision here to pull it back out of a container."
-							className="border-none bg-transparent py-8"
-						/>
+						<EmptyState icon={<Inbox />} title="Everything has a place" className="border-none bg-transparent py-8" />
 					) : (
 						reps.map((rep, i) => (
 							<StackedTile
@@ -508,29 +501,26 @@ function ContainerlessCard({
 				zone={zone}
 				accepts={["clothing", "essential"]}
 				className={cn(
-					"bg-card ring-foreground/10 flex flex-col gap-2 rounded-xl p-3 ring-1 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"card-surface flex flex-col gap-2 rounded-2xl p-3 transition-[background-color,box-shadow] duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-accent data-[drop-target]:shadow-[var(--shadow-card-hover),0_0_0_1.5px_var(--brand)]",
 				)}
 			>
 				<div className="flex items-center gap-2.5">
-					<span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-						<Luggage className="size-1/2 opacity-60" />
+					<span className="app-glyph text-brand flex size-9 shrink-0 items-center justify-center rounded-lg">
+						<Luggage className="size-4.5" />
 					</span>
 					<div className="min-w-0 flex-1">
-						<p className="text-sm font-medium">Pack directly into luggage</p>
-						<p className="text-muted-foreground text-xs">
+						<p className="text-heading">Straight into a suitcase</p>
+						<p className="text-meta text-muted-foreground">
 							No container · {reps.length} item{reps.length === 1 ? "" : "s"}
 						</p>
 					</div>
 				</div>
 				<div className="flex min-h-12 flex-col gap-1.5">
 					{reps.length === 0 ? (
-						<EmptyState
-							icon={<Luggage />}
-							title="Drag items here"
-							description="They’ll be packed straight into a suitcase, no container needed."
-							className="flex-1 border-none bg-transparent py-4"
-						/>
+						<p className="text-meta text-muted-foreground border-brand/20 flex min-h-12 items-center justify-center rounded-xl border border-dashed">
+							Drop items here
+						</p>
 					) : (
 						reps.map((rep, i) => (
 							<StackedTile
@@ -588,7 +578,7 @@ function ContainerCard({
 			ref={dragRef}
 			data-testid="container-card"
 			data-name={name}
-			className={cn("bg-card ring-foreground/10 flex h-full flex-col gap-3 rounded-xl p-3 ring-1", isDragging && "opacity-50")}
+			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "opacity-40")}
 		>
 			<div className="flex items-center gap-2">
 				<span
@@ -604,7 +594,7 @@ function ContainerCard({
 					imageKey={imageKey}
 					size="chip"
 					fallbackIcon={<Package className="size-1/2 opacity-40" />}
-					className="min-w-0 flex-1 [&_span:first-child]:font-medium"
+					className="min-w-0 flex-1 [&_span:first-child]:text-heading"
 					meta={
 						<span className="inline-flex items-center gap-1">
 							{isClothes ? <TShirt className="size-3" /> : <Backpack className="size-3" />}
@@ -618,16 +608,15 @@ function ContainerCard({
 				zone={zone}
 				accepts={[accept]}
 				className={cn(
-					"flex min-h-20 flex-1 flex-col gap-1.5 rounded-lg transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]",
-					"data-[drop-target]:bg-brand-subtle",
+					"flex min-h-16 flex-1 flex-col gap-1.5 rounded-xl transition-colors duration-(--dur-fast) ease-(--ease-out)",
+					"data-[drop-target]:bg-accent",
 				)}
 			>
 				{items.length === 0 ? (
-					<EmptyState
-						icon={isClothes ? <TShirt /> : <Backpack />}
-						title={`Drag ${isClothes ? "clothing" : "essentials"} here`}
-						className="flex-1 border-none bg-transparent py-6"
-					/>
+					<p className="text-meta text-muted-foreground border-brand/20 flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed py-5 [&_svg]:size-4 [&_svg]:opacity-60">
+						{isClothes ? <TShirt /> : <Backpack />}
+						Drop {isClothes ? "clothing" : "essentials"} here
+					</p>
 				) : (
 					items.map((it, i) => <StackedTile key={it.id} item={it} index={i} zone={zone} count={countById.get(it.id) ?? 1} onRemove={() => onUnpack(it)} />)
 				)}
@@ -668,9 +657,7 @@ function RemoveContainerButton({ tripId, containerProvisionId, name }: { tripId:
 			<DialogContent className="sm:max-w-sm">
 				<DialogHeader>
 					<DialogTitle>Remove {name}?</DialogTitle>
-					<DialogDescription>
-						This takes the container off this trip and returns its items to the Unassigned pool. The container itself is not deleted.
-					</DialogDescription>
+					<DialogDescription>Its items go back to Unassigned. The container stays in your closet.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter showCloseButton>
 					<Button type="button" variant="destructive" loading={remove.isPending} onClick={onConfirm}>

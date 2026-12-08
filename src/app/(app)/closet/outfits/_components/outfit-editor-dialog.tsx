@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { PieceThumb } from "@/app/(app)/closet/clothing/_components/piece-thumb";
 import type { ClothingTypeWithClothes } from "@/app/(app)/closet/clothing/_data/api";
-import { Segmented } from "@/components/segmented";
+import { FilterChips } from "@/components/filter-chips";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -75,6 +75,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 	const [category, setCategory] = useState<Category>("all");
 	const [uploading, setUploading] = useState(false);
 	const uploadRef = useRef<HTMLInputElement>(null);
+	const searchRef = useRef<HTMLInputElement>(null);
 
 	// Seed the form whenever the dialog opens (or its target outfit changes).
 	const [seededFor, setSeededFor] = useState<{ open: boolean; outfit: typeof outfit } | null>(null);
@@ -181,7 +182,12 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-			<DialogContent className="flex h-[min(92dvh,780px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl" data-testid="outfit-editor">
+			<DialogContent
+				className="flex h-[min(92dvh,780px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+				data-testid="outfit-editor"
+				// Land in search with a keyboard/mouse; on touch, don't summon the keyboard.
+				initialFocus={() => (window.matchMedia("(pointer: coarse)").matches ? false : searchRef.current)}
+			>
 				<header className="flex flex-col gap-1 border-b px-4 pt-4 pb-3 pr-12">
 					<DialogTitle className="text-eyebrow text-brand-ink">{isEdit ? "Edit outfit" : "New outfit"}</DialogTitle>
 					<DialogDescription className="sr-only">Pick pieces from your wardrobe; the name is optional.</DialogDescription>
@@ -209,12 +215,16 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 									className="pl-8"
 								/>
 							</div>
-							<Segmented
+							<FilterChips
 								label="Category"
 								value={category}
 								onValueChange={setCategory}
-								className="max-w-full overflow-x-auto"
-								options={CATEGORIES.filter((c) => c.value === "all" || counts[c.value] > 0).map((c) => ({ value: c.value, label: c.label }))}
+								className="w-full sm:w-auto"
+								options={CATEGORIES.filter((c) => c.value === "all" || counts[c.value] > 0).map((c) => ({
+									value: c.value,
+									label: c.label,
+									count: counts[c.value],
+								}))}
 							/>
 						</div>
 						<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">

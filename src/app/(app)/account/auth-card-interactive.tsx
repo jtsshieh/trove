@@ -2,16 +2,14 @@
 
 import { WebAuthnError, browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { format, formatRelative } from "date-fns";
-import { AlertCircle, Pencil, Trash } from "lucide-react";
+import { AlertCircle, KeyRound, Pencil, Trash } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { FormEvent, useEffect, useState, useTransition } from "react";
 
 import aaguids from "@/app/(auth)/_data/aaguids.json";
 import { renamePasskeySchema } from "@/app/(auth)/_data/schemas";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -19,6 +17,7 @@ import { toast } from "sonner";
 
 import { deletePasskey, getRegistrationOptions, renamePasskey, verifyRegistration } from "./_data/api";
 import type { PasskeyDTO } from "./_data/fetchers";
+import { SettingsSection } from "./_components/settings";
 
 export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 	const [isPending, startTransition] = useTransition();
@@ -70,60 +69,61 @@ export function AuthCardInteractive({ passkeys }: { passkeys: PasskeyDTO[] }) {
 		});
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Passkeys</CardTitle>
-				<CardDescription>Add a passkey to ease signing into your account.</CardDescription>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-2">
-				{error !== "" && (
-					<Alert variant="destructive">
-						<AlertCircle className="h-4 w-4" />
-						<AlertDescription>{error}</AlertDescription>
-					</Alert>
-				)}
-				{passkeys.length > 0 ? (
-					<div className="mb-4 flex flex-col gap-2">
-						{passkeys.map((passkey) => (
-							<PasskeyRow passkey={passkey} key={passkey.id} />
-						))}
-					</div>
-				) : (
-					<p className="text-netural-500 mb-2">You have no passkeys. Register one by clicking the button below.</p>
-				)}
-				<div>
-					<Button onClick={createPasskey} loading={isPending} {...(typeof window !== "undefined" && !browserSupportsWebAuthn() && { disabled: true })}>
-						Create Passkey
-					</Button>
+		<SettingsSection title="Passkeys" description="Sign in with Face ID, Touch ID or a security key." index={3}>
+			{error !== "" && (
+				<div className="text-destructive bg-destructive/[0.06] text-label flex items-center gap-2 px-4 py-2.5">
+					<AlertCircle className="size-4 shrink-0" />
+					{error}
 				</div>
-			</CardContent>
-		</Card>
+			)}
+			{passkeys.map((passkey) => (
+				<PasskeyRow passkey={passkey} key={passkey.id} />
+			))}
+			<div className="flex items-center justify-between gap-3 px-4 py-3 not-first:border-t not-first:border-black/[0.06]">
+				<p className="text-meta text-muted-foreground">{passkeys.length === 0 ? "No passkeys yet." : `${passkeys.length} saved`}</p>
+				<Button
+					variant="outline"
+					onClick={createPasskey}
+					loading={isPending}
+					{...(typeof window !== "undefined" && !browserSupportsWebAuthn() && { disabled: true })}
+				>
+					{!isPending && <KeyRound />} Add passkey
+				</Button>
+			</div>
+		</SettingsSection>
 	);
 }
 
 function PasskeyRow({ passkey }: { passkey: PasskeyDTO }) {
 	const [now] = useState(() => new Date());
 	return (
-		<div className="flex flex-row items-center gap-2 rounded-lg border p-3">
-			{"icon_light" in aaguids[passkey.aaguid as keyof typeof aaguids] && (
+		<div className="group/passkey flex items-center gap-3 px-4 py-3 not-first:border-t not-first:border-black/[0.06]">
+			{"icon_light" in aaguids[passkey.aaguid as keyof typeof aaguids] ? (
 				<Image
-					width={40}
-					height={40}
+					width={32}
+					height={32}
+					className="size-8 shrink-0 rounded-[9px]"
 					src={
 						// @ts-ignore
 						aaguids[passkey.aaguid as keyof typeof aaguids].icon_light
 					}
-					alt="passkey provider icon"
+					alt=""
 				/>
+			) : (
+				<span aria-hidden className="app-glyph text-brand inline-flex size-8 shrink-0 items-center justify-center rounded-[9px]">
+					<KeyRound className="size-4" />
+				</span>
 			)}
-			<div className="flex-1">
-				<p className="text-md">{passkey.name}</p>
-				<p className="text-sm text-neutral-500">
-					Created on: {format(passkey.createdAt, "LLL dd, y")} | Last used: {passkey.lastUsed ? formatRelative(passkey.lastUsed, now) : "Never"}
+			<div className="min-w-0 flex-1">
+				<p className="text-body truncate font-medium">{passkey.name}</p>
+				<p className="text-meta text-muted-foreground truncate">
+					Added {format(passkey.createdAt, "LLL d, y")} · {passkey.lastUsed ? `used ${formatRelative(passkey.lastUsed, now)}` : "never used"}
 				</p>
 			</div>
-			<EditPasskeyDialog passkey={passkey} />
-			<DeletePasskeyDialog passkey={passkey} />
+			<div className="flex shrink-0 items-center">
+				<EditPasskeyDialog passkey={passkey} />
+				<DeletePasskeyDialog passkey={passkey} />
+			</div>
 		</div>
 	);
 }
@@ -168,14 +168,14 @@ function EditPasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" variant="secondary" />}>
+			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`Rename ${passkey.name}`} title="Rename" />}>
 				<Pencil />
-			</DialogTrigger>{" "}
+			</DialogTrigger>
 			<DialogContent>
 				<Form {...form}>
-					<form onSubmit={onSubmit} className="space-y-8">
+					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Edit Passkey Name</DialogTitle>
+							<DialogTitle>Rename passkey</DialogTitle>
 						</DialogHeader>
 						<FormField
 							control={form.control}
@@ -183,14 +183,14 @@ function EditPasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 							render={({ field }) => (
 								<FormItem className="flex flex-col">
 									<FormLabel>Name</FormLabel>
-									<Input disabled={isPending} placeholder="Enter a name for this passkey" {...field} />
+									<Input disabled={isPending} placeholder="e.g. MacBook" {...field} />
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Save
 							</Button>
 						</DialogFooter>
 					</form>
@@ -217,16 +217,23 @@ function DeletePasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="destructive" size="icon" />}>
+			<DialogTrigger
+				render={
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						className="hover:text-destructive hover:bg-destructive/10"
+						aria-label={`Delete ${passkey.name}`}
+						title="Delete"
+					/>
+				}
+			>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete passkey</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to delete the passkey {passkey.name}? You will no longer be able to login with this passkey anymore. This action is
-						irreversible
-					</DialogDescription>
+					<DialogTitle>Delete {passkey.name}?</DialogTitle>
+					<DialogDescription>You won’t be able to sign in with it any more.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -239,7 +246,7 @@ function DeletePasskeyDialog({ passkey }: { passkey: PasskeyDTO }) {
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={isPending}>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

@@ -4,10 +4,8 @@ import { useRouter } from "next/navigation";
 import React, { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { VolumeUnitProvider, VolumeUnitToggle } from "@/components/volume-unit";
 import { ApiError } from "@/lib/api/errors";
 import type { VolumeUnit } from "@/generated/prisma/enums";
@@ -15,21 +13,17 @@ import { toast } from "sonner";
 
 import { changePassword, changeUsername, deleteUser } from "./_data/api";
 import type { UserDTO } from "./_data/fetchers";
+import { SettingsRow, SettingsSection } from "./_components/settings";
 
 export function PreferencesCard({ volumeUnit }: { volumeUnit: VolumeUnit }) {
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Preferences</CardTitle>
-				<CardDescription>Choose how volumes (bottle sizes, TSA liquids limits) are shown across your closet and trips.</CardDescription>
-			</CardHeader>
-			<CardContent className="flex items-center justify-between gap-4">
-				<Label>Volume unit</Label>
+		<SettingsSection title="Preferences" index={1}>
+			<SettingsRow label="Volume unit" description="Bottle sizes and the liquids limit.">
 				<VolumeUnitProvider initial={volumeUnit}>
 					<VolumeUnitToggle />
 				</VolumeUnitProvider>
-			</CardContent>
-		</Card>
+			</SettingsRow>
+		</SettingsSection>
 	);
 }
 
@@ -51,20 +45,26 @@ export function UsernameCard({ user }: { user: UserDTO }) {
 		});
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Username</CardTitle>
-				<CardDescription>Choose a unique username that'll serve as your credential for logging in.</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<Input disabled={isPending} className="max-w-[300px]" value={username} onChange={(e) => setUsername(e.target.value)} />
-			</CardContent>
-			<CardFooter className="flex justify-end bg-neutral-100 py-4">
-				<Button onClick={onSaveUsernameChange} loading={isPending}>
+		<SettingsSection title="Profile" index={0}>
+			<SettingsRow label="Username" description="What you sign in with." htmlFor="username">
+				<Input
+					id="username"
+					disabled={isPending}
+					className="w-full sm:w-52"
+					value={username}
+					onChange={(e) => setUsername(e.target.value)}
+					autoComplete="username"
+				/>
+				<Button
+					onClick={onSaveUsernameChange}
+					loading={isPending}
+					disabled={username.trim() === "" || username === user.username}
+					variant={username !== user.username ? "default" : "outline"}
+				>
 					Save
 				</Button>
-			</CardFooter>
-		</Card>
+			</SettingsRow>
+		</SettingsSection>
 	);
 }
 
@@ -96,61 +96,56 @@ export function PasswordCard() {
 		});
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Password</CardTitle>
-				<CardDescription>Change your account password.</CardDescription>
-			</CardHeader>
-			<CardContent className="flex max-w-sm flex-col gap-3">
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="current-password">Current password</Label>
-					<Input
-						id="current-password"
-						type="password"
-						value={current}
-						onChange={(e) => setCurrent(e.target.value)}
-						disabled={isPending}
-						autoComplete="current-password"
-					/>
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="new-password">New password</Label>
-					<Input id="new-password" type="password" value={next} onChange={(e) => setNext(e.target.value)} disabled={isPending} autoComplete="new-password" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<Label htmlFor="confirm-password">Confirm new password</Label>
-					<Input
-						id="confirm-password"
-						type="password"
-						value={confirm}
-						onChange={(e) => setConfirm(e.target.value)}
-						disabled={isPending}
-						autoComplete="new-password"
-					/>
-				</div>
-			</CardContent>
-			<CardFooter className="flex justify-end bg-neutral-100 py-4">
+		<SettingsSection title="Password" description="At least 8 characters." index={2}>
+			<SettingsRow label="Current password" htmlFor="current-password">
+				<Input
+					className="w-full sm:w-64"
+					id="current-password"
+					type="password"
+					value={current}
+					onChange={(e) => setCurrent(e.target.value)}
+					disabled={isPending}
+					autoComplete="current-password"
+				/>
+			</SettingsRow>
+			<SettingsRow label="New password" htmlFor="new-password">
+				<Input
+					className="w-full sm:w-64"
+					id="new-password"
+					type="password"
+					value={next}
+					onChange={(e) => setNext(e.target.value)}
+					disabled={isPending}
+					autoComplete="new-password"
+				/>
+			</SettingsRow>
+			<SettingsRow label="Confirm new password" htmlFor="confirm-password">
+				<Input
+					className="w-full sm:w-64"
+					id="confirm-password"
+					type="password"
+					value={confirm}
+					onChange={(e) => setConfirm(e.target.value)}
+					disabled={isPending}
+					autoComplete="new-password"
+				/>
+			</SettingsRow>
+			<div className="flex justify-end border-t border-black/[0.06] bg-black/[0.02] px-4 py-3">
 				<Button onClick={onSave} loading={isPending} disabled={!current || !next}>
 					Change password
 				</Button>
-			</CardFooter>
-		</Card>
+			</div>
+		</SettingsSection>
 	);
 }
 
 export function DeleteAccountCard() {
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Delete Account</CardTitle>
-				<CardDescription>
-					This account and all associated data including clothes, essentials, and trips will be permanently deleted. This action is irreversible.
-				</CardDescription>
-			</CardHeader>
-			<CardFooter className="mt-4 justify-end bg-red-100 py-4">
+		<SettingsSection title="Danger zone" tone="danger" index={4}>
+			<SettingsRow label="Delete account" description="Everything you own and every trip goes with it.">
 				<DeleteAccountDialog />
-			</CardFooter>
-		</Card>
+			</SettingsRow>
+		</SettingsSection>
 	);
 }
 
@@ -163,11 +158,8 @@ function DeleteAccountDialog() {
 			<DialogTrigger render={<Button variant="destructive" />}>Delete account</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Delete account</DialogTitle>
-					<DialogDescription>
-						Are you sure you want to your account? All associated data including clothing, essentials, and trips will be permanently deleted. This action is
-						irreversible.
-					</DialogDescription>
+					<DialogTitle>Delete your account?</DialogTitle>
+					<DialogDescription>Your clothing, bathroom, electronics, documents and trips are deleted for good. This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button

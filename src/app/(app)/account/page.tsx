@@ -12,9 +12,9 @@ export default async function UserSettingsPage() {
 
 	return (
 		<div className="flex w-full justify-center">
-			<div className="w-full max-w-screen-md">
+			<div className="w-full max-w-3xl">
 				<PageTitle>Account Settings</PageTitle>
-				<div className="flex w-full flex-col gap-4">
+				<div className="flex w-full flex-col gap-8 md:gap-10">
 					<UsernameCard user={user} />
 					<PreferencesCard volumeUnit={settings.volumeUnit} />
 					<PasswordCard />

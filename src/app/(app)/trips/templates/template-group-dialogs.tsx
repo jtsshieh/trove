@@ -98,7 +98,7 @@ export function CreateTemplateGroupDialog({ catalog }: { catalog: EssentialItemC
 			<DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-3xl" render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Create template</DialogTitle>
-					<DialogDescription>Bundle bathroom, electronics, and document items you always pack together.</DialogDescription>
+					<DialogDescription>Items you always pack together, ready to import into a trip.</DialogDescription>
 				</DialogHeader>
 				<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-hidden sm:flex-row">
 					<div className="flex shrink-0 flex-col gap-4 sm:w-60">
@@ -111,10 +111,6 @@ export function CreateTemplateGroupDialog({ catalog }: { catalog: EssentialItemC
 								placeholder="Enter a name for this template"
 								onChange={(e) => setName(e.target.value)}
 							/>
-						</div>
-						<div className="flex flex-col gap-1">
-							<Label>Items</Label>
-							<p className="text-muted-foreground text-xs">Pick any mix of bathroom, electronics, and documents.</p>
 						</div>
 					</div>
 					<div className="flex min-h-0 flex-1 flex-col">
@@ -192,7 +188,7 @@ export function EditTemplateGroupDialog({ group, catalog }: { group: EssentialGr
 				setOpen(newOpen);
 			}}
 		>
-			<DialogTrigger render={<Button variant="secondary" />}>Edit</DialogTrigger>
+			<DialogTrigger render={<Button variant="outline" size="sm" />}>Edit</DialogTrigger>
 			<DialogContent className="flex max-h-[90vh] flex-col gap-4 overflow-hidden sm:max-w-3xl" render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Edit template</DialogTitle>
@@ -208,10 +204,6 @@ export function EditTemplateGroupDialog({ group, catalog }: { group: EssentialGr
 								placeholder="Enter a name for this template"
 								onChange={(e) => setName(e.target.value)}
 							/>
-						</div>
-						<div className="flex flex-col gap-1">
-							<Label>Items</Label>
-							<p className="text-muted-foreground text-xs">Pick any mix of bathroom, electronics, and documents.</p>
 						</div>
 					</div>
 					<div className="flex min-h-0 flex-1 flex-col">
@@ -256,13 +248,15 @@ export function DeleteTemplateGroupDialog({ group }: { group: EssentialGroupWith
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon" variant="destructive" />}>
+			<DialogTrigger
+				render={<Button size="icon-sm" variant="ghost" aria-label={`Delete ${group.name}`} className="text-muted-foreground hover:text-destructive" />}
+			>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
 					<DialogTitle>Delete template</DialogTitle>
-					<DialogDescription>Are you sure you want to delete {group.name}? This action is irreversible.</DialogDescription>
+					<DialogDescription>Delete {group.name}? Trips that imported it keep their items.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -275,7 +269,7 @@ export function DeleteTemplateGroupDialog({ group }: { group: EssentialGroupWith
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={isPending}>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

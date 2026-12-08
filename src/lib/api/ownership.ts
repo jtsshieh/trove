@@ -1,3 +1,4 @@
+import { EssentialKind } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db.server";
 
 import { ApiError } from "./errors";
@@ -107,5 +108,77 @@ export async function requireTripEssentialGroup(userId: string, id: string) {
 		include: { trip: true },
 	});
 	if (group?.trip.userId !== userId) throw NOT_FOUND("Trip essential group");
+	return group;
+}
+
+/** A polymorphic essentials item: which app it comes from and its id there. */
+export interface EssentialItemPick {
+	kind: EssentialKind;
+	itemId: string;
+}
+
+/**
+ * Keep only the picks whose polymorphic item the current user actually owns,
+ * preserving order. Each app is scoped by `userId`, so a pick survives iff its
+ * (kind, itemId) resolves to a user-owned bathroom variant / electronic / document / gear item.
+ */
+export async function ownedEssentialItemPicks<P extends EssentialItemPick>(userId: string, picks: readonly P[]): Promise<P[]> {
+	const byKind = {
+		[EssentialKind.Bathroom]: new Set<string>(),
+		[EssentialKind.Electronic]: new Set<string>(),
+		[EssentialKind.Document]: new Set<string>(),
+		[EssentialKind.Gear]: new Set<string>(),
+	};
+	for (const pick of picks) byKind[pick.kind].add(pick.itemId);
+
+	const [variants, electronics, documents, gear] = await Promise.all([
+		byKind.Bathroom.size
+			? prisma.bathroomVariant.findMany({
+					where: {
+						id: { in: [...byKind.Bathroom] },
+						product: { userId },
+					},
+					select: { id: true },
+				})
+			: Promise.resolve([]),
+		byKind.Electronic.size
+			? prisma.electronic.findMany({
+					where: { id: { in: [...byKind.Electronic] }, userId },
+					select: { id: true },
+				})
+			: Promise.resolve([]),
+		byKind.Document.size
+			? prisma.document.findMany({
+					where: { id: { in: [...byKind.Document] }, userId },
+					select: { id: true },
+				})
+			: Promise.resolve([]),
+		byKind.Gear.size
+			? prisma.gear.findMany({
+					where: { id: { in: [...byKind.Gear] }, userId },
+					select: { id: true },
+				})
+			: Promise.resolve([]),
+	]);
+
+	const owned = {
+		[EssentialKind.Bathroom]: new Set(variants.map((v) => v.id)),
+		[EssentialKind.Electronic]: new Set(electronics.map((e) => e.id)),
+		[EssentialKind.Document]: new Set(documents.map((d) => d.id)),
+		[EssentialKind.Gear]: new Set(gear.map((g) => g.id)),
+	};
+	return picks.filter((pick) => owned[pick.kind].has(pick.itemId));
+}
+
+/** Every pick must be the user's own item: 404s if any isn't. */
+export async function requireEssentialItems(userId: string, picks: readonly EssentialItemPick[]) {
+	const owned = await ownedEssentialItemPicks(userId, picks);
+	if (owned.length !== picks.length) throw NOT_FOUND("Essential item");
+}
+
+/** A sub-group on this trip (an id from another trip, or another user's, 404s). */
+export async function requireTripEssentialGroupOnTrip(tripId: string, id: string) {
+	const group = await prisma.tripEssentialGroup.findFirst({ where: { id, tripId } });
+	if (!group) throw NOT_FOUND("Trip essential group");
 	return group;
 }

@@ -1,4 +1,4 @@
-import { requireEssentialProvision, requireTrip, requireTripEssentialGroup } from "@/lib/api/ownership";
+import { requireEssentialItems, requireEssentialProvision, requireTrip, requireTripEssentialGroup, requireTripEssentialGroupOnTrip } from "@/lib/api/ownership";
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { ProvisionSection, type EssentialKind } from "@/generated/prisma/enums";
@@ -24,6 +24,8 @@ import type {
 /** Batch-add polymorphic items to a day or to the Universal section, optionally in a sub-group. */
 export async function createEssentialProvisions(userId: string, tripId: string, { items, section, day, tripEssentialGroupId }: CreateEssentialProvisionsInput) {
 	await requireTrip(userId, tripId);
+	await requireEssentialItems(userId, items);
+	if (tripEssentialGroupId) await requireTripEssentialGroupOnTrip(tripId, tripEssentialGroupId);
 
 	if (section === ProvisionSection.Day && !day) {
 		throw new ApiError(400, "A day is required for the Day section");
@@ -71,6 +73,7 @@ export async function changeEssentialProvisionDayOrder(userId: string, provision
 /** Move a provision into/out of a sub-group (within its app) + set its rank. */
 export async function moveEssentialProvision(userId: string, provisionId: string, { tripEssentialGroupId, dayOrder }: MoveEssentialProvisionInput) {
 	const provision = await requireEssentialProvision(userId, provisionId);
+	if (tripEssentialGroupId) await requireTripEssentialGroupOnTrip(provision.tripId, tripEssentialGroupId);
 
 	await prisma.essentialProvision.update({
 		where: { id: provisionId },
@@ -102,6 +105,7 @@ export async function createTripEssentialGroup(userId: string, tripId: string, {
 		where: { id: { in: provisionIds }, tripId },
 	});
 	if (owned !== provisionIds.length) throw new ApiError(404, "Essential provision not found");
+	await requireEssentialItems(userId, items);
 
 	const last = await prisma.tripEssentialGroup.findFirst({
 		where: { tripId },

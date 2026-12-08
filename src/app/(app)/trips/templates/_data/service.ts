@@ -1,9 +1,9 @@
 import { LexoRank } from "lexorank";
 
 import { ApiError } from "@/lib/api/errors";
+import { ownedEssentialItemPicks } from "@/lib/api/ownership";
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
-import { EssentialKind } from "@/generated/prisma/enums";
 
 import { essentialItemFk } from "../../[tripId]/_data/essential-item";
 import type { CreateEssentialGroupInput, EditEssentialGroupInput, EssentialItemPick } from "./schemas";
@@ -29,61 +29,8 @@ async function requireEssentialGroup(userId: string, id: string) {
 	return group;
 }
 
-/**
- * Keep only the picks whose polymorphic item the current user actually owns,
- * preserving order. Each app is scoped by `userId`, so a pick survives iff its
- * (kind, itemId) resolves to a user-owned bathroom variant / electronic / document / gear item.
- */
-async function ownedItemPicks(userId: string, picks: EssentialItemPick[]): Promise<EssentialItemPick[]> {
-	const byKind = {
-		[EssentialKind.Bathroom]: new Set<string>(),
-		[EssentialKind.Electronic]: new Set<string>(),
-		[EssentialKind.Document]: new Set<string>(),
-		[EssentialKind.Gear]: new Set<string>(),
-	};
-	for (const pick of picks) byKind[pick.kind].add(pick.itemId);
-
-	const [variants, electronics, documents, gear] = await Promise.all([
-		byKind.Bathroom.size
-			? prisma.bathroomVariant.findMany({
-					where: {
-						id: { in: [...byKind.Bathroom] },
-						product: { userId },
-					},
-					select: { id: true },
-				})
-			: Promise.resolve([]),
-		byKind.Electronic.size
-			? prisma.electronic.findMany({
-					where: { id: { in: [...byKind.Electronic] }, userId },
-					select: { id: true },
-				})
-			: Promise.resolve([]),
-		byKind.Document.size
-			? prisma.document.findMany({
-					where: { id: { in: [...byKind.Document] }, userId },
-					select: { id: true },
-				})
-			: Promise.resolve([]),
-		byKind.Gear.size
-			? prisma.gear.findMany({
-					where: { id: { in: [...byKind.Gear] }, userId },
-					select: { id: true },
-				})
-			: Promise.resolve([]),
-	]);
-
-	const owned = {
-		[EssentialKind.Bathroom]: new Set(variants.map((v) => v.id)),
-		[EssentialKind.Electronic]: new Set(electronics.map((e) => e.id)),
-		[EssentialKind.Document]: new Set(documents.map((d) => d.id)),
-		[EssentialKind.Gear]: new Set(gear.map((g) => g.id)),
-	};
-	return picks.filter((pick) => owned[pick.kind].has(pick.itemId));
-}
-
 export async function createEssentialGroup(userId: string, input: CreateEssentialGroupInput) {
-	const items = await ownedItemPicks(userId, input.items);
+	const items = await ownedEssentialItemPicks(userId, input.items);
 	if (items.length === 0) {
 		throw new ApiError(400, "No valid items selected");
 	}
@@ -115,7 +62,7 @@ export async function editEssentialGroup(userId: string, id: string, input: Edit
 
 	let items: EssentialItemPick[] | null = null;
 	if (input.items) {
-		items = await ownedItemPicks(userId, input.items);
+		items = await ownedEssentialItemPicks(userId, input.items);
 	}
 
 	await prisma.$transaction(async (tx) => {

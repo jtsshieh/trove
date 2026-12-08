@@ -108,7 +108,7 @@ export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; is
 			</PopoverTrigger>
 			<PopoverContent align="start" sideOffset={6} className="w-[340px] gap-0 p-1.5">
 				<div className="flex items-center gap-2 px-2 pt-1.5 pb-1">
-					<span className="bg-foreground text-background inline-flex size-5.5 items-center justify-center rounded-md text-[11px] font-bold">T</span>
+					<span aria-hidden className="trove-mark" />
 					<span className="font-bold">Trove</span>
 					<Link
 						href="/"

@@ -72,7 +72,10 @@ export function AppShell({
 						{app ? (
 							<AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} />
 						) : (
-							<span className="text-heading px-1 [font-size:16px] font-bold">Trove</span>
+							<span className="flex items-center gap-2 px-1">
+								<span aria-hidden className="trove-mark" />
+								<span className="text-heading [font-size:16px] font-bold">Trove</span>
+							</span>
 						)}
 						{title}
 						<div className="flex min-w-0 items-center gap-2">

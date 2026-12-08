@@ -215,17 +215,15 @@ export function BulkAddDocumentsDialog() {
 				if (!next) reset();
 			}}
 		>
-			<DialogTrigger render={<Button variant="outline" size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" data-testid="bulk-add-trigger" />}>
+			<DialogTrigger render={<Button variant="outline" data-testid="bulk-add-trigger" />}>
 				<Layers />
-				<span className="hidden sm:block">Bulk add</span>
+				Bulk add
 			</DialogTrigger>
 			<DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl" data-testid="bulk-add-dialog">
 				<DialogHeader className="border-b p-4">
 					<DialogTitle>Bulk add documents</DialogTitle>
 					<DialogDescription>
-						{stage === "select"
-							? "Drop or pick several photos. Add or remove any, then continue."
-							: "Scan all the photos for names at once or one at a time, then create them."}
+						{stage === "select" ? "One photo per item. You can scan them all at once next." : "Check each name, then add them all."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -253,7 +251,7 @@ export function BulkAddDocumentsDialog() {
 				<DialogFooter className="mx-0 mb-0 rounded-none border-t">
 					{stage === "select" ? (
 						<Button type="button" disabled={items.length === 0} onClick={() => setStage("review")} data-testid="bulk-continue">
-							Continue ({items.length})
+							Continue with {items.length}
 						</Button>
 					) : (
 						<>
@@ -261,7 +259,7 @@ export function BulkAddDocumentsDialog() {
 								Back
 							</Button>
 							<Button type="button" loading={creating} disabled={readyCount === 0} onClick={createAll} data-testid="bulk-create-all">
-								Create all ({readyCount})
+								Add {readyCount} {readyCount === 1 ? "document" : "documents"}
 							</Button>
 						</>
 					)}
@@ -299,14 +297,16 @@ function SelectStage({
 				onDragOver={onDragOver}
 				onDragLeave={onDragLeave}
 				className={cn(
-					"flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors",
-					dragOver ? "border-ring bg-muted" : "border-input",
+					"flex flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed p-8 text-center transition-[background,border-color] duration-(--dur-fast)",
+					dragOver ? "border-brand bg-brand/10" : "border-[color-mix(in_oklch,var(--brand)_35%,transparent)] bg-brand/[0.03]",
 				)}
 				data-testid="bulk-dropzone"
 			>
-				<Upload className="size-6 text-muted-foreground" />
-				<p className="text-sm font-medium">Drop photos here</p>
-				<p className="text-xs text-muted-foreground">or pick several from your device</p>
+				<span className="app-glyph text-brand mb-1 inline-flex size-11 items-center justify-center rounded-[13px]">
+					<Upload className="size-5" />
+				</span>
+				<p className="text-heading">Drop photos here</p>
+				<p className="text-meta text-muted-foreground">or choose several from your device</p>
 				<input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={onSelect} data-testid="bulk-file-input" />
 				<Button type="button" variant="outline" size="sm" className="mt-1" onClick={onPick}>
 					<Upload /> Choose photos
@@ -316,7 +316,11 @@ function SelectStage({
 			{items.length > 0 && (
 				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="bulk-grid">
 					{items.map((item) => (
-						<div key={item.id} data-testid="bulk-tile" className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken">
+						<div
+							key={item.id}
+							data-testid="bulk-tile"
+							className="animate-rise relative aspect-square overflow-hidden rounded-[14px] bg-white shadow-(--shadow-card)"
+						>
 							{/* eslint-disable-next-line @next/next/no-img-element */}
 							<img src={item.previewUrl} alt="" className="size-full object-contain" />
 							<Button
@@ -353,8 +357,8 @@ function ReviewStage({
 }) {
 	return (
 		<div className="flex flex-col gap-3" data-testid="bulk-review">
-			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2" data-testid="bulk-review-toolbar">
-				<span className="text-sm font-medium">
+			<div className="recessed flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[12px] px-3 py-2" data-testid="bulk-review-toolbar">
+				<span className="text-label">
 					{items.length} document{items.length === 1 ? "" : "s"}
 				</span>
 				<Button type="button" size="sm" className="ml-auto" disabled={items.length === 0} onClick={onRun} data-testid="bulk-run">
@@ -432,7 +436,7 @@ function DraftRow({
 				</div>
 				<div className="flex items-center justify-between gap-2">
 					{error ? (
-						<span className="flex items-center gap-1 text-xs text-destructive" data-testid="bulk-row-error">
+						<span className="text-destructive text-meta flex items-center gap-1" data-testid="bulk-row-error">
 							<AlertCircle className="size-3.5" /> {error}
 						</span>
 					) : (

@@ -9,6 +9,7 @@ export default defineConfig({
 		seed: "tsx prisma/seed.ts",
 	},
 	datasource: {
+		// SQLite file, e.g. file:./data/trove.db (dev) or file:/app/data/trove.db (prod).
 		url: env("DATABASE_URL"),
 	},
 });

@@ -1,17 +1,15 @@
 import "dotenv/config";
 
-import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "argon2";
 import { startOfDay } from "date-fns";
 import { LexoRank } from "lexorank";
 
 import { essentialItemFk } from "../src/app/(app)/trips/[tripId]/_data/essential-item";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { createPrismaClient } from "../src/lib/sqlite";
 import {
 	BathroomForm,
 	BathroomNature,
 	BathroomUnitState,
-	BrandDomain,
 	ClothingCategory,
 	ContainerType,
 	ElectronicKind,
@@ -20,9 +18,7 @@ import {
 	UserRole,
 } from "../src/generated/prisma/enums";
 
-const prisma = new PrismaClient({
-	adapter: new PrismaPg(process.env.DATABASE_URL!),
-});
+const prisma = createPrismaClient();
 
 const clothingTypes: { name: string; category: ClothingCategory }[] = [
 	// Tops
@@ -82,8 +78,8 @@ export async function runSeed() {
 	for (const name of brands) {
 		await prisma.brand.upsert({
 			where: { userId_name: { userId: user.id, name } },
-			update: { domains: [BrandDomain.Closet] },
-			create: { name, domains: [BrandDomain.Closet], userId: user.id },
+			update: { inCloset: true },
+			create: { name, inCloset: true, userId: user.id },
 		});
 	}
 	console.log(`seeded ${brands.length} brands`);
@@ -112,16 +108,12 @@ export async function runSeed() {
 		);
 	}
 	// Helper to tag/ensure a Brand carries a domain (brands are shared across apps
-	// but each app's picker filters by `domains has <Domain>`).
-	async function ensureBrand(name: string, domain: BrandDomain) {
-		const existing = await prisma.brand.findUnique({
-			where: { userId_name: { userId: user.id, name } },
-		});
-		const domains = existing ? Array.from(new Set([...existing.domains, domain])) : [domain];
+	// but each app's picker filters by its own flag).
+	async function ensureBrand(name: string, flag: "inCloset" | "inBathroom" | "inElectronics") {
 		return prisma.brand.upsert({
 			where: { userId_name: { userId: user.id, name } },
-			update: { domains },
-			create: { name, domains, userId: user.id },
+			update: { [flag]: true },
+			create: { name, [flag]: true, userId: user.id },
 		});
 	}
 	// Manual wardrobe order is a single per-user lexorank scope; seed pieces get
@@ -186,7 +178,7 @@ export async function runSeed() {
 		if (found) return found;
 		let brandConnect = {};
 		if (p.brandName) {
-			const brand = await ensureBrand(p.brandName, BrandDomain.Bathroom);
+			const brand = await ensureBrand(p.brandName, "inBathroom");
 			brandConnect = { brandName: p.brandName, brandId: brand.id };
 		}
 		let typeConnect = {};
@@ -314,7 +306,7 @@ export async function runSeed() {
 		if (found) return found;
 		let brandConnect = {};
 		if (e.brandName) {
-			const brand = await ensureBrand(e.brandName, BrandDomain.Electronics);
+			const brand = await ensureBrand(e.brandName, "inElectronics");
 			brandConnect = { brandName: e.brandName, brandId: brand.id };
 		}
 		return prisma.electronic.create({

@@ -43,7 +43,7 @@ function brandConnectOrCreate(userId: string, brand: string) {
 			where: { userId_name: { userId, name: brand } },
 			create: {
 				name: brand,
-				domains: ["Bathroom" as const],
+				inBathroom: true,
 				user: { connect: { id: userId } },
 			},
 		},
@@ -71,12 +71,12 @@ function typeConnectOrCreate(userId: string, type: string) {
 async function ensureBrandDomain(userId: string, brand: string) {
 	const existing = await prisma.brand.findUnique({
 		where: { userId_name: { userId, name: brand } },
-		select: { domains: true },
+		select: { inBathroom: true },
 	});
-	if (existing && !existing.domains.includes("Bathroom")) {
+	if (existing && !existing.inBathroom) {
 		await prisma.brand.update({
 			where: { userId_name: { userId, name: brand } },
-			data: { domains: { push: "Bathroom" } },
+			data: { inBathroom: true },
 		});
 	}
 }
@@ -162,7 +162,7 @@ export async function scanBathroomImage(userId: string, imageKey: string): Promi
 			orderBy: { name: "asc" },
 		}),
 		prisma.brand.findMany({
-			where: { userId, domains: { has: "Bathroom" } },
+			where: { userId, inBathroom: true },
 			select: { name: true },
 			orderBy: { name: "asc" },
 		}),

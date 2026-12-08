@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { prisma } from "@/lib/db.server";
+import { sortByName } from "@/lib/sort";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 
@@ -15,23 +16,25 @@ export const getAllClothes = cache(async () => {
 export const getAllClothingTypesWithClothes = cache(async () => {
 	const currentUser = await getCurrentUserSafe();
 
-	return prisma.clothingType.findMany({
-		where: { userId: currentUser.id },
-		orderBy: { name: "asc" },
-		include: {
-			clothes: {
-				where: { userId: currentUser.id },
-				// Manual wardrobe order drives the picture-forward grid + drag-reorder.
-				orderBy: { order: "asc" },
+	return sortByName(
+		await prisma.clothingType.findMany({
+			where: { userId: currentUser.id },
+			include: {
+				clothes: {
+					where: { userId: currentUser.id },
+					// Manual wardrobe order drives the picture-forward grid + drag-reorder.
+					orderBy: { order: "asc" },
+				},
 			},
-		},
-	});
+		}),
+	);
 });
 
 export const getAllClothingTypes = cache(async () => {
 	const currentUser = await getCurrentUserSafe();
-	return prisma.clothingType.findMany({
-		where: { userId: currentUser.id },
-		orderBy: { name: "asc" },
-	});
+	return sortByName(
+		await prisma.clothingType.findMany({
+			where: { userId: currentUser.id },
+		}),
+	);
 });

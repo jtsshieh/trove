@@ -18,7 +18,7 @@ export const passwordSignInSchema = z.object({
 
 /**
  * The opaque @simplewebauthn JSON blobs. They're validated by @simplewebauthn's
- * own verify calls (against the redis challenge), so here we just confirm they're
+ * own verify calls (against the stored challenge), so here we just confirm they're
  * objects and let the typed wrappers below carry the precise shape.
  */
 export const verifyAuthenticationSchema = z.object({

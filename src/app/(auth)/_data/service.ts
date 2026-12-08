@@ -20,8 +20,8 @@ import type { AuthOptions, VerifyAuthResponse, VerifyRegistrationResponse } from
 
 /**
  * Server-side auth logic. The transport moved to /api/auth/** + /api/account/**
- * routes, but the JWT cookie, argon2 verify, @simplewebauthn calls, and the redis
- * challenge session are preserved byte-for-byte from the old server actions.
+ * routes, but the JWT cookie, argon2 verify, @simplewebauthn calls, and the
+ * SQLite challenge session are preserved byte-for-byte from the old server actions.
  */
 
 export async function getRegistrationOptions(user: { id: string; username: string }) {

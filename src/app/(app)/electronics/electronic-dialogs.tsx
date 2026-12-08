@@ -6,7 +6,7 @@ import { ImageOff, Link2, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } fr
 import React, { FormEvent, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
-import { BrandDomain, ElectronicKind } from "@/generated/prisma/enums";
+import { ElectronicKind } from "@/generated/prisma/enums";
 
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ const KIND_LABELS: Record<ElectronicKind, string> = {
 /** Per-user brands tagged for the Electronics app (the shared Brand table spans apps). */
 function useElectronicsBrandNames(): string[] {
 	const { data: brands } = useQuery(brandsQueryOptions);
-	return (brands ?? []).filter((b) => b.domains.includes(BrandDomain.Electronics)).map((b) => b.name);
+	return (brands ?? []).filter((b) => b.inElectronics).map((b) => b.name);
 }
 
 export function CreateElectronicDialog() {

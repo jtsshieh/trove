@@ -1,23 +1,26 @@
 import "dotenv/config";
 
-import { PrismaPg } from "@prisma/adapter-pg";
-
 import { runSeed } from "../prisma/seed";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { createPrismaClient } from "../src/lib/sqlite";
 
 /**
  * Fast, deterministic e2e reset in one process: wipe trip + catalog data but KEEP
  * users/passkeys/settings so the logged-in session (a JWT bound to the user id)
  * stays valid, then reseed.
  */
-const prisma = new PrismaClient({
-	adapter: new PrismaPg(process.env.DATABASE_URL!),
-});
+const KEEP = new Set(["users", "passkeys", "user_settings", "auth_challenges", "_prisma_migrations"]);
+
+const prisma = createPrismaClient();
 
 async function main() {
-	await prisma.$executeRawUnsafe(
-		'TRUNCATE TABLE "trips", "clothes", "bathroom_products", "electronics", "documents", "containers", "luggage", "outfits", "brands", "clothing_types", "essential_groups" RESTART IDENTITY CASCADE',
-	);
+	const tables = await prisma.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+	// Foreign keys off while wiping so delete order doesn't matter (SQLite's
+	// equivalent of Postgres' TRUNCATE … CASCADE over everything but KEEP).
+	await prisma.$executeRawUnsafe("PRAGMA foreign_keys = OFF");
+	for (const { name } of tables) {
+		if (!KEEP.has(name)) await prisma.$executeRawUnsafe(`DELETE FROM "${name}"`);
+	}
+	await prisma.$executeRawUnsafe("PRAGMA foreign_keys = ON");
 	await prisma.$disconnect();
 	await runSeed();
 }

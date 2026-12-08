@@ -68,3 +68,6 @@ blob-report/
 
 # local agent tooling
 /.agents/
+
+# local SQLite database
+/data/

@@ -362,7 +362,7 @@ function TypeField({ form, disabled }: { form: AppForm<any>; disabled: boolean }
 function BrandField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	const listId = useId();
 	const { data: brands } = useQuery(brandsQueryOptions);
-	const bathroomBrands = (brands ?? []).filter((brand) => brand.domains.includes("Bathroom"));
+	const bathroomBrands = (brands ?? []).filter((brand) => brand.inBathroom);
 	return (
 		<FormField
 			control={form.control}

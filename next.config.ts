@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
 	typedRoutes: true,
 	serverExternalPackages: [
 		"argon2",
-		"@prisma/adapter-pg",
+		"@prisma/adapter-better-sqlite3",
+		"better-sqlite3",
 		"@anthropic-ai/claude-agent-sdk",
 		"@huggingface/transformers",
 		"onnxruntime-node",
@@ -27,6 +28,8 @@ const nextConfig: NextConfig = {
 			"./workers/**/*",
 			"./node_modules/argon2/prebuilds/linux-arm64/*",
 			"./node_modules/argon2/prebuilds/linux-x64/*",
+			// better-sqlite3's native binding is loaded through `bindings` (dlopen).
+			"./node_modules/better-sqlite3/build/Release/better_sqlite3.node",
 			"./node_modules/@img/**/*",
 			"./node_modules/sharp/**/*",
 			// onnxruntime-node's binding.node dlopens libonnxruntime.so.1, which the

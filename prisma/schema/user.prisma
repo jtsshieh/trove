@@ -60,3 +60,14 @@ model Passkey {
 
   @@map("passkeys")
 }
+
+// Short-lived WebAuthn challenge, keyed by the random id in the `session` cookie.
+// Rows expire after 5 minutes; expired ones are swept on each new challenge.
+model AuthChallenge {
+  id        String   @id
+  challenge String
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("auth_challenges")
+}

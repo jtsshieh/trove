@@ -92,7 +92,7 @@ export function BulkAddBathroomDialog() {
 	const { data: types } = useQuery(bathroomTypesQueryOptions);
 	const { data: brands } = useQuery(brandsQueryOptions);
 	const typeNames = (types ?? []).map((t: BathroomType) => t.name);
-	const brandNames = (brands ?? []).filter((b: Brand) => b.domains.includes("Bathroom")).map((b: Brand) => b.name);
+	const brandNames = (brands ?? []).filter((b: Brand) => b.inBathroom).map((b: Brand) => b.name);
 
 	const [open, setOpen] = useState(false);
 	const [items, setItems] = useState<BulkItem[]>([]);

@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { sortByName } from "@/lib/sort";
 
 import type { ClothingTypeInput } from "./schemas";
 
@@ -9,10 +10,11 @@ import type { ClothingTypeInput } from "./schemas";
  */
 
 export async function listClothingTypes(userId: string) {
-	return prisma.clothingType.findMany({
-		where: { userId },
-		orderBy: { name: "asc" },
-	});
+	return sortByName(
+		await prisma.clothingType.findMany({
+			where: { userId },
+		}),
+	);
 }
 
 /** Idempotent create/update of the user's clothing types (used by setup + closet). */

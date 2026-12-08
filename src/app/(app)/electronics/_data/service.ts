@@ -3,7 +3,6 @@ import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
-import { BrandDomain } from "@/generated/prisma/enums";
 
 import type { CreateElectronicInput, EditElectronicInput, ElectronicScanSuggestion } from "./schemas";
 
@@ -23,12 +22,12 @@ import type { CreateElectronicInput, EditElectronicInput, ElectronicScanSuggesti
 async function brandConnectOrCreate(userId: string, brand: string) {
 	const existing = await prisma.brand.findUnique({
 		where: { userId_name: { userId, name: brand } },
-		select: { domains: true },
+		select: { inElectronics: true },
 	});
-	if (existing && !existing.domains.includes(BrandDomain.Electronics)) {
+	if (existing && !existing.inElectronics) {
 		await prisma.brand.update({
 			where: { userId_name: { userId, name: brand } },
-			data: { domains: { push: BrandDomain.Electronics } },
+			data: { inElectronics: true },
 		});
 	}
 	return {
@@ -36,7 +35,7 @@ async function brandConnectOrCreate(userId: string, brand: string) {
 			where: { userId_name: { userId, name: brand } },
 			create: {
 				name: brand,
-				domains: [BrandDomain.Electronics],
+				inElectronics: true,
 				user: { connect: { id: userId } },
 			},
 		},
@@ -158,7 +157,7 @@ export async function linkAccessory(userId: string, deviceId: string, accessoryI
 export async function scanElectronicImage(userId: string, imageKey: string): Promise<{ suggestion: ElectronicScanSuggestion | null }> {
 	const [brands, { body, contentType }] = await Promise.all([
 		prisma.brand.findMany({
-			where: { userId, domains: { has: BrandDomain.Electronics } },
+			where: { userId, inElectronics: true },
 			select: { name: true },
 			orderBy: { name: "asc" },
 		}),

@@ -2,6 +2,7 @@ import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
+import { sortByName } from "@/lib/sort";
 
 import type { VariantStock } from "./schemas";
 
@@ -57,10 +58,11 @@ export const getAllBathroomProducts = cache(async () => {
 
 export const getAllBathroomTypes = cache(async () => {
 	const user = await getCurrentUserSafe();
-	return prisma.bathroomType.findMany({
-		where: { userId: user.id },
-		orderBy: { name: "asc" },
-	});
+	return sortByName(
+		await prisma.bathroomType.findMany({
+			where: { userId: user.id },
+		}),
+	);
 });
 
 /**

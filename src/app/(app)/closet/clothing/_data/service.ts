@@ -100,19 +100,23 @@ export async function createClothingBatch(userId: string, items: CreateClothingI
 			typeMap.set(name, item.typeCategory ?? "Accessory");
 		}
 	}
-	await Promise.all([
-		prisma.brand.createMany({
-			data: brandNames.map((name) => ({ name, userId })),
-			skipDuplicates: true,
-		}),
-		prisma.clothingType.createMany({
-			data: [...typeMap].map(([name, category]) => ({
-				name,
-				category,
-				userId,
-			})),
-			skipDuplicates: true,
-		}),
+	// (SQLite has no createMany skipDuplicates; empty-update upserts in one
+	// transaction do the same: insert the missing ones, leave existing ones alone.)
+	await prisma.$transaction([
+		...brandNames.map((name) =>
+			prisma.brand.upsert({
+				where: { userId_name: { userId, name } },
+				update: {},
+				create: { name, userId },
+			}),
+		),
+		...[...typeMap].map(([name, category]) =>
+			prisma.clothingType.upsert({
+				where: { userId_name: { userId, name } },
+				update: {},
+				create: { name, category, userId },
+			}),
+		),
 	]);
 
 	// Pre-compute one ascending lexorank per row (appended after the user's current

@@ -2,7 +2,7 @@
 
 import { Backpack, TShirt } from "@phosphor-icons/react";
 import { format } from "date-fns";
-import * as fuzzysort from "fuzzysort";
+import fuzzysort, { type Result as FuzzyResult } from "fuzzysort";
 import { Box, ChevronLeft, ChevronRight, Luggage, Search } from "lucide-react";
 import React, { type ReactNode, useMemo, useState, useTransition } from "react";
 
@@ -39,7 +39,7 @@ const mark = (m: string, i: number) => (
 );
 
 /** A fuzzysort key result, highlighted when it's what matched, else the plain value. */
-function hl(r: Fuzzysort.Result | undefined, fallback: string | undefined): ReactNode {
+function hl(r: FuzzyResult | undefined, fallback: string | undefined): ReactNode {
 	if (r && r.score > 0.3) return r.highlight(mark);
 	return fallback;
 }
@@ -65,7 +65,7 @@ export function SearchView({ searchResults }: { searchResults: SearchResult[] })
 		() =>
 			fuzzysort.go(search, searchResults, {
 				threshold: 0.3,
-				all: true,
+				limit: 0,
 				keys: ["name", "container", "luggage", "type", (obj) => obj.otherMatchers.join()],
 				scoreFn: (r) => r.score * scoreMultiplier[r.obj.type],
 			}),

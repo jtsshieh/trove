@@ -15,6 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppF
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Segmented } from "@/components/segmented";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
 
@@ -23,6 +24,7 @@ import { scanElectronicImage } from "./_data/api";
 import { useCreateElectronic, useCreateElectronicLink, useDeleteElectronic, useDeleteElectronicLink, useEditElectronic } from "./_data/mutations";
 import { brandsQueryOptions, electronicsQueryOptions } from "./_data/queries";
 import { createElectronicSchema, editElectronicSchema } from "./_data/schemas";
+import { KIND_META } from "./kinds";
 
 const KIND_LABELS: Record<ElectronicKind, string> = {
 	[ElectronicKind.Device]: "Device",
@@ -79,20 +81,20 @@ export function CreateElectronicDialog() {
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" />}>
+			<DialogTrigger render={<Button />}>
 				<Plus />
-				<span className="hidden sm:block">Add Electronic</span>
+				Add item
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Add electronic</DialogTitle>
+							<DialogTitle>Add item</DialogTitle>
 						</DialogHeader>
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} scan />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Add item
 							</Button>
 						</DialogFooter>
 					</form>
@@ -149,18 +151,20 @@ export function EditElectronicDialog({ electronic }: { electronic: ElectronicWit
 				}
 			}}
 		>
-			<DialogTrigger render={<Button variant="secondary" />}>Edit</DialogTrigger>
+			<DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${electronic.name}`} title="Edit" />}>
+				<Pencil />
+			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Edit electronic</DialogTitle>
+							<DialogTitle>Edit {electronic.name}</DialogTitle>
 						</DialogHeader>
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} />
 						<AssociatedItems electronic={electronic} disabled={isPending} />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								Save changes
+								Save
 							</Button>
 						</DialogFooter>
 					</form>
@@ -255,7 +259,7 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 						<FormLabel>Photo</FormLabel>
 						<FormControl>
 							<div className="flex flex-col gap-3">
-								<div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-muted text-muted-foreground">
+								<div className="app-glyph text-brand relative aspect-square w-full overflow-hidden rounded-[14px] max-sm:w-36">
 									<button
 										type="button"
 										onClick={() => canEdit && setEditing(true)}
@@ -268,8 +272,8 @@ function PhotoField({ form, disabled, scan }: { form: AppForm<any>; disabled: bo
 											<img src={imageSrc(field.value)} alt="" className="size-full object-cover" />
 										) : (
 											<div className="flex size-full flex-col items-center justify-center gap-2">
-												<ImageOff className="size-8 opacity-40" />
-												<span className="text-xs">No photo yet</span>
+												<ImageOff className="size-8 opacity-60" />
+												<span className="text-meta text-brand-ink">No photo yet</span>
 											</div>
 										)}
 										{canEdit && !busy && (
@@ -358,36 +362,54 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 				control={form.control}
 				name="kind"
 				render={({ field }) => (
-					<FormItem className="flex flex-col">
+					<FormItem className="flex flex-col sm:col-span-2">
 						<FormLabel>Kind</FormLabel>
-						<Select
-							value={field.value ?? null}
-							onValueChange={field.onChange}
-							disabled={disabled}
-							// SelectItem values are enum keys (e.g. "PowerBank"); pass items
-							// so the trigger renders the label ("Power Bank").
-							items={Object.keys(ElectronicKind).map((kind) => ({
-								value: kind,
-								label: KIND_LABELS[kind as ElectronicKind],
-							}))}
-						>
-							<FormControl>
-								<SelectTrigger className="w-full">
-									<SelectValue placeholder="Select the kind" />
-								</SelectTrigger>
-							</FormControl>
-							<SelectContent>
-								{Object.keys(ElectronicKind).map((kind) => (
-									<SelectItem key={kind} value={kind}>
-										{KIND_LABELS[kind as ElectronicKind]}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<Segmented<ElectronicKind | "">
+							label="Kind"
+							value={field.value ?? ""}
+							onValueChange={(value) => !disabled && value && field.onChange(value)}
+							className="flex w-full *:flex-auto *:justify-center *:whitespace-nowrap max-sm:*:px-1 max-sm:[&_svg]:hidden"
+							options={Object.values(ElectronicKind).map((kind) => {
+								const Icon = KIND_META[kind].icon;
+								return { value: kind, label: KIND_LABELS[kind], icon: <Icon /> };
+							})}
+						/>
 						<FormMessage />
 					</FormItem>
 				)}
 			/>
+			<div className="flex gap-3 sm:col-span-2">
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem className="flex min-w-0 flex-1 flex-col">
+							<FormLabel>Name</FormLabel>
+							<Input disabled={disabled} placeholder="e.g. iPad Pro" {...field} value={field.value ?? ""} />
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<FormField
+					control={form.control}
+					name="quantity"
+					render={({ field }) => (
+						<FormItem className="flex w-20 shrink-0 flex-col">
+							<FormLabel>Qty</FormLabel>
+							<Input
+								type="number"
+								min={1}
+								disabled={disabled}
+								placeholder="1"
+								{...field}
+								value={field.value ?? ""}
+								onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
+							/>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+			</div>
 			<FormField
 				control={form.control}
 				name="brand"
@@ -413,22 +435,11 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 			/>
 			<FormField
 				control={form.control}
-				name="name"
-				render={({ field }) => (
-					<FormItem className="flex flex-col sm:col-span-2">
-						<FormLabel>Name</FormLabel>
-						<Input disabled={disabled} placeholder="Enter a name for this item" {...field} value={field.value ?? ""} />
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
 				name="model"
 				render={({ field }) => (
 					<FormItem className="flex flex-col">
 						<FormLabel>Model</FormLabel>
-						<Input disabled={disabled} placeholder="Optional model" {...field} value={field.value ?? ""} />
+						<Input disabled={disabled} placeholder="e.g. A2759" {...field} value={field.value ?? ""} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -439,7 +450,7 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 				render={({ field }) => (
 					<FormItem className="flex flex-col">
 						<FormLabel>Serial number</FormLabel>
-						<Input disabled={disabled} placeholder="Optional serial number" {...field} value={field.value ?? ""} />
+						<Input disabled={disabled} placeholder="Optional" {...field} value={field.value ?? ""} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -462,30 +473,11 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 			/>
 			<FormField
 				control={form.control}
-				name="quantity"
-				render={({ field }) => (
-					<FormItem className="flex flex-col">
-						<FormLabel>Quantity</FormLabel>
-						<Input
-							type="number"
-							min={1}
-							disabled={disabled}
-							placeholder="How many identical units you own"
-							{...field}
-							value={field.value ?? ""}
-							onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
-						/>
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
 				name="notes"
 				render={({ field }) => (
 					<FormItem className="flex flex-col sm:col-span-2">
 						<FormLabel>Notes</FormLabel>
-						<Textarea disabled={disabled} placeholder="Optional notes" {...field} value={field.value ?? ""} />
+						<Textarea disabled={disabled} placeholder="Anything worth remembering" {...field} value={field.value ?? ""} />
 						<FormMessage />
 					</FormItem>
 				)}
@@ -550,13 +542,16 @@ function AssociatedItems({ electronic, disabled }: { electronic: ElectronicWithL
 	}
 
 	return (
-		<div className="flex flex-col gap-2 border-t pt-4">
+		<div className="flex flex-col gap-2 border-t border-black/[0.06] pt-4">
 			<FormLabel>Associated items</FormLabel>
-			<p className="text-muted-foreground text-xs">Link accessories to this item (an iPad and its Apple Pencil). Changes save immediately.</p>
+			<p className="text-meta text-muted-foreground">Things that go with it, like a pencil for an iPad. Saved as you change them.</p>
 			{current.length > 0 && (
 				<div className="flex flex-wrap gap-1.5">
 					{current.map((c) => (
-						<span key={c.linkId} className="bg-brand-subtle text-brand inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2 text-xs font-medium">
+						<span
+							key={c.linkId}
+							className="bg-brand/10 text-brand-ink text-meta animate-rise inline-flex h-6.5 items-center gap-1 rounded-full pr-1 pl-2 font-medium"
+						>
 							<Link2 className="size-3" />
 							{c.name}
 							<button
@@ -616,13 +611,23 @@ export function DeleteElectronicDialog({ electronic }: { electronic: ElectronicW
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon" variant="destructive" />}>
+			<DialogTrigger
+				render={
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						className="hover:text-destructive hover:bg-destructive/10"
+						aria-label={`Delete ${electronic.name}`}
+						title="Delete"
+					/>
+				}
+			>
 				<Trash />
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete electronic</DialogTitle>
-					<DialogDescription>Are you sure you want to delete {electronic.name}? This action is irreversible.</DialogDescription>
+					<DialogTitle>Delete {electronic.name}?</DialogTitle>
+					<DialogDescription>This can’t be undone.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>
 					<Button
@@ -635,7 +640,7 @@ export function DeleteElectronicDialog({ electronic }: { electronic: ElectronicW
 					>
 						Cancel
 					</Button>
-					<Button type="submit" loading={isPending}>
+					<Button type="submit" variant="destructive" loading={isPending}>
 						Delete
 					</Button>
 				</DialogFooter>

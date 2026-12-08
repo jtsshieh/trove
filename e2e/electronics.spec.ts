@@ -19,14 +19,13 @@ test("electronics shows the seeded device + cable", async ({ page }) => {
 
 test("electronics — add an item with a kind persists", async ({ page }) => {
 	await page.goto("/electronics");
-	await page.getByRole("button", { name: "Add Electronic" }).first().click();
+	await page.getByRole("button", { name: "Add item" }).first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
-	await dialog.getByText("Select the kind").click();
-	await page.getByRole("option", { name: "Power Bank", exact: true }).click();
-	await dialog.getByPlaceholder("Enter a name for this item").fill("Anker Battery");
-	await dialog.getByRole("button", { name: "Save changes" }).click();
+	await dialog.getByRole("radio", { name: "Power Bank" }).click();
+	await dialog.getByPlaceholder("e.g. iPad Pro").fill("Anker Battery");
+	await dialog.getByRole("button", { name: "Add item" }).click();
 	await expect(dialog).not.toBeVisible();
 
 	await page.reload();

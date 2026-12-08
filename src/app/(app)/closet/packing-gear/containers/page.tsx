@@ -1,7 +1,10 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
+import { HeaderActions } from "@/components/app-shell/header-slots";
 import { Skeleton } from "@/components/ui/skeleton";
+
+import { GEAR_GRID } from "../_components/gear-grid";
 import { getQueryClient } from "@/lib/query-client";
 
 import { getAllContainers } from "./_data/fetchers";
@@ -10,24 +13,14 @@ import { ContainerBulkAddDialog } from "./container-bulk-add-dialog";
 import { CreateContainerDialog } from "./container-dialogs";
 import { ContainerGrid } from "./page-wrapper";
 
-/**
- * The static toolbar (description + Add buttons) paints instantly — the page title
- * and nav already render from packing-gear/layout.tsx. Only the grid streams: this
- * server component seeds the query cache and hands the dehydrated cache to the grid,
- * which reads it via useSuspenseQuery.
- */
+/** Add buttons live in the header; only the grid streams. */
 export default function ContainersPage() {
 	return (
 		<>
-			<div className="mb-4 flex items-center justify-between gap-4">
-				<div>
-					<p className="text-base text-neutral-600">Containers are smaller containers, like packing cubes or toiletry bags, that are packed in luggage.</p>
-				</div>
-				<div className="flex gap-2">
-					<ContainerBulkAddDialog />
-					<CreateContainerDialog />
-				</div>
-			</div>
+			<HeaderActions>
+				<ContainerBulkAddDialog />
+				<CreateContainerDialog />
+			</HeaderActions>
 			<Suspense fallback={<ContainerGridSkeleton />}>
 				<ContainersData />
 			</Suspense>
@@ -52,9 +45,9 @@ async function ContainersData() {
 
 function ContainerGridSkeleton() {
 	return (
-		<div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+		<div className={GEAR_GRID}>
 			{Array.from({ length: 5 }).map((_, i) => (
-				<Skeleton key={i} className="h-32 w-full rounded-xl" />
+				<Skeleton key={i} className="aspect-[1/1.25] w-full rounded-xl" />
 			))}
 		</div>
 	);

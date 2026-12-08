@@ -4,6 +4,7 @@ import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
 import { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
 import { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
 import { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
+import { getAllGear } from "@/app/(app)/gear/_data/fetchers";
 import { prisma } from "@/lib/db.server";
 
 import { buildEssentialCatalog } from "../../_data/essential-catalog";
@@ -32,12 +33,12 @@ export type TripEssentialsBoard = NonNullable<Awaited<ReturnType<typeof getTripE
 
 /**
  * The item catalog for the add picker: every bathroom variant, electronic,
- * and document the user owns, flattened to `{ kind, itemId, name, imageKey }` picks and
+ * document and gear item the user owns, flattened to `{ kind, itemId, name, imageKey }` picks and
  * grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {
-	const [bathroom, electronics, documents] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments()]);
-	return buildEssentialCatalog(bathroom, electronics, documents);
+	const [bathroom, electronics, documents, gear] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments(), getAllGear()]);
+	return buildEssentialCatalog(bathroom, electronics, documents, gear);
 });
 
 /**

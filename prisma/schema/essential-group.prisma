@@ -55,5 +55,8 @@ model EssentialGroupItem {
   documentId String?   @map("document_id")
   document   Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
+  gearId String? @map("gear_id")
+  gear   Gear?   @relation(fields: [gearId], references: [id], onDelete: Cascade)
+
   @@map("essential_group_items")
 }

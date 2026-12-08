@@ -1,6 +1,7 @@
 // Gear = everyday things that aren't clothing, toiletries or electronics: water
 // bottles, sunglasses, umbrellas, travel locks. Flat items with a `kind`, a brand,
 // a size ("20 oz"), the orders they came from, and photos, like an electronic.
+// Packed for trips through the Essentials layer, like electronics and documents.
 
 enum GearKind {
   Drinkware // water bottles, tumblers, travel mugs
@@ -42,6 +43,10 @@ model Gear {
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Trip-packing (polymorphic Essentials packing layer).
+  essentialProvisions EssentialProvision[]
+  essentialGroupItems EssentialGroupItem[]
 
   @@index([userId])
   @@map("gear")

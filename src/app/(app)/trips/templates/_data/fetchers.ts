@@ -6,13 +6,14 @@ import { prisma } from "@/lib/db.server";
 import { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
 import { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
 import { getAllElectronics } from "@/app/(app)/electronics/_data/fetchers";
+import { getAllGear } from "@/app/(app)/gear/_data/fetchers";
 
 import { buildEssentialCatalog } from "../../[tripId]/_data/essential-catalog";
 import { essentialItemInclude } from "../../[tripId]/_data/essential-item";
 
 /**
  * Reusable Essential-group templates, ordered by lexorank, with their polymorphic
- * items resolved (each item carries its bathroom variant / electronic / document so
+ * items resolved (each item carries its bathroom variant / electronic / document / gear so
  * a card can display it via `resolveEssentialItem`).
  */
 export const getAllEssentialGroups = cache(async () => {
@@ -31,12 +32,12 @@ export const getAllEssentialGroups = cache(async () => {
 
 /**
  * The flattened item catalog the group dialogs pick from: every bathroom variant,
- * electronic and document the user owns, normalized to `{ kind, itemId, name,
+ * electronic, document and gear item the user owns, normalized to `{ kind, itemId, name,
  * imageKey }` picks and grouped by app.
  */
 export const getEssentialItemCatalog = cache(async () => {
-	const [bathroom, electronics, documents] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments()]);
-	return buildEssentialCatalog(bathroom, electronics, documents);
+	const [bathroom, electronics, documents, gear] = await Promise.all([getAllBathroomProducts(), getAllElectronics(), getAllDocuments(), getAllGear()]);
+	return buildEssentialCatalog(bathroom, electronics, documents, gear);
 });
 
 /** The templates page reads the groups + the item catalog in one shot. */

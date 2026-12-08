@@ -11,6 +11,7 @@ enum EssentialKind {
   Bathroom
   Electronic
   Document
+  Gear
 }
 
 // Carry-on vs checked is decided PER TRIP (the same bag is carry-on on one trip,
@@ -85,6 +86,9 @@ model EssentialProvision {
 
   documentId String?   @map("document_id")
   document   Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  gearId String? @map("gear_id")
+  gear   Gear?   @relation(fields: [gearId], references: [id], onDelete: Cascade)
 
   // The bathroom unit checked out for this trip at the packing stage (optional).
   bathroomUnitId String?       @map("bathroom_unit_id")

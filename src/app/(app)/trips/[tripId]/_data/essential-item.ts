@@ -1,5 +1,5 @@
 // The Essentials packing layer is item-polymorphic: a provision (or group item)
-// references exactly one of a bathroom variant, an electronic, or a document,
+// references exactly one of a bathroom variant, an electronic, a document, or gear,
 // matching its `kind`. These helpers centralise the include shape, display
 // resolution, and the create-data FK so every trips consumer agrees.
 
@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { TileContent } from "@/components/tile";
 import type { EssentialKind } from "@/generated/prisma/enums";
 import { brandLogoSrc } from "@/lib/brand-logos";
+import { generateGearName } from "@/lib/gear-tile";
 import { generateBathroomName, variantLabel } from "@/lib/generate-bathroom-name";
 import { itemImagesInclude, primaryImageKey } from "@/lib/item-images";
 
@@ -17,6 +18,7 @@ export const essentialItemInclude = {
 	bathroomVariant: { include: { product: { include: { ...brandLogo, ...itemImagesInclude } } } },
 	electronic: { include: { ...brandLogo, ...itemImagesInclude } },
 	document: true,
+	gear: { include: itemImagesInclude },
 } as const;
 
 export interface ResolvedEssentialItem {
@@ -60,6 +62,15 @@ export interface PolymorphicItemRow {
 		brand?: { logoKey: string | null } | null;
 	} | null;
 	document: { id: string; name: string } | null;
+	gear?: {
+		id: string;
+		name: string;
+		line: string | null;
+		size: string | null;
+		color: string | null;
+		brandName: string | null;
+		images: readonly { key: string }[];
+	} | null;
 }
 
 export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssentialItem {
@@ -104,6 +115,20 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 			brandLogoKey: null,
 		};
 	}
+	if (row.gear) {
+		const g = row.gear;
+		return {
+			kind: "Gear",
+			itemId: g.id,
+			name: generateGearName(g),
+			imageKey: primaryImageKey(g),
+			// Like the gear tile: the line or what it is, then the rest.
+			title: g.line || g.name,
+			subtitle: [g.line ? g.name : null, g.size, g.color].filter(Boolean).join(" · ") || null,
+			brandName: g.brandName,
+			brandLogoKey: null,
+		};
+	}
 	throw new Error("Essential provision has no item");
 }
 
@@ -114,6 +139,7 @@ export function essentialItemFk(kind: EssentialKind, itemId: string) {
 		bathroomVariantId: kind === "Bathroom" ? itemId : null,
 		electronicId: kind === "Electronic" ? itemId : null,
 		documentId: kind === "Document" ? itemId : null,
+		gearId: kind === "Gear" ? itemId : null,
 	};
 }
 

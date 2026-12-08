@@ -1,6 +1,6 @@
 "use client";
 
-import { File, HandSoap, Plug } from "@phosphor-icons/react";
+import { Backpack, File, HandSoap, Plug } from "@phosphor-icons/react";
 import { Layers } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -16,6 +16,7 @@ const KINDS: { kind: EssentialKind; label: string; icon: ReactNode }[] = [
 	{ kind: EssentialKind.Bathroom, label: "Bathroom", icon: <HandSoap weight="bold" /> },
 	{ kind: EssentialKind.Electronic, label: "Electronics", icon: <Plug weight="bold" /> },
 	{ kind: EssentialKind.Document, label: "Documents", icon: <File weight="bold" /> },
+	{ kind: EssentialKind.Gear, label: "Gear", icon: <Backpack weight="bold" /> },
 ];
 
 export function TemplatesList({ groups, catalog }: { groups: EssentialGroupWithItems[]; catalog: EssentialItemCatalog }) {
@@ -26,7 +27,7 @@ export function TemplatesList({ groups, catalog }: { groups: EssentialGroupWithI
 					<Layers className="size-6" />
 				</span>
 				<h2 className="text-title">No templates yet</h2>
-				<p className="text-body text-muted-foreground">Bundle the toiletries, chargers and documents you always bring, then import them into any trip.</p>
+				<p className="text-body text-muted-foreground">Bundle the toiletries, chargers, documents and gear you always bring, then import them into any trip.</p>
 			</div>
 		);
 	}

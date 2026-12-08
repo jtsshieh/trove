@@ -21,6 +21,7 @@ const APP_LABELS: Record<EssentialKind, string> = {
 	[EssentialKind.Bathroom]: "Bathroom",
 	[EssentialKind.Document]: "Documents",
 	[EssentialKind.Electronic]: "Electronics",
+	[EssentialKind.Gear]: "Gear",
 };
 
 /** The catalog as the `groups` prop for the gallery — one heading per app. */
@@ -33,6 +34,7 @@ function useCatalogGroups(catalog: EssentialItemCatalog) {
 				heading: APP_LABELS[EssentialKind.Electronic],
 				items: catalog.electronic,
 			},
+			{ heading: APP_LABELS[EssentialKind.Gear], items: catalog.gear },
 		],
 		[catalog],
 	);
@@ -42,7 +44,7 @@ function useCatalogGroups(catalog: EssentialItemCatalog) {
 function useCatalogByKey(catalog: EssentialItemCatalog) {
 	return useMemo(() => {
 		const map = new Map<string, EssentialItemPickOption>();
-		for (const opt of [...catalog.bathroom, ...catalog.electronic, ...catalog.document]) map.set(opt.key, opt);
+		for (const opt of [...catalog.bathroom, ...catalog.electronic, ...catalog.document, ...catalog.gear]) map.set(opt.key, opt);
 		return map;
 	}, [catalog]);
 }

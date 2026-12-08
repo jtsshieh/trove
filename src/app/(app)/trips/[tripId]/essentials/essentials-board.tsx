@@ -1,6 +1,6 @@
 "use client";
 
-import { File, HandSoap, Plug } from "@phosphor-icons/react";
+import { Backpack as GearIcon, File, HandSoap, Plug } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Backpack, Layers, Minus, Plus, X } from "lucide-react";
 import React from "react";
@@ -51,18 +51,20 @@ interface Stack {
 	ids: string[];
 }
 
-const APP_ORDER: EssentialKind[] = [EssentialKind.Bathroom, EssentialKind.Document, EssentialKind.Electronic];
+const APP_ORDER: EssentialKind[] = [EssentialKind.Bathroom, EssentialKind.Document, EssentialKind.Electronic, EssentialKind.Gear];
 
 const APP_ICONS: Record<EssentialKind, React.ReactNode> = {
 	[EssentialKind.Bathroom]: <HandSoap className="size-1/2 opacity-50" />,
 	[EssentialKind.Document]: <File className="size-1/2 opacity-50" />,
 	[EssentialKind.Electronic]: <Plug className="size-1/2 opacity-50" />,
+	[EssentialKind.Gear]: <GearIcon className="size-1/2 opacity-50" />,
 };
 
 const APP_LABELS: Record<EssentialKind, string> = {
 	[EssentialKind.Bathroom]: "Bathroom",
 	[EssentialKind.Document]: "Documents",
 	[EssentialKind.Electronic]: "Electronics",
+	[EssentialKind.Gear]: "Gear",
 };
 
 /** Group identical provisions (same resolved item) into stacks, ordered by dayOrder. */
@@ -96,10 +98,16 @@ export interface EssentialCatalog {
 	bathroom: EssentialItemPickOption[];
 	electronic: EssentialItemPickOption[];
 	document: EssentialItemPickOption[];
+	gear: EssentialItemPickOption[];
 }
 
 const catalogFor = (catalog: EssentialCatalog, kind: EssentialKind): EssentialItemPickOption[] =>
-	kind === EssentialKind.Bathroom ? catalog.bathroom : kind === EssentialKind.Document ? catalog.document : catalog.electronic;
+	({
+		[EssentialKind.Bathroom]: catalog.bathroom,
+		[EssentialKind.Document]: catalog.document,
+		[EssentialKind.Electronic]: catalog.electronic,
+		[EssentialKind.Gear]: catalog.gear,
+	})[kind];
 
 export function EssentialsBoard({
 	tripId,
@@ -287,7 +295,7 @@ export function EssentialsBoard({
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:items-start">
+			<div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start 2xl:grid-cols-4">
 				{APP_ORDER.map((kind) => (
 					<AppLane
 						key={kind}
@@ -643,7 +651,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 	// One flat lookup so a selected key resolves back to its (kind, itemId) pick.
 	const byKey = React.useMemo(() => {
 		const map = new Map<string, EssentialItemPickOption>();
-		for (const opt of [...catalog.bathroom, ...catalog.electronic, ...catalog.document]) map.set(opt.key, opt);
+		for (const opt of [...catalog.bathroom, ...catalog.electronic, ...catalog.document, ...catalog.gear]) map.set(opt.key, opt);
 		return map;
 	}, [catalog]);
 
@@ -657,6 +665,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 				heading: APP_LABELS[EssentialKind.Electronic],
 				items: catalog.electronic,
 			},
+			{ heading: APP_LABELS[EssentialKind.Gear], items: catalog.gear },
 		],
 		[catalog],
 	);

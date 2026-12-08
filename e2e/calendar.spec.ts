@@ -30,14 +30,12 @@ async function openCalendar(page: Page): Promise<void> {
 
 test("calendar — piece names stay legible (never clipped to zero width)", async ({ page }) => {
 	await openCalendar(page);
-	// The seeded pieces live on the first day (TUE Jun 30). Their full names must
-	// render visibly — the image-forward calendar tile wraps the name beneath the
-	// photo rather than truncating it away.
+	// The seeded pieces live on the first day (TUE Jun 30). A tile's visible title
+	// is its short name ("Hoodie"); the full name is there for screen readers.
 	const hoodie = page.getByTestId("day-column").nth(0).getByTestId("piece").filter({ hasText: "Black Uniqlo Hoodie" });
 	await expect(hoodie).toBeVisible();
-	await expect(hoodie).toContainText("Black Uniqlo Hoodie");
 
-	const nameBox = await hoodie.getByText("Black Uniqlo Hoodie").boundingBox();
+	const nameBox = await hoodie.getByText("Hoodie", { exact: true }).boundingBox();
 	if (!nameBox) throw new Error("piece name not laid out");
 	// Guard against the old bug: a name crushed to ~0 width by sibling controls.
 	expect(nameBox.width).toBeGreaterThan(40);
@@ -113,4 +111,26 @@ test("calendar — stacks day-by-day on a narrow viewport", async ({ page }) => 
 	const b = await page.getByTestId("day-column").nth(1).boundingBox();
 	if (!a || !b) throw new Error("day columns not laid out");
 	expect(b.y).toBeGreaterThan(a.y + a.height - 4);
+});
+
+test("calendar — Universal + Backup lanes render below the weekly grid", async ({ page }) => {
+	await openCalendar(page);
+
+	const grid = page.getByTestId("calendar-grid");
+	const universal = page.locator('[data-testid="section-lane"][data-section="Universal"]');
+	const backup = page.locator('[data-testid="section-lane"][data-section="Backup"]');
+	await expect(universal).toBeVisible();
+	await expect(backup).toBeVisible();
+	// The seeded socks live in Universal, which sits below the calendar grid.
+	await expect(universal).toContainText("Socks");
+
+	const gridBox = await grid.boundingBox();
+	const uniBox = await universal.boundingBox();
+	const backupBox = await backup.boundingBox();
+	if (!gridBox || !uniBox || !backupBox) throw new Error("missing boxes");
+	expect(uniBox.y).toBeGreaterThan(gridBox.y + gridBox.height - 1);
+	expect(backupBox.y).toBeGreaterThan(gridBox.y + gridBox.height - 1);
+
+	// Restore the seed default view so other tests start from List.
+	await page.getByRole("radio", { name: "List" }).click();
 });

@@ -130,7 +130,7 @@ test("catalog is add-only and the dialog adapts to the chosen nature", async ({ 
 	// Consumable: both the liquid Form field and the per-variant Volume input appear.
 	// ("Size" exact = the volume input; "e.g. Travel size" is the label input.)
 	await dialog.getByRole("radio", { name: "Consumable" }).click();
-	await expect(dialog.getByText("Form")).toBeVisible();
+	await expect(dialog.getByText("Form", { exact: true })).toBeVisible();
 	await expect(dialog.getByPlaceholder("Size", { exact: true }).first()).toBeVisible();
 
 	// Switch the kind to Appliance → Form + Volume both disappear.

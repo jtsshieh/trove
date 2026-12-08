@@ -35,28 +35,29 @@ test("electronics — add an item with a kind persists", async ({ page }) => {
 
 test("electronics — link/unlink an accessory refreshes and persists", async ({ page }) => {
 	await page.goto("/electronics");
-	// Seeded: iPad (device) ↔ Phone Charger (accessory).
-	const ipad = page.locator('[data-testid="electronic-card"][data-name="iPad"]');
+	// Seeded: Apple iPad (device) ↔ Phone Charger (accessory).
+	const ipad = page.locator('[data-testid="electronic-card"][data-name="Apple iPad"]');
 	await ipad.click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog.getByText("Associated items")).toBeVisible();
 
 	// The seeded link renders as a removable chip.
-	await expect(dialog.getByLabel("Unlink Phone Charger")).toBeVisible();
+	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toBeVisible();
 
 	// Unlink → chip disappears immediately (the mutation invalidates the live
 	// query; before the fix the chip went stale).
-	await dialog.getByLabel("Unlink Phone Charger").click();
-	await expect(dialog.getByLabel("Unlink Phone Charger")).toHaveCount(0);
+	await dialog.getByLabel("Unlink Anker Phone Charger").click();
+	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toHaveCount(0);
 
 	// Re-link via the picker → chip comes back.
 	await dialog.getByText("Pick an item to link").click();
-	await page.getByRole("option", { name: "Phone Charger", exact: true }).click();
+	await page.getByRole("option", { name: "Anker Phone Charger", exact: true }).click();
 	await dialog.getByRole("button", { name: "Link", exact: true }).click();
-	await expect(dialog.getByLabel("Unlink Phone Charger")).toBeVisible();
+	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toBeVisible();
 
-	// Persists across a reload (and the card shows the linked chip).
+	// Persists across a reload.
 	await page.keyboard.press("Escape");
 	await page.reload();
-	await expect(ipad.getByText("Phone Charger")).toBeVisible();
+	await ipad.click();
+	await expect(page.getByRole("dialog").getByLabel("Unlink Anker Phone Charger")).toBeVisible();
 });

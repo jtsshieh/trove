@@ -86,7 +86,7 @@ test("closet — search filters the draggable catalog", async ({ page }) => {
 	// The seeded wardrobe has 6 distinct pieces.
 	await expect(closet.locator('[data-testid="closet-piece"]')).toHaveCount(6);
 
-	await closet.getByPlaceholder("Search your wardrobe…").fill("Levi");
+	await closet.getByLabel("Search your wardrobe").fill("Levi");
 	await expect(closet.locator('[data-testid="closet-piece"]')).toHaveCount(1);
 	await expect(closet.locator('[data-testid="closet-piece"][data-name="Blue Levi\'s Jeans"]')).toBeVisible();
 });

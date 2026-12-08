@@ -17,43 +17,30 @@ async function gotoBoard(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 
-/** Piece size and text/picture live in the board's View options popover. */
-async function openViewOptions(page: Page): Promise<void> {
-	await page.getByRole("button", { name: "View options" }).click();
-}
-
-test("display — Text only persists across reload", async ({ page }) => {
+test("tile style — Rows persists across reload and boards, then restore Cards", async ({ page }) => {
 	await gotoBoard(page, "/clothing");
-	await openViewOptions(page);
+	const pieces = page.getByTestId("piece");
+	await expect(pieces.first()).toHaveAttribute("data-tile", "card");
 
-	const textOnly = page.getByRole("radio", { name: "Text only" });
-	await textOnly.click();
-	await expect(textOnly).toHaveAttribute("aria-checked", "true");
+	const rows = page.getByRole("radio", { name: "Rows" });
+	await rows.click();
+	await expect(rows).toHaveAttribute("aria-checked", "true");
+	await expect(pieces.first()).toHaveAttribute("data-tile", "row");
 
-	// Persisted via updateUserSettings; settings are loaded server-side on reload.
+	// Persisted per user via updateUserSettings; loaded server-side on reload.
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await openViewOptions(page);
+	await expect(page.getByRole("radio", { name: "Rows" })).toHaveAttribute("aria-checked", "true");
+	await expect(page.getByTestId("piece").first()).toHaveAttribute("data-tile", "row");
 
-	await expect(page.getByRole("radio", { name: "Text only" })).toHaveAttribute("aria-checked", "true");
-});
+	// One setting for every board in the trip.
+	await gotoBoard(page, "/essentials");
+	await expect(page.getByRole("radio", { name: "Rows" })).toHaveAttribute("aria-checked", "true");
+	await expect(page.locator('[data-tile="card"]')).toHaveCount(0);
 
-test("display — Pictures only persists, then restore Both", async ({ page }) => {
-	await gotoBoard(page, "/clothing");
-	await openViewOptions(page);
-
-	const picturesOnly = page.getByRole("radio", { name: "Pictures only" });
-	await picturesOnly.click();
-	await expect(picturesOnly).toHaveAttribute("aria-checked", "true");
-
-	await page.reload();
+	// Restore the seed default so other tests see Cards.
+	const cards = page.getByRole("radio", { name: "Cards" });
+	await cards.click();
+	await expect(cards).toHaveAttribute("aria-checked", "true");
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await openViewOptions(page);
-
-	await expect(page.getByRole("radio", { name: "Pictures only" })).toHaveAttribute("aria-checked", "true");
-
-	// Restore the seed default so other display state stays clean.
-	const both = page.getByRole("radio", { name: "Text and pictures" });
-	await both.click();
-	await expect(both).toHaveAttribute("aria-checked", "true");
 });

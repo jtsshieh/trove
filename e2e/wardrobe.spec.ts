@@ -45,7 +45,7 @@ test("wardrobe — create dialog shows the large photo + all fields + scan", asy
 	// The redesigned dialog keeps every field, the empty-photo state, the photo
 	// controls, the create-only scan button, and the quantity testid.
 	await expect(dialog.getByText("No photo yet")).toBeVisible();
-	await expect(dialog.getByRole("button", { name: "Add photo" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: "Add photo" }).first()).toBeVisible();
 	// Crop / erase / remove-background all live in the image editor, opened via Edit.
 	await expect(dialog.getByRole("button", { name: "Edit" })).toBeVisible();
 	await expect(dialog.getByRole("button", { name: "Scan a photo" })).toBeVisible();
@@ -68,7 +68,7 @@ test("wardrobe — edit dialog has no scan button and prefills the item", async 
 	await expect(dialog).toBeVisible();
 
 	// Edit mode omits the create-only scan button but keeps the photo controls.
-	await expect(dialog.getByRole("button", { name: "Add photo" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: "Add photo" }).first()).toBeVisible();
 	await expect(dialog.getByRole("button", { name: "Scan a photo" })).toHaveCount(0);
 	// The seeded hoodie's type/brand/color prefill the Selects.
 	await expect(dialog.getByText("Hoodie", { exact: true })).toBeVisible();
@@ -127,7 +127,7 @@ test("wardrobe — drag-to-reorder within a type group persists", async ({ page 
 	await dialog.getByText("Pick a brand").click();
 	await page.getByRole("option", { name: "Nike", exact: true }).click();
 	await dialog.getByText("Pick a color").click();
-	await page.getByRole("option", { name: "Grey", exact: true }).click();
+	await page.getByRole("option", { name: "Gray", exact: true }).click();
 	await dialog.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 
@@ -136,18 +136,18 @@ test("wardrobe — drag-to-reorder within a type group persists", async ({ page 
 	const hoodies = page.getByTestId("wardrobe-card").filter({ hasText: "Hoodie" });
 	await expect(hoodies).toHaveCount(2);
 	await expect(hoodies.nth(0)).toContainText("Black Uniqlo Hoodie");
-	await expect(hoodies.nth(1)).toContainText("Grey Nike Hoodie");
+	await expect(hoodies.nth(1)).toContainText("Gray Nike Hoodie");
 
-	// Drag Black onto Grey's slot to reorder it after Grey. The board is controlled
+	// Drag Black onto Gray's slot to reorder it after Gray. The board is controlled
 	// (onDragOver keeps React state in lockstep with dnd-kit), so a real pointer drag
 	// exercises the full path: collision → move() → lexorank → PATCH → re-render.
-	await dndDrag(page, hoodies.filter({ hasText: "Black Uniqlo Hoodie" }), hoodies.filter({ hasText: "Grey Nike Hoodie" }));
+	await dndDrag(page, hoodies.filter({ hasText: "Black Uniqlo Hoodie" }), hoodies.filter({ hasText: "Gray Nike Hoodie" }));
 	await page.waitForTimeout(1200);
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
 
-	// Persisted: Black moved after Grey.
+	// Persisted: Black moved after Gray.
 	const after = page.getByTestId("wardrobe-card").filter({ hasText: "Hoodie" });
-	await expect(after.nth(0)).toContainText("Grey Nike Hoodie");
+	await expect(after.nth(0)).toContainText("Gray Nike Hoodie");
 	await expect(after.nth(1)).toContainText("Black Uniqlo Hoodie");
 });

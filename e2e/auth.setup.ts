@@ -12,8 +12,12 @@ setup("authenticate", async ({ page }) => {
 	await page.getByRole("textbox").first().fill("jtsshieh");
 	await page.getByRole("button", { name: "Continue" }).click();
 
-	// Step 2 — password.
+	// Step 2 — password. A user with a passkey is offered it first; the headless
+	// browser has none, so fall back to the password.
 	const password = page.locator('input[type="password"]');
+	const usePassword = page.getByRole("button", { name: "Use password instead" });
+	await password.or(usePassword).first().waitFor({ state: "visible" });
+	if (await usePassword.isVisible()) await usePassword.click();
 	await password.waitFor({ state: "visible" });
 	await password.fill("jtsshieh");
 	await page.getByRole("button", { name: "Continue" }).click();

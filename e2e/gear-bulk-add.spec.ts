@@ -91,11 +91,11 @@ test("containers bulk add — continue → run → fill → create persists each
 	await dialog.getByTestId("bulk-create-all").click();
 	await expect(dialog).not.toBeVisible({ timeout: 15000 });
 
-	await expect(page.getByText("Mesh Cube X1", { exact: true })).toBeVisible();
-	await expect(page.getByText("Wash Kit X2", { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Mesh Cube X1", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Wash Kit X2", exact: true })).toBeVisible();
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page.getByText("Mesh Cube X1", { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Mesh Cube X1", exact: true })).toBeVisible();
 });
 
 test("luggage bulk add — continue → run → fill → create persists each bag", async ({ page }) => {
@@ -128,6 +128,6 @@ test("luggage bulk add — continue → run → fill → create persists each ba
 	await dialog.getByTestId("bulk-create-all").click();
 	await expect(dialog).not.toBeVisible({ timeout: 15000 });
 
-	await expect(page.getByText("Roller X1", { exact: true })).toBeVisible();
-	await expect(page.getByText("Daypack X2", { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Roller X1", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Daypack X2", exact: true })).toBeVisible();
 });

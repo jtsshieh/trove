@@ -23,7 +23,7 @@ test("bathroom — add a product persists", async ({ page }) => {
 	await page.getByRole("button", { name: "Add product" }).first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
-	await dialog.getByPlaceholder("e.g. Daily shampoo").fill("Body Wash");
+	await dialog.getByPlaceholder("e.g. Face Moisturizer").fill("Body Wash");
 	// Pick a kind (required) on the segmented control.
 	await dialog.getByRole("radio", { name: "Consumable" }).click();
 	// The default variant row is enough (label/capacity are optional); name it.

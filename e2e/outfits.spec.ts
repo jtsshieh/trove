@@ -49,7 +49,7 @@ test("outfits — drag a loose piece into the outfit group", async ({ page }) =>
 	await expect(group).toHaveCount(1);
 
 	// The hoodie is seeded as a loose piece on day 1 (column index 0).
-	await dndDrag(page, day0.getByText("Black Uniqlo Hoodie").first(), group);
+	await dndDrag(page, day0.locator('[data-testid="piece"][data-name="Black Uniqlo Hoodie"]'), group);
 	await page.waitForTimeout(1200);
 	await page.reload();
 
@@ -94,7 +94,7 @@ test("outfits — save a day grouping as a reusable template", async ({ page }) 
 	await expect(group).toHaveCount(1);
 
 	// Group a seeded loose piece into it so the template has content to snapshot.
-	await dndDrag(page, day0.getByText("Black Uniqlo Hoodie").first(), group);
+	await dndDrag(page, day0.locator('[data-testid="piece"][data-name="Black Uniqlo Hoodie"]'), group);
 	await page.waitForTimeout(1200);
 	await expect(page.getByTestId("day-column").nth(0).getByTestId("outfit-group")).toContainText("Hoodie");
 

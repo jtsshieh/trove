@@ -1,5 +1,16 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// The type scale's names (text-label, text-meta …, see globals.css) are font
+// sizes. Without this, tailwind-merge reads them as text colours and drops
+// one whenever a real colour class follows.
+const twMerge = extendTailwindMerge({
+	extend: {
+		classGroups: {
+			"font-size": [{ text: ["display", "title", "heading", "body", "label", "meta", "eyebrow"] }],
+		},
+	},
+});
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));

@@ -24,7 +24,7 @@ export function BathroomAppliances({ products, units }: BathroomAppliancesProps)
 	const byVariant = unitsByVariant(units);
 
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
 			{products.map((product) => (
 				<ProductStockCard
 					key={product.id}

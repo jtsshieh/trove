@@ -138,6 +138,7 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 				create: input.variants.map((v, i) => ({
 					label: v.label ?? null,
 					capacityMl: v.capacityMl ?? null,
+					imageKey: v.imageKey ?? null,
 					order: variantRanks[i],
 				})),
 			},
@@ -239,6 +240,7 @@ export async function addBathroomVariant(userId: string, productId: string, inpu
 		data: {
 			label: input.label ?? null,
 			capacityMl: input.capacityMl ?? null,
+			imageKey: input.imageKey ?? null,
 			order: await nextVariantRank(product.id),
 			product: { connect: { id: product.id } },
 		},
@@ -249,7 +251,11 @@ export async function editBathroomVariant(userId: string, id: string, input: Edi
 	const variant = await requireVariant(userId, id);
 	return prisma.bathroomVariant.update({
 		where: { id: variant.id },
-		data: { label: input.label, capacityMl: input.capacityMl },
+		data: {
+			label: input.label,
+			capacityMl: input.capacityMl,
+			imageKey: input.imageKey,
+		},
 	});
 }
 
@@ -384,6 +390,31 @@ export async function useOneBathroomVariant(userId: string, variantId: string) {
 			where: { id: unit.id },
 			data: { state: "Gone", endedAt: new Date() },
 		});
+	});
+}
+
+/**
+ * Bulk launderable transition: move up to `count` units of a variant into `to`.
+ * Dirtying pulls from clean (InStock) then in-use (InUse); washing pulls from Dirty.
+ * Runs in a transaction and returns how many were actually moved (capped by stock).
+ */
+export async function bulkMarkBathroomUnits(userId: string, variantId: string, to: "InStock" | "InUse" | "Dirty", count: number) {
+	const variant = await requireVariant(userId, variantId);
+	const from: ("InStock" | "InUse" | "Dirty")[] = to === "Dirty" ? ["InStock", "InUse"] : to === "InStock" ? ["Dirty"] : ["InStock"];
+	return prisma.$transaction(async (tx) => {
+		const units = await tx.bathroomUnit.findMany({
+			where: { userId, variantId: variant.id, state: { in: from } },
+			take: count,
+			orderBy: { id: "asc" },
+			select: { id: true },
+		});
+		if (units.length > 0) {
+			await tx.bathroomUnit.updateMany({
+				where: { id: { in: units.map((u) => u.id) } },
+				data: { state: to },
+			});
+		}
+		return { updated: units.length };
 	});
 }
 

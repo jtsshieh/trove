@@ -10,6 +10,7 @@ import { BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/pri
 export const bathroomVariantInputSchema = z.object({
 	label: z.string().nullish(),
 	capacityMl: z.number().positive().nullish(),
+	imageKey: z.string().nullish(),
 });
 
 export const createBathroomProductSchema = z.object({
@@ -41,6 +42,7 @@ export const createBathroomVariantSchema = bathroomVariantInputSchema;
 export const editBathroomVariantSchema = z.object({
 	label: z.string().nullish(),
 	capacityMl: z.number().positive().nullish(),
+	imageKey: z.string().nullish(),
 });
 
 /**
@@ -65,6 +67,16 @@ export const checkOutBathroomUnitSchema = z.object({
 	tripId: z.string().nullish(),
 });
 
+/**
+ * Bulk launderable transition: move `count` units of a variant to a target state
+ * (e.g. mark several towels dirty, or wash several at once). The server picks the
+ * source units appropriate for the target.
+ */
+export const bulkMarkBathroomUnitsSchema = z.object({
+	to: z.enum([BathroomUnitState.InStock, BathroomUnitState.InUse, BathroomUnitState.Dirty]),
+	count: z.number().int().min(1).max(999),
+});
+
 /** LLM scan-to-fill: identify one product from a single uploaded image. */
 export const scanBathroomImageSchema = z.object({
 	imageKey: z.string(),
@@ -85,6 +97,7 @@ export type CreateBathroomVariantInput = z.infer<typeof createBathroomVariantSch
 export type EditBathroomVariantInput = z.infer<typeof editBathroomVariantSchema>;
 export type AddBathroomBatchInput = z.infer<typeof addBathroomBatchSchema>;
 export type CheckOutBathroomUnitInput = z.infer<typeof checkOutBathroomUnitSchema>;
+export type BulkMarkBathroomUnitsInput = z.infer<typeof bulkMarkBathroomUnitsSchema>;
 export type CreateBathroomTypeInput = z.infer<typeof createBathroomTypeSchema>;
 export type EditBathroomTypeInput = z.infer<typeof editBathroomTypeSchema>;
 

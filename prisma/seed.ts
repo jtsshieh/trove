@@ -178,6 +178,7 @@ export async function runSeed() {
 		nature: (typeof BathroomNature)[keyof typeof BathroomNature];
 		form?: (typeof BathroomForm)[keyof typeof BathroomForm];
 		brandName?: string;
+		type?: string;
 	}) {
 		const found = await prisma.bathroomProduct.findUnique({
 			where: { userId_name: { userId: user.id, name: p.name } },
@@ -188,6 +189,15 @@ export async function runSeed() {
 			const brand = await ensureBrand(p.brandName, BrandDomain.Bathroom);
 			brandConnect = { brandName: p.brandName, brandId: brand.id };
 		}
+		let typeConnect = {};
+		if (p.type) {
+			const type = await prisma.bathroomType.upsert({
+				where: { userId_name: { userId: user.id, name: p.type } },
+				update: {},
+				create: { name: p.type, userId: user.id },
+			});
+			typeConnect = { typeName: p.type, typeId: type.id };
+		}
 		return prisma.bathroomProduct.create({
 			data: {
 				name: p.name,
@@ -196,6 +206,7 @@ export async function runSeed() {
 				order: (bathroomRank = bathroomRank.genNext()).toString(),
 				userId: user.id,
 				...brandConnect,
+				...typeConnect,
 			},
 		});
 	}
@@ -223,6 +234,7 @@ export async function runSeed() {
 		nature: BathroomNature.Consumable,
 		form: BathroomForm.Liquid,
 		brandName: "Aesop",
+		type: "Hair Care",
 	});
 	let shampooVariantRank = LexoRank.middle();
 	const shampooFull = await ensureBathroomVariant({
@@ -259,6 +271,7 @@ export async function runSeed() {
 	const toothbrush = await ensureBathroomProduct({
 		name: "Toothbrush",
 		nature: BathroomNature.Appliance,
+		type: "Oral Care",
 	});
 	let toothbrushVariantRank = LexoRank.middle();
 	await ensureBathroomVariant({
@@ -271,6 +284,7 @@ export async function runSeed() {
 	const towel = await ensureBathroomProduct({
 		name: "Bath Towel",
 		nature: BathroomNature.Launderable,
+		type: "Towel",
 	});
 	let towelVariantRank = LexoRank.middle();
 	const towelVariant = await ensureBathroomVariant({

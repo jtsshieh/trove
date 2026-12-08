@@ -66,18 +66,40 @@ test("appliances — buy a unit then check out, check in, and retire it", async 
 	await expect(page.getByRole("button", { name: "Check in" })).toHaveCount(0);
 });
 
-test("launderables — run the towel through the full clean/dirty cycle", async ({ page }) => {
+test("launderables — wash then mark dirty cycles the towel", async ({ page }) => {
 	await page.goto("/bathroom/launderables");
 
-	// Seeded Bath Towel unit is Dirty → wash it → clean (offers Use).
-	await page.getByRole("button", { name: "Mark washed" }).click();
-	const use = page.getByRole("button", { name: "Use" });
-	await expect(use).toBeVisible();
+	const wash = page.getByRole("button", { name: "Wash" });
+	const markDirty = page.getByRole("button", { name: "Mark dirty" });
 
-	// Use it (in use) → mark dirty → back to the wash queue.
-	await use.click();
-	await page.getByRole("button", { name: "Mark dirty" }).click();
-	await expect(page.getByRole("button", { name: "Mark washed" })).toBeVisible();
+	// Seeded Bath Towel: one Dirty unit → washable, nothing to dirty yet.
+	await expect(wash).toBeEnabled();
+	await expect(markDirty).toBeDisabled();
+
+	await wash.click(); // dirty → clean
+	await expect(markDirty).toBeEnabled();
+	await expect(wash).toBeDisabled();
+
+	await markDirty.click(); // clean → dirty
+	await expect(wash).toBeEnabled();
+});
+
+test("launderables — mark multiple units dirty at once", async ({ page }) => {
+	await page.goto("/bathroom/launderables");
+
+	const buy = page.getByRole("button", { name: "Buy", exact: true });
+	const markDirty = page.getByRole("button", { name: "Mark dirty" });
+	const howMany = page.getByLabel("How many to mark dirty");
+
+	// Buy two clean towels; the dirty-able max reflects both once they land.
+	await buy.click();
+	await buy.click();
+	await expect(howMany).toHaveAttribute("max", "2");
+
+	// Mark both dirty in a single action → nothing clean left to dirty.
+	await howMany.fill("2");
+	await markDirty.click();
+	await expect(markDirty).toBeDisabled();
 });
 
 test("appliances — Remove drops one on-hand unit", async ({ page }) => {

@@ -67,6 +67,7 @@ model BathroomVariant {
   // A size/style: "Travel" 100mL · "Family" 1L · "Bath"/"Hand" towel.
   label      String?
   capacityMl Float?  @map("capacity_ml") // only for liquids
+  imageKey   String? @map("image_key") // per-variant photo (carousel on the catalog card)
 
   order String @default("")
 

@@ -7,6 +7,7 @@ import * as api from "./api";
 import { bathroomKeys } from "./queries";
 import type {
 	AddBathroomBatchInput,
+	BulkMarkBathroomUnitsInput,
 	CreateBathroomProductInput,
 	CreateBathroomVariantInput,
 	EditBathroomProductInput,
@@ -160,6 +161,15 @@ export function useMarkBathroomUnitWashed() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
 		mutationFn: (id: string) => api.markBathroomUnitWashed(id),
+		onSuccess: invalidate,
+		onError: onMutationError,
+	});
+}
+
+export function useBulkMarkBathroomUnits() {
+	const invalidate = useInvalidateStock();
+	return useMutation({
+		mutationFn: ({ variantId, input }: { variantId: string; input: BulkMarkBathroomUnitsInput }) => api.bulkMarkBathroomUnits(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

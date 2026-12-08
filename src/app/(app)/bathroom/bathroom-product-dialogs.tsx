@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ImageOff, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
+import { ImageOff, ImagePlus, Loader2, Pencil, Plus, ScanLine, Trash, Upload, X } from "lucide-react";
 import { FormEvent, useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
@@ -36,13 +36,14 @@ import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/
 interface VariantDraft {
 	label: string;
 	capacityMl: number | null;
+	imageKey: string | null;
 }
 
 export function CreateBathroomProductDialog() {
 	const [open, setOpen] = useState(false);
 	const createProduct = useCreateBathroomProduct();
 	const isPending = createProduct.isPending;
-	const [variants, setVariants] = useState<VariantDraft[]>([{ label: "", capacityMl: null }]);
+	const [variants, setVariants] = useState<VariantDraft[]>([{ label: "", capacityMl: null, imageKey: null }]);
 	const form = useAppForm({
 		schema: createBathroomProductSchema,
 		defaultValues: {
@@ -59,7 +60,7 @@ export function CreateBathroomProductDialog() {
 
 	const reset = () => {
 		form.reset();
-		setVariants([{ label: "", capacityMl: null }]);
+		setVariants([{ label: "", capacityMl: null, imageKey: null }]);
 	};
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -75,9 +76,10 @@ export function CreateBathroomProductDialog() {
 			.map((v) => ({
 				label: v.label.trim() || null,
 				capacityMl: hasVolume ? v.capacityMl : null,
+				imageKey: v.imageKey,
 			}))
 			// A product needs at least one variant; drop fully-empty trailing rows.
-			.filter((v, i) => i === 0 || v.label || v.capacityMl != null);
+			.filter((v, i) => i === 0 || v.label || v.capacityMl != null || v.imageKey);
 		try {
 			await createProduct.mutateAsync({
 				name: values.name,
@@ -187,9 +189,10 @@ export function EditBathroomProductDialog({ product }: { product: BathroomProduc
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
 							<DialogTitle>Edit bathroom product</DialogTitle>
-							<DialogDescription>Add, rename, or remove variants from the product card.</DialogDescription>
+							<DialogDescription>Edit the product details, and manage its variants and their photos below.</DialogDescription>
 						</DialogHeader>
 						<ProductBody form={form} disabled={isPending} />
+						<VariantManager product={product} disabled={isPending} />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
 								Save changes
@@ -402,6 +405,7 @@ function VariantEditor({
 			<div className="flex flex-col gap-2">
 				{variants.map((variant, index) => (
 					<div key={index} className="flex items-end gap-2 rounded-lg border p-2">
+						<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => update(index, { imageKey: key })} />
 						<div className="flex flex-1 flex-col gap-1">
 							<Label className="text-xs">Label</Label>
 							<Input
@@ -427,10 +431,185 @@ function VariantEditor({
 					</div>
 				))}
 			</div>
-			<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setVariants([...variants, { label: "", capacityMl: null }])}>
+			<Button
+				type="button"
+				size="sm"
+				variant="outline"
+				disabled={disabled}
+				onClick={() => setVariants([...variants, { label: "", capacityMl: null, imageKey: null }])}
+			>
 				<Plus /> Add variant
 			</Button>
 		</div>
+	);
+}
+
+/**
+ * Compact per-variant photo control: a thumbnail that uploads on click, opens the
+ * image editor to refine, and can be cleared. Used by both the create-time draft
+ * VariantEditor and the edit dialog's live VariantManager.
+ */
+function VariantImageButton({ value, onChange, disabled }: { value: string | null | undefined; onChange: (key: string | null) => void; disabled?: boolean }) {
+	const inputRef = useRef<HTMLInputElement>(null);
+	const [file, setFile] = useState<File | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [editing, setEditing] = useState(false);
+
+	async function upload(toUpload: File) {
+		setBusy(true);
+		try {
+			onChange(await uploadImageFile(toUpload));
+		} catch {
+			toast.error("Upload failed");
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<div className="flex flex-col gap-1">
+			<Label className="text-xs">Photo</Label>
+			<div className="bg-muted text-muted-foreground relative size-14 shrink-0 overflow-hidden rounded-lg border">
+				<button
+					type="button"
+					disabled={disabled || busy}
+					onClick={() => (value || file ? setEditing(true) : inputRef.current?.click())}
+					aria-label={value ? "Edit variant photo" : "Add variant photo"}
+					className="size-full"
+				>
+					{value ? (
+						// eslint-disable-next-line @next/next/no-img-element
+						<img src={imageSrc(value)} alt="" className="size-full object-cover" />
+					) : (
+						<ImagePlus className="m-auto size-5 opacity-40" />
+					)}
+				</button>
+				{busy && (
+					<div className="bg-background/60 absolute inset-0 grid place-content-center">
+						<Loader2 className="size-4 animate-spin" />
+					</div>
+				)}
+				{value && !busy && (
+					<button
+						type="button"
+						onClick={() => {
+							onChange(null);
+							setFile(null);
+						}}
+						disabled={disabled}
+						aria-label="Remove variant photo"
+						className="bg-background/90 hover:bg-background absolute top-0.5 right-0.5 rounded-full p-0.5 shadow-sm"
+					>
+						<X className="size-3" />
+					</button>
+				)}
+			</div>
+			<input
+				ref={inputRef}
+				type="file"
+				accept="image/*"
+				capture="environment"
+				className="hidden"
+				onChange={(event) => {
+					const selected = event.target.files?.[0];
+					if (selected) {
+						setFile(selected);
+						void upload(selected);
+					}
+					event.target.value = "";
+				}}
+			/>
+			<ImageEditorDialog
+				open={editing}
+				onOpenChange={setEditing}
+				file={file}
+				src={!file && value ? imageSrc(value) : null}
+				onApply={(edited) => {
+					setFile(edited);
+					void upload(edited);
+				}}
+			/>
+		</div>
+	);
+}
+
+/**
+ * Live variant manager for the edit dialog: lists the product's persisted variants
+ * with inline label, volume (consumables only), and photo — each saved immediately —
+ * plus add/remove. The create dialog uses the draft VariantEditor above instead.
+ */
+function VariantManager({ product, disabled }: { product: BathroomProductWithVariants; disabled: boolean }) {
+	const addVariant = useAddBathroomVariant();
+	const showVolume = product.nature === "Consumable";
+
+	return (
+		<div className="flex flex-col gap-2 border-t pt-4">
+			<Label>Variants</Label>
+			<ul className="flex flex-col gap-2">
+				{product.variants.map((variant) => (
+					<VariantManagerRow key={variant.id} product={product} variant={variant} showVolume={showVolume} disabled={disabled} />
+				))}
+			</ul>
+			<div>
+				<Button
+					type="button"
+					size="sm"
+					variant="outline"
+					loading={addVariant.isPending}
+					disabled={disabled}
+					onClick={() => addVariant.mutate({ productId: product.id, input: {} })}
+				>
+					<Plus /> Add variant
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+function VariantManagerRow({
+	product,
+	variant,
+	showVolume,
+	disabled,
+}: {
+	product: BathroomProductWithVariants;
+	variant: BathroomVariantWithStock;
+	showVolume: boolean;
+	disabled: boolean;
+}) {
+	const editVariant = useEditBathroomVariant();
+	const [label, setLabel] = useState(variant.label ?? "");
+
+	const save = (input: { label?: string | null; capacityMl?: number | null; imageKey?: string | null }) => editVariant.mutate({ id: variant.id, input });
+
+	return (
+		<li className="flex items-end gap-2 rounded-lg border p-2">
+			<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => save({ imageKey: key })} />
+			<div className="flex flex-1 flex-col gap-1">
+				<Label className="text-xs">Label</Label>
+				<Input
+					disabled={disabled}
+					placeholder="e.g. Travel size"
+					value={label}
+					onChange={(event) => setLabel(event.target.value)}
+					onBlur={() => {
+						const next = label.trim() || null;
+						if (next !== (variant.label ?? null)) save({ label: next });
+					}}
+				/>
+			</div>
+			{showVolume && (
+				<VolumeField
+					value={variant.capacityMl}
+					disabled={disabled}
+					onChange={() => {}}
+					onCommit={(ml) => {
+						if (ml !== variant.capacityMl) save({ capacityMl: ml });
+					}}
+				/>
+			)}
+			{product.variants.length > 1 && <DeleteBathroomVariantDialog variant={variant} label={[product.name, variant.label].filter(Boolean).join(" · ")} />}
+		</li>
 	);
 }
 
@@ -439,7 +618,18 @@ function VariantEditor({
  * milliliters (via `parseVolumeInput`); switching units re-renders the same canonical
  * value formatted for the chosen unit, so toggling never loses precision.
  */
-function VolumeField({ value, disabled, onChange }: { value: number | null; disabled: boolean; onChange: (ml: number | null) => void }) {
+function VolumeField({
+	value,
+	disabled,
+	onChange,
+	onCommit,
+}: {
+	value: number | null;
+	disabled: boolean;
+	onChange: (ml: number | null) => void;
+	// Optional: fired on blur with the final value, for live-saving editors.
+	onCommit?: (ml: number | null) => void;
+}) {
 	const [unit, setUnit] = useState<VolumeUnitKey>("Milliliters");
 	const [raw, setRaw] = useState("");
 
@@ -468,6 +658,7 @@ function VolumeField({ value, disabled, onChange }: { value: number | null; disa
 						setRaw(event.target.value);
 						onChange(event.target.value === "" ? null : parseVolumeInput(event.target.value, unit));
 					}}
+					onBlur={onCommit ? () => onCommit(raw === "" ? null : parseVolumeInput(raw, unit)) : undefined}
 				/>
 				<Select
 					value={unit}
@@ -695,158 +886,6 @@ export function DeleteBathroomProductDialog({ product }: { product: BathroomProd
 					</Button>
 					<Button type="submit" loading={isPending}>
 						Delete
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-/**
- * Shared body for the add/edit variant dialogs: a label and — for consumables only —
- * a capacity field. Appliances and launderables have no measurable volume, so the
- * capacity input is hidden (a variant there is purely a label/size).
- */
-function VariantFields({
-	label,
-	setLabel,
-	capacityMl,
-	setCapacityMl,
-	showVolume,
-	disabled,
-}: {
-	label: string;
-	setLabel: (next: string) => void;
-	capacityMl: number | null;
-	setCapacityMl: (next: number | null) => void;
-	showVolume: boolean;
-	disabled: boolean;
-}) {
-	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-col gap-2">
-				<Label>Label</Label>
-				<Input disabled={disabled} placeholder="e.g. Travel size" value={label} onChange={(event) => setLabel(event.target.value)} />
-			</div>
-			{showVolume && <VolumeField value={capacityMl} disabled={disabled} onChange={setCapacityMl} />}
-		</div>
-	);
-}
-
-export function AddBathroomVariantDialog({ product }: { product: BathroomProductWithVariants }) {
-	const [open, setOpen] = useState(false);
-	const [label, setLabel] = useState("");
-	const [capacityMl, setCapacityMl] = useState<number | null>(null);
-	const addVariant = useAddBathroomVariant();
-	const showVolume = product.nature === "Consumable";
-
-	const reset = () => {
-		setLabel("");
-		setCapacityMl(null);
-	};
-
-	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		try {
-			await addVariant.mutateAsync({
-				productId: product.id,
-				input: {
-					label: label.trim() || null,
-					capacityMl: showVolume ? capacityMl : null,
-				},
-			});
-			reset();
-			setOpen(false);
-		} catch {
-			// onError toast already shown; keep the dialog open for a retry.
-		}
-	};
-
-	return (
-		<Dialog
-			open={open}
-			onOpenChange={(next) => {
-				if (!next) reset();
-				setOpen(next);
-			}}
-		>
-			<DialogTrigger render={<Button size="sm" variant="outline" />}>
-				<Plus /> Add variant
-			</DialogTrigger>
-			<DialogContent render={<form onSubmit={onSubmit} />}>
-				<DialogHeader>
-					<DialogTitle>Add variant</DialogTitle>
-					<DialogDescription>A new variation of {product.name}.</DialogDescription>
-				</DialogHeader>
-				<VariantFields
-					label={label}
-					setLabel={setLabel}
-					capacityMl={capacityMl}
-					setCapacityMl={setCapacityMl}
-					showVolume={showVolume}
-					disabled={addVariant.isPending}
-				/>
-				<DialogFooter>
-					<Button type="submit" loading={addVariant.isPending}>
-						Add variant
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-export function EditBathroomVariantDialog({ product, variant }: { product: BathroomProductWithVariants; variant: BathroomVariantWithStock }) {
-	const [open, setOpen] = useState(false);
-	const [label, setLabel] = useState(variant.label ?? "");
-	const [capacityMl, setCapacityMl] = useState<number | null>(variant.capacityMl);
-	const editVariant = useEditBathroomVariant();
-	const showVolume = product.nature === "Consumable";
-
-	// Re-seed from the variant whenever the dialog (re)opens.
-	useEffect(() => {
-		if (open) {
-			setLabel(variant.label ?? "");
-			setCapacityMl(variant.capacityMl);
-		}
-	}, [open, variant.label, variant.capacityMl]);
-
-	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		try {
-			await editVariant.mutateAsync({
-				id: variant.id,
-				input: {
-					label: label.trim() || null,
-					capacityMl: showVolume ? capacityMl : null,
-				},
-			});
-			setOpen(false);
-		} catch {
-			// onError toast already shown; keep the dialog open for a retry.
-		}
-	};
-
-	return (
-		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Edit variant" />}>
-				<Pencil />
-			</DialogTrigger>
-			<DialogContent render={<form onSubmit={onSubmit} />}>
-				<DialogHeader>
-					<DialogTitle>Edit variant</DialogTitle>
-				</DialogHeader>
-				<VariantFields
-					label={label}
-					setLabel={setLabel}
-					capacityMl={capacityMl}
-					setCapacityMl={setCapacityMl}
-					showVolume={showVolume}
-					disabled={editVariant.isPending}
-				/>
-				<DialogFooter>
-					<Button type="submit" loading={editVariant.isPending}>
-						Save changes
 					</Button>
 				</DialogFooter>
 			</DialogContent>

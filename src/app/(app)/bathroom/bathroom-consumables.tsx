@@ -29,7 +29,7 @@ export function BathroomConsumables({ products }: BathroomConsumablesProps) {
 	if (products.length === 0) return <EmptyList main="No consumables yet" sub="Add a consumable in the Catalog tab to start tracking how much you have." />;
 
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
 			{products.map((product) => (
 				<ConsumableCard key={product.id} product={product} />
 			))}

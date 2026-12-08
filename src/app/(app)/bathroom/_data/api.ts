@@ -4,6 +4,7 @@ import { api } from "@/lib/api/client";
 import type {
 	AddBathroomBatchInput,
 	BathroomScanSuggestion,
+	BulkMarkBathroomUnitsInput,
 	CreateBathroomProductInput,
 	CreateBathroomTypeInput,
 	CreateBathroomVariantInput,
@@ -62,6 +63,10 @@ export const addBathroomBatch = (variantId: string, input: AddBathroomBatchInput
 
 /** Retire one on-hand unit of a variant ("use one"). */
 export const useOneBathroomVariant = (variantId: string) => api.post<{ id: string }>(`/api/bathroom-variants/${variantId}/use`, {});
+
+/** Move several launderable units of a variant to a target state at once. */
+export const bulkMarkBathroomUnits = (variantId: string, input: BulkMarkBathroomUnitsInput) =>
+	api.post<{ updated: number }>(`/api/bathroom-variants/${variantId}/bulk-mark`, input);
 
 export const checkOutBathroomUnit = (id: string, tripId?: string | null) => api.post<{ id: string }>(`/api/bathroom-units/${id}/check-out`, { tripId });
 

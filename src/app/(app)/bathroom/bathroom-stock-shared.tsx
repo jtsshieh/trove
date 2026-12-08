@@ -54,11 +54,15 @@ export function ProductStockCard({
 	byVariant,
 	summary,
 	renderUnit,
+	variantFooter,
 }: {
 	product: BathroomProductWithVariants;
 	byVariant: Map<string, BathroomUnitWithProduct[]>;
 	summary: (variant: BathroomVariantWithStock) => ReactNode;
-	renderUnit: (unit: BathroomUnitWithProduct) => ReactNode;
+	// Per-unit rows (appliances). Omit when the tab manages units in bulk instead.
+	renderUnit?: (unit: BathroomUnitWithProduct) => ReactNode;
+	// Extra full-width controls under a variant's header (launderable bulk actions).
+	variantFooter?: (variant: BathroomVariantWithStock) => ReactNode;
 }) {
 	const owned = product.variants.reduce((sum, v) => sum + v.stock.onHand, 0);
 	const multiVariant = product.variants.length > 1;
@@ -104,7 +108,8 @@ export function ProductStockCard({
 									<BuyOneButton variantId={variant.id} />
 								</div>
 							</div>
-							{variantUnits.length > 0 && <ul className="bg-muted/30 flex flex-col border-t">{variantUnits.map((unit) => renderUnit(unit))}</ul>}
+							{variantFooter?.(variant)}
+							{renderUnit && variantUnits.length > 0 && <ul className="bg-muted/30 flex flex-col border-t">{variantUnits.map((unit) => renderUnit(unit))}</ul>}
 						</section>
 					);
 				})}

@@ -36,14 +36,14 @@ test("bathroom — add a product persists", async ({ page }) => {
 	await expect(page.getByTestId("bathroom-product-card").filter({ hasText: "Body Wash" }).first()).toBeVisible();
 });
 
-test("bathroom launderables — the seeded dirty towel can be marked washed", async ({ page }) => {
+test("bathroom launderables — the seeded dirty towel can be washed", async ({ page }) => {
 	await page.goto("/bathroom/launderables");
 
-	const markWashed = page.getByRole("button", { name: "Mark washed" });
-	await expect(markWashed.first()).toBeVisible(); // the seeded Dirty Bath Towel unit
-	await markWashed.first().click();
-	await page.waitForTimeout(700);
+	// The seeded Bath Towel has one Dirty unit → washable.
+	const wash = page.getByRole("button", { name: "Wash" });
+	await expect(wash).toBeEnabled();
+	await wash.click();
 
-	// Once washed, the unit returns to stock and the action disappears.
-	await expect(page.getByRole("button", { name: "Mark washed" })).toHaveCount(0);
+	// Once washed, nothing is dirty, so the Wash action disables.
+	await expect(wash).toBeDisabled();
 });

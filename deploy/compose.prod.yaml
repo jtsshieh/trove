@@ -51,7 +51,7 @@ services:
   # The Next.js app (standalone server).
   app:
     build:
-      context: ../apps/web
+      context: ..
       target: runner
     restart: unless-stopped
     env_file: .env
@@ -70,7 +70,7 @@ services:
   # One-shot: apply Prisma migrations, then exit.
   migrate:
     build:
-      context: ../apps/web
+      context: ..
       target: migrator
     env_file: .env
     restart: 'no'

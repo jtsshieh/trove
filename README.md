@@ -27,16 +27,16 @@ Makefile      convenience targets (see `make help`)
 
 ## Local development
 
-The app runs locally (`apps/web`); its data services run in Docker. Dev uses a
-single env file at `apps/web/.env` — the app reads it directly, and the dev compose
+The app runs locally (repo root); its data services run in Docker. Dev uses a
+single env file at `.env` — the app reads it directly, and the dev compose
 file is pointed at the same file.
 
 ```bash
-cp apps/web/.env.example apps/web/.env   # then fill in secrets:
+cp .env.example .env   # then fill in secrets:
 #   POSTGRES_PASSWORD -> openssl rand -hex 24   (also set it inside DATABASE_URL)
 #   JWT_SECRET        -> openssl rand -base64 48
 
-make install        # npm ci in apps/web
+make install        # npm ci
 make db-up          # start Postgres + Redis + MinIO
 make migrate        # apply Prisma migrations
 make dev            # data services + Next.js dev server
@@ -48,9 +48,9 @@ Open <http://localhost:3000/sign-in>. Stop data services with `make db-down`
 Equivalent raw commands (no make):
 
 ```bash
-docker compose --env-file apps/web/.env -f deploy/compose.dev.yaml up -d
-npm --prefix apps/web run db:migrate
-npm --prefix apps/web run dev
+docker compose --env-file .env -f deploy/compose.dev.yaml up -d
+npm run db:migrate
+npm run dev
 ```
 
 ## Production (Synology NAS)

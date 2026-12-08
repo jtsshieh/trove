@@ -1,10 +1,10 @@
 # Convenience targets for the trove monorepo.
-# Layout: apps/web (Next.js)  ·  apps/updater (deploy supervisor)  ·  deploy/ (infra).
+# Layout: repo root (Next.js)  ·  apps/updater (deploy supervisor)  ·  deploy/ (infra).
 # There is no JS monorepo tool — docker-compose + these targets orchestrate everything.
-# Dev shares ONE env file (apps/web/.env): the app reads it directly, and the dev
+# Dev shares ONE env file (.env): the app reads it directly, and the dev
 # data-services compose is pointed at it via --env-file.
 
-WEB := apps/web
+WEB := .
 COMPOSE_DEV := docker compose --env-file $(WEB)/.env -f deploy/compose.dev.yaml
 
 .PHONY: help install dev db-up db-down migrate seed reset lint format test build deploy

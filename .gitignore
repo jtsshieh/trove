@@ -1,6 +1,6 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 # Monorepo root: patterns without a leading/internal slash match at any depth
-# (so they apply to apps/web, apps/updater, deploy, etc.).
+# (so they apply to the app, apps/updater, deploy, etc.).
 
 # dependencies
 node_modules/
@@ -27,7 +27,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# env files — matches apps/web/.env, deploy/.env, etc.
+# env files — matches .env, deploy/.env, etc.
 .env
 .env*.local
 
@@ -42,15 +42,15 @@ deploy/compose.local.yaml
 next-env.d.ts
 
 # prisma (generated client)
-apps/web/src/generated/
+/src/generated/
 
 # production TLS cert/key (mkcert) + updater deploy state — live only on the NAS
 deploy/certs/
 .deploy-state.json
 
 # e2e test artifacts
-apps/web/e2e/*.png
-apps/web/e2e/.auth/
+/e2e/*.png
+/e2e/.auth/
 
 # Playwright
 test-results/

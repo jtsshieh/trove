@@ -2,16 +2,13 @@
 
 import type { Clothing, ClothingProvision } from "@/generated/prisma/client";
 import { ContainerType } from "@/generated/prisma/enums";
-import { Box, CheckCircle2 } from "lucide-react";
+import { Box } from "lucide-react";
 import React from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
-import { ItemDisplay } from "@/components/ui/item-display";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { generateClothingName } from "@/lib/generate-clothing-name";
-import { cn } from "@/lib/utils";
 
+import { PackCard } from "../../_components/pack-card";
 import { resolveEssentialItem } from "../../_data/essential-item";
 import type { ContainerPackingBoard } from "./_data/fetchers";
 import { ClothingPackItem, EssentialPackItem } from "./pack-items";
@@ -44,92 +41,72 @@ function stackClothing(provisions: ClothingRow[]): { rep: ClothingRow; count: nu
 
 export function ContainerPackList({ tripId, trip }: ContainerProvisionListProps) {
 	if (trip.containerProvisions.length === 0) {
-		return (
-			<EmptyState
-				icon={<Box />}
-				title="No containers to pack yet"
-				description="Add containers to this trip and assign items to them, then come back here to pack."
-			/>
-		);
+		return <EmptyState icon={<Box />} title="No containers to pack" description="Add containers on the Provision step first." />;
 	}
 
 	return (
-		<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-			{trip.containerProvisions.map((containerProvision) => (
-				<ContainerPackCard key={containerProvision.id} tripId={tripId} containerProvision={containerProvision} />
+		<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+			{trip.containerProvisions.map((containerProvision, index) => (
+				<ContainerPackCard key={containerProvision.id} index={index} tripId={tripId} containerProvision={containerProvision} />
 			))}
 		</div>
 	);
 }
 
-function ContainerPackCard({ tripId, containerProvision }: { tripId: string; containerProvision: ContainerPackingBoard["containerProvisions"][number] }) {
+function ContainerPackCard({
+	tripId,
+	containerProvision,
+	index,
+}: {
+	tripId: string;
+	index: number;
+	containerProvision: ContainerPackingBoard["containerProvisions"][number];
+}) {
 	const isClothes = containerProvision.container.type === ContainerType.Clothes;
 
 	const provisions = isClothes ? containerProvision.clothingProvisions : containerProvision.essentialProvisions;
 
 	const packed = provisions.reduce((prev, provision) => (provision.packed ? prev + 1 : prev), 0);
 	const toPack = provisions.length;
-	const complete = toPack > 0 && packed === toPack;
 
 	return (
-		<Card data-complete={complete || undefined} className="data-[complete]:ring-ring-brand/40 transition-colors duration-[var(--dur-fast)]">
-			<CardContent className="flex flex-col gap-3">
-				<div className="flex items-center gap-3">
-					<ItemDisplay
-						size="panel"
-						mode="PictureOnly"
-						name={containerProvision.container.name}
-						imageKey={containerProvision.container.imageKey}
-						fallbackIcon={<Box />}
-					/>
-					<div className="min-w-0 flex-1">
-						<p className="truncate font-medium">{containerProvision.container.name}</p>
-						<p className="text-muted-foreground text-xs">{containerProvision.container.type}</p>
-					</div>
-					<div className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm tabular-nums">
-						{complete && <CheckCircle2 className="text-brand size-4" />}
-						<span className={cn(complete && "font-medium text-brand")}>
-							{packed}/{toPack}
-						</span>
-					</div>
-				</div>
-
-				<Progress value={toPack === 0 ? 0 : (packed / toPack) * 100} className="h-1.5" />
-
-				{toPack === 0 ? (
-					<p className="bg-surface-sunken text-muted-foreground rounded-md px-3 py-4 text-center text-xs">No items assigned to this container yet.</p>
-				) : (
-					<div className="flex flex-col">
-						{isClothes
-							? stackClothing(containerProvision.clothingProvisions).map(({ rep, count }) => (
-									<ClothingPackItem
-										key={rep.id}
-										tripId={tripId}
-										clothingProvisionId={rep.id}
-										clothingName={generateClothingName(rep.clothing)}
-										imageKey={rep.clothing.imageKey}
-										packed={rep.packed}
-										count={count}
-									/>
-								))
-							: containerProvision.essentialProvisions.map((provision) => {
-									const item = resolveEssentialItem(provision);
-									return (
-										<EssentialPackItem
-											key={provision.id}
-											tripId={tripId}
-											essentialProvisionId={provision.id}
-											essentialName={item.name}
-											imageKey={item.imageKey}
-											packed={provision.packed}
-											kind={item.kind}
-											bathroomUnitId={provision.bathroomUnitId}
-										/>
-									);
-								})}
-					</div>
-				)}
-			</CardContent>
-		</Card>
+		<PackCard
+			index={index}
+			name={containerProvision.container.name}
+			imageKey={containerProvision.container.imageKey}
+			icon={<Box />}
+			meta={containerProvision.container.type}
+			packed={packed}
+			total={toPack}
+			empty="Nothing in this container yet."
+		>
+			{isClothes
+				? stackClothing(containerProvision.clothingProvisions).map(({ rep, count }) => (
+						<ClothingPackItem
+							key={rep.id}
+							tripId={tripId}
+							clothingProvisionId={rep.id}
+							clothingName={generateClothingName(rep.clothing)}
+							imageKey={rep.clothing.imageKey}
+							packed={rep.packed}
+							count={count}
+						/>
+					))
+				: containerProvision.essentialProvisions.map((provision) => {
+						const item = resolveEssentialItem(provision);
+						return (
+							<EssentialPackItem
+								key={provision.id}
+								tripId={tripId}
+								essentialProvisionId={provision.id}
+								essentialName={item.name}
+								imageKey={item.imageKey}
+								packed={provision.packed}
+								kind={item.kind}
+								bathroomUnitId={provision.bathroomUnitId}
+							/>
+						);
+					})}
+		</PackCard>
 	);
 }

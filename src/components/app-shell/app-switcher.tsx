@@ -103,7 +103,7 @@ export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; is
 				}
 			>
 				<AppChip app={app} />
-				<span className={cn("text-[17px] font-bold tracking-[-0.015em]", compact && "max-sm:sr-only")}>{app.name}</span>
+				<span className={cn("text-heading text-[16px]", compact ? "text-foreground/60 max-sm:sr-only" : "text-foreground")}>{app.name}</span>
 				<ChevronDown className={cn("text-muted-foreground size-3.5 transition-transform duration-(--dur-fast)", open && "rotate-180")} />
 			</PopoverTrigger>
 			<PopoverContent align="start" sideOffset={6} className="w-[340px] gap-0 p-1.5">

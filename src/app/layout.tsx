@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 import { ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
@@ -8,8 +8,9 @@ import { Providers } from "./providers";
 
 import "./globals.css";
 
-// SF Pro on Apple devices; Inter everywhere else.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// One family for everything: Instrument Sans, a crisp grotesk with a little
+// warmth, set tight at display sizes and open at text sizes.
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument", axes: ["wdth"] });
 
 export const metadata: Metadata = {
 	title: "Trove",
@@ -22,7 +23,7 @@ export default function RootLayout({
 	children: ReactNode;
 }>) {
 	return (
-		<html lang="en" className={`${inter.variable} scroll-smooth`}>
+		<html lang="en" className={`${instrument.variable} scroll-smooth`}>
 			<body className="font-sans antialiased">
 				<Providers>{children}</Providers>
 				<Toaster />

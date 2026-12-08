@@ -61,7 +61,7 @@ export function TripSwitcher({ trip }: { trip: Trip }) {
 
 	return (
 		<>
-			<span aria-hidden className="text-[17px] text-black/25">
+			<span aria-hidden className="text-[16px] font-light text-black/20">
 				/
 			</span>
 			<Popover open={open} onOpenChange={setOpen}>
@@ -71,13 +71,13 @@ export function TripSwitcher({ trip }: { trip: Trip }) {
 							type="button"
 							aria-label={`${trip.name}: switch trip`}
 							className={cn(
-								"inline-flex h-9 min-w-0 items-center gap-1 rounded-[10px] px-1.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-ring/50",
+								"inline-flex h-8 min-w-0 items-center gap-1 rounded-[9px] px-1.5 outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-ring/50",
 								open && "bg-black/[0.07]",
 							)}
 						/>
 					}
 				>
-					<span className="truncate text-[18px] font-bold tracking-[-0.015em]">{trip.name}</span>
+					<span className="text-heading truncate text-[16px]">{trip.name}</span>
 					<ChevronDown className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform duration-(--dur-fast)", open && "rotate-180")} />
 				</PopoverTrigger>
 				<PopoverContent align="start" sideOffset={6} className="w-[300px] gap-0 p-1.5">

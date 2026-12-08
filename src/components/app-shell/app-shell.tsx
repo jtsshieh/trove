@@ -70,11 +70,11 @@ export function AppShell({
 			<div className="flex h-svh w-full flex-col overflow-y-auto overscroll-y-none" style={app ? accentStyle(app.accent) : undefined}>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
-						{app ? <AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} /> : <span className="px-1 text-[17px] font-bold">Trove</span>}
+						{app ? <AppSwitcher app={app} isAdmin={isAdmin} compact={Boolean(title)} /> : <span className="text-heading px-1 text-[16px]">Trove</span>}
 						{title}
 						<div className="flex min-w-0 items-center gap-2">
-							{meta && <span className="text-muted-foreground hidden truncate text-[13px] sm:inline">{meta}</span>}
-							<span ref={setMetaEl} className="text-muted-foreground hidden min-w-0 truncate text-[13px] empty:hidden sm:inline" />
+							{meta && <span className="text-muted-foreground text-meta hidden truncate sm:inline">{meta}</span>}
+							<span ref={setMetaEl} className="text-muted-foreground text-meta hidden min-w-0 truncate empty:hidden sm:inline" />
 						</div>
 						<span className="flex-1" />
 						{trailing}
@@ -149,7 +149,7 @@ export function HeaderTab({ href, icon, active, children }: { href: string; icon
 			onFocus={() => setHovered(href)}
 			onBlur={() => setHovered(null)}
 			className={cn(
-				"relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[13.5px] font-medium whitespace-nowrap outline-none transition-colors duration-(--dur-fast) [&_svg]:relative [&_svg]:size-4",
+				"relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-label whitespace-nowrap outline-none transition-colors duration-(--dur-fast) [&_svg]:relative [&_svg]:size-4",
 				active ? "text-brand-ink [&_svg]:text-brand font-semibold" : "text-muted-foreground [&_svg]:opacity-80",
 				isHovered && "text-foreground",
 			)}

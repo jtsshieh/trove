@@ -357,18 +357,15 @@ export function BulkAddDialog({ brands, types }: { brands: Brand[]; types: Cloth
 				if (!next) reset();
 			}}
 		>
-			<DialogTrigger render={<Button variant="outline" size="icon" className="gap-1 sm:w-auto sm:px-4 sm:py-2" data-testid="bulk-add-trigger" />}>
+			<DialogTrigger render={<Button variant="outline" aria-label="Bulk add" className="max-sm:w-8 max-sm:px-0" data-testid="bulk-add-trigger" />}>
 				<Layers />
-				<span className="hidden sm:block">Bulk add</span>
+				<span className="max-sm:sr-only">Bulk add</span>
 			</DialogTrigger>
 			<DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl" data-testid="bulk-add-dialog">
-				<DialogHeader className="border-b p-4">
+				<DialogHeader className="gap-1 border-b p-4 pr-12">
+					<span className="text-eyebrow text-brand-ink">{stage === "select" ? "Step 1 of 2 · Photos" : "Step 2 of 2 · Details"}</span>
 					<DialogTitle>Bulk add clothing</DialogTitle>
-					<DialogDescription>
-						{stage === "select"
-							? "Drop or pick several photos. Add or remove any, then continue."
-							: "Remove backgrounds and scan, all at once or one at a time, then create them."}
-					</DialogDescription>
+					<DialogDescription className="sr-only">Add several pieces from photos at once.</DialogDescription>
 				</DialogHeader>
 
 				<div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="bulk-add-body">
@@ -409,7 +406,7 @@ export function BulkAddDialog({ brands, types }: { brands: Brand[]; types: Cloth
 				<DialogFooter className="mx-0 mb-0 rounded-none border-t">
 					{stage === "select" ? (
 						<Button type="button" disabled={items.length === 0} onClick={() => setStage("review")} data-testid="bulk-continue">
-							Continue ({items.length})
+							Continue{items.length > 0 && ` with ${items.length}`}
 						</Button>
 					) : (
 						<>
@@ -417,7 +414,7 @@ export function BulkAddDialog({ brands, types }: { brands: Brand[]; types: Cloth
 								Back
 							</Button>
 							<Button type="button" loading={creating} disabled={readyCount === 0} onClick={createAll} data-testid="bulk-create-all">
-								Create all ({readyCount})
+								Add {readyCount} {readyCount === 1 ? "piece" : "pieces"}
 							</Button>
 						</>
 					)}
@@ -466,14 +463,14 @@ function SelectStage({
 				onDragOver={onDragOver}
 				onDragLeave={onDragLeave}
 				className={cn(
-					"flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center transition-colors",
-					dragOver ? "border-ring bg-muted" : "border-input",
+					"flex flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed p-8 text-center transition-colors duration-(--dur-fast)",
+					dragOver ? "border-brand bg-brand-subtle" : "border-brand/30 bg-brand-subtle/40",
 				)}
 				data-testid="bulk-dropzone"
 			>
-				<Upload className="size-6 text-muted-foreground" />
-				<p className="text-sm font-medium">Drop photos here</p>
-				<p className="text-xs text-muted-foreground">or pick several from your device</p>
+				<Upload className="size-6 text-brand" />
+				<p className="text-heading">Drop photos here</p>
+				<p className="text-meta text-muted-foreground">or pick several from your device</p>
 				<input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={onSelect} data-testid="bulk-file-input" />
 				<Button type="button" variant="outline" size="sm" className="mt-1" onClick={onPick}>
 					<Upload /> Choose photos
@@ -483,7 +480,7 @@ function SelectStage({
 			{items.length > 0 && (
 				<div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="bulk-grid">
 					{items.map((item) => (
-						<div key={item.id} data-testid="bulk-tile" className="relative aspect-square overflow-hidden rounded-xl border bg-surface-sunken">
+						<div key={item.id} data-testid="bulk-tile" className="card-surface relative aspect-square animate-rise overflow-hidden rounded-xl">
 							{/* eslint-disable-next-line @next/next/no-img-element */}
 							<img src={item.previewUrl} alt="" className="size-full object-contain" />
 							<Button
@@ -538,15 +535,15 @@ function ReviewStage({
 	const runScanId = useId();
 	return (
 		<div className="flex flex-col gap-3" data-testid="bulk-review">
-			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-surface-sunken/40 px-3 py-2" data-testid="bulk-review-toolbar">
-				<span className="text-sm font-medium">
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-brand-subtle/60 px-3 py-2" data-testid="bulk-review-toolbar">
+				<span className="text-label font-semibold text-brand-ink">
 					{items.length} item{items.length === 1 ? "" : "s"}
 				</span>
-				<label htmlFor={runBgId} className="flex cursor-default items-center gap-2 text-sm select-none">
+				<label htmlFor={runBgId} className="flex cursor-default items-center gap-2 text-label select-none">
 					<Checkbox id={runBgId} checked={runBg} onCheckedChange={(c) => onRunBgChange(c === true)} data-testid="bulk-runbg" />
 					Remove backgrounds
 				</label>
-				<label htmlFor={runScanId} className="flex cursor-default items-center gap-2 text-sm select-none">
+				<label htmlFor={runScanId} className="flex cursor-default items-center gap-2 text-label select-none">
 					<Checkbox id={runScanId} checked={runScan} onCheckedChange={(c) => onRunScanChange(c === true)} data-testid="bulk-runscan" />
 					Scan
 				</label>
@@ -609,7 +606,11 @@ function DraftRow({
 			data-bg={bg}
 			data-scan={scan}
 			data-created={created || undefined}
-			className={cn("flex gap-3 rounded-xl border p-3", created && "border-brand/40 bg-brand-subtle/30", item.createError && "border-destructive/40")}
+			className={cn(
+				"card-surface flex gap-3 rounded-xl p-3",
+				created && "bg-brand-subtle/50",
+				item.createError && "shadow-[0_0_0_1px_color-mix(in_oklch,var(--destructive)_45%,transparent)]",
+			)}
 		>
 			<div className="flex w-28 shrink-0 flex-col gap-1.5 sm:w-32">
 				<button
@@ -618,7 +619,7 @@ function DraftRow({
 					disabled={editDisabled}
 					aria-label="Edit photo"
 					data-testid="bulk-review-edit"
-					className="group relative aspect-square overflow-hidden rounded-lg bg-surface-sunken enabled:hover-hover:hover:ring-2 enabled:hover-hover:hover:ring-ring"
+					className="group relative aspect-square overflow-hidden rounded-lg bg-brand-subtle enabled:hover-hover:hover:ring-2 enabled:hover-hover:hover:ring-brand/50"
 				>
 					{src ? (
 						// eslint-disable-next-line @next/next/no-img-element
@@ -638,7 +639,7 @@ function DraftRow({
 					)}
 					{created && (
 						<div className="absolute inset-0 grid place-content-center bg-background/60">
-							<CheckCircle2 className="size-5 text-brand" />
+							<CheckCircle2 className="size-6 text-brand [animation:check-pop_420ms_cubic-bezier(0.2,0.8,0.2,1)_both]" />
 						</div>
 					)}
 				</button>
@@ -701,7 +702,7 @@ function DraftRow({
 						onChange={(value) => onPatch(item.id, { color: value })}
 					/>
 					<div className="flex flex-col gap-1">
-						<Label htmlFor={`${id}-brandline`} className="text-xs">
+						<Label htmlFor={`${id}-brandline`} className="text-meta text-muted-foreground">
 							Brand line
 						</Label>
 						<Input
@@ -714,7 +715,7 @@ function DraftRow({
 						/>
 					</div>
 					<div className="flex flex-col gap-1">
-						<Label htmlFor={`${id}-quantity`} className="text-xs">
+						<Label htmlFor={`${id}-quantity`} className="text-meta text-muted-foreground">
 							Quantity
 						</Label>
 						<Input
@@ -734,7 +735,7 @@ function DraftRow({
 				</div>
 				<div className="flex items-center justify-between gap-2">
 					{error ? (
-						<span className="flex items-center gap-1 text-xs text-destructive" data-testid="bulk-row-error">
+						<span className="flex items-center gap-1 text-meta text-destructive" data-testid="bulk-row-error">
 							<AlertCircle className="size-3.5" /> {error}
 						</span>
 					) : (
@@ -771,7 +772,7 @@ function DraftSelect({
 	const id = useId();
 	return (
 		<div className="flex flex-col gap-1">
-			<Label htmlFor={id} className="text-xs">
+			<Label htmlFor={id} className="text-meta text-muted-foreground">
 				{label}
 			</Label>
 			<Select value={value || null} onValueChange={(v) => onChange(v ?? "")} disabled={disabled}>

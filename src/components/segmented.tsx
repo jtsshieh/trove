@@ -24,12 +24,15 @@ export function Segmented<T extends string>({
 	options,
 	className,
 	label,
+	disabled,
 }: {
+	/** Nothing chosen yet is allowed: pass a value no option has (e.g. ""). */
 	value: T;
 	onValueChange: (value: T) => void;
 	options: SegmentedOption<T>[];
 	className?: string;
 	label?: string;
+	disabled?: boolean;
 }) {
 	const [group, setGroup] = useState<HTMLDivElement | null>(null);
 	const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -54,13 +57,19 @@ export function Segmented<T extends string>({
 			ref={setGroup}
 			role="radiogroup"
 			aria-label={label}
+			aria-disabled={disabled || undefined}
 			{...hover.handlers}
-			className={cn("recessed relative inline-flex h-8 items-center gap-0.5 rounded-(--control-radius) p-[2px]", className)}
+			className={cn(
+				"recessed relative inline-flex h-8 items-center gap-0.5 rounded-(--control-radius) p-[2px] aria-disabled:pointer-events-none aria-disabled:opacity-50",
+				className,
+			)}
 		>
 			<Glider state={hoverBox} className="rounded-[7px] bg-white/55" />
 			<Glider state={pill} className="pill rounded-[7px]" />
 			{options.map((option, i) => {
 				const active = option.value === value;
+				// With nothing chosen, the first option is the one Tab lands on.
+				const focusable = active || (i === 0 && !options.some((o) => o.value === value));
 				return (
 					<button
 						key={option.value}
@@ -71,7 +80,8 @@ export function Segmented<T extends string>({
 						role="radio"
 						aria-checked={active}
 						aria-label={typeof option.label === "string" ? undefined : option.title}
-						tabIndex={active ? 0 : -1}
+						tabIndex={focusable ? 0 : -1}
+						disabled={disabled}
 						title={option.title}
 						onClick={() => onValueChange(option.value)}
 						onKeyDown={(e) => {

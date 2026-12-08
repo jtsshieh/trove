@@ -2,6 +2,8 @@ import { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	output: "standalone",
+	// The e2e dev server builds into its own folder so it can run beside `next dev`.
+	distDir: process.env.NEXT_DIST_DIR ?? ".next",
 	typedRoutes: true,
 	// The CI image build skips the typecheck for speed (SKIP_TYPECHECK=1); run
 	// `npx tsc --noEmit` locally instead.

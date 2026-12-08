@@ -1,5 +1,6 @@
 "use client";
 
+import { HeaderActions, PageTitle } from "@/components/app-shell/header-slots";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,18 +16,13 @@ import { ElectronicsListContent } from "./page-wrapper";
 export function ElectronicsHeader() {
 	return (
 		<>
-			<div className="mb-4 flex items-center justify-between gap-4 border-b pb-4">
-				<div className="flex flex-col gap-1">
-					<h1 className="text-3xl font-bold">Electronics</h1>
-					<h2 className="text-base text-neutral-600">Your devices, cables, power banks, and accessories.</h2>
-				</div>
-				<div className="flex items-center gap-2">
-					<BulkAddElectronicsDialog />
-					<Suspense fallback={<Skeleton className="size-9 sm:h-10 sm:w-40" />}>
-						<CreateElectronicDialog />
-					</Suspense>
-				</div>
-			</div>
+			<PageTitle>Electronics</PageTitle>
+			<HeaderActions>
+				<BulkAddElectronicsDialog />
+				<Suspense fallback={<Skeleton className="size-9 sm:h-10 sm:w-40" />}>
+					<CreateElectronicDialog />
+				</Suspense>
+			</HeaderActions>
 			<ElectronicsListContent />
 		</>
 	);

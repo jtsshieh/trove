@@ -30,3 +30,8 @@ export function HeaderActions({ children }: { children: React.ReactNode }) {
 export function HeaderMeta({ children }: { children: React.ReactNode }) {
 	return <Slot target="meta">{children}</Slot>;
 }
+
+/** The page's heading for screen readers; the header already shows the app and tab. */
+export function PageTitle({ children }: { children: React.ReactNode }) {
+	return <h1 className="sr-only">{children}</h1>;
+}

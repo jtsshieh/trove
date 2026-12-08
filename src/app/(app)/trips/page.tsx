@@ -1,3 +1,4 @@
+import { HeaderActions, PageTitle } from "@/components/app-shell/header-slots";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import React, { Suspense } from "react";
 
@@ -18,13 +19,10 @@ export default async function TripsPage() {
 		<AppShell appId="trips" tone="planner" username={user.username} isAdmin={isAdmin(user)} sections={TRIP_PLANNER_SECTIONS}>
 			<div className="flex w-full flex-1 justify-center">
 				<div className="flex w-full max-w-screen-lg flex-1 flex-col">
-					<div className="mb-4 flex items-center justify-between gap-4 border-b pb-4">
-						<div className="flex-1">
-							<h1 className="text-3xl font-bold">Trips</h1>
-							<h2 className="text-base text-neutral-600">These are the trips that you've created.</h2>
-						</div>
+					<PageTitle>Trips</PageTitle>
+					<HeaderActions>
 						<CreateTripDialog />
-					</div>
+					</HeaderActions>
 					<Suspense fallback={<TripListLoading />}>
 						<TripsData />
 					</Suspense>

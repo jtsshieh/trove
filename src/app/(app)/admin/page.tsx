@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/app-shell/header-slots";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import React from "react";
@@ -16,10 +17,7 @@ const SECTIONS = [
 export default function AdminOverview() {
 	return (
 		<div className="mx-auto w-full max-w-screen-lg">
-			<div className="mb-6">
-				<h1 className="text-3xl font-bold">Admin</h1>
-				<p className="text-neutral-600">Manage this server.</p>
-			</div>
+			<PageTitle>Admin</PageTitle>
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
 				{SECTIONS.map((s) => (
 					<Link key={s.href} href={s.href} className="group">

@@ -1,3 +1,4 @@
+import { HeaderActions, PageTitle } from "@/components/app-shell/header-slots";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
@@ -17,15 +18,12 @@ export default async function TemplatesPage() {
 		<AppShell appId="trips" tone="planner" username={user.username} isAdmin={isAdmin(user)} sections={TRIP_PLANNER_SECTIONS}>
 			<div className="flex w-full flex-1 justify-center">
 				<div className="flex w-full max-w-screen-lg flex-1 flex-col">
-					<div className="mb-4 flex items-center justify-between gap-4 border-b pb-4">
-						<div className="flex flex-1 flex-col gap-1">
-							<h1 className="text-3xl font-bold">Templates</h1>
-							<h2 className="text-base text-neutral-600">Reusable bundles of essentials you can import onto any trip.</h2>
-						</div>
+					<PageTitle>Templates</PageTitle>
+					<HeaderActions>
 						<Suspense fallback={<Skeleton className="h-9 w-36 rounded-md" />}>
 							<TemplatesHeader />
 						</Suspense>
-					</div>
+					</HeaderActions>
 					<Suspense fallback={<TemplatesListSkeleton />}>
 						<TemplatesData />
 					</Suspense>

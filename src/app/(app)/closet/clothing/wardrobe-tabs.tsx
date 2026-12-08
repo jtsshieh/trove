@@ -1,5 +1,6 @@
 "use client";
 
+import { HeaderActions } from "@/components/app-shell/header-slots";
 import { Suspense, useState, type ReactNode } from "react";
 
 import { DisplayModeProvider } from "@/components/display-mode";
@@ -23,7 +24,7 @@ export function WardrobeTabs({ clothes, brands, types, displayMode }: { clothes:
 						<TabsTrigger value="brands">Brands</TabsTrigger>
 						<TabsTrigger value="types">Types</TabsTrigger>
 					</TabsList>
-					<div className="flex items-center gap-2">
+					<HeaderActions>
 						{tab === "clothes" && (
 							<Suspense fallback={<ClothesTabActionsSkeleton />}>
 								<ClothesTabActions />
@@ -31,7 +32,7 @@ export function WardrobeTabs({ clothes, brands, types, displayMode }: { clothes:
 						)}
 						{tab === "brands" && <CreateBrandDialog />}
 						{/* The Types tab carries its own add/remove controls. */}
-					</div>
+					</HeaderActions>
 				</div>
 				<TabsContent value="clothes" className="mt-4 flex flex-col">
 					{clothes}

@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/app-shell/header-slots";
 import { Box, Layers, Shirt } from "lucide-react";
 import Link from "next/link";
 import React from "react";
@@ -46,10 +47,7 @@ export default async function ClosetOverview() {
 
 	return (
 		<div className="mx-auto w-full max-w-screen-lg">
-			<div className="mb-6">
-				<h1 className="text-3xl font-bold">Closet</h1>
-				<p className="text-neutral-600">Everything you own, at a glance.</p>
-			</div>
+			<PageTitle>Closet</PageTitle>
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
 				{cards.map((c) => (
 					<Link key={c.href} href={c.href} className="group">

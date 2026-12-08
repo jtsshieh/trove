@@ -1,3 +1,4 @@
+import { HeaderActions, HeaderMeta, PageTitle } from "@/components/app-shell/header-slots";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -30,13 +31,9 @@ export function BathroomSection({ title, subtitle, actions, children }: { title:
 	return (
 		<div className="flex w-full flex-1 justify-center">
 			<div className="flex w-full max-w-screen-2xl flex-1 flex-col">
-				<div className="mb-4 flex items-start justify-between gap-4 border-b pb-4">
-					<div className="flex flex-col gap-1">
-						<h1 className="text-3xl font-bold">{title}</h1>
-						<h2 className="text-base text-neutral-600">{subtitle}</h2>
-					</div>
-					{actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-				</div>
+				<PageTitle>{title}</PageTitle>
+				<HeaderMeta>{subtitle}</HeaderMeta>
+				{actions && <HeaderActions>{actions}</HeaderActions>}
 				<HydrationBoundary state={dehydrate(queryClient)}>{children}</HydrationBoundary>
 			</div>
 		</div>

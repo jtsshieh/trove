@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/app-shell/header-slots";
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
@@ -35,10 +36,7 @@ export default async function WardrobePage() {
 	return (
 		<div className="flex w-full flex-1 justify-center">
 			<div className="flex w-full max-w-screen-2xl flex-1 flex-col">
-				<div className="mb-4 flex flex-col gap-1 border-b pb-4">
-					<h1 className="text-3xl font-bold">Clothing</h1>
-					<h2 className="text-base text-neutral-600">Everything in your closet and the brands you track.</h2>
-				</div>
+				<PageTitle>Clothing</PageTitle>
 				<HydrationBoundary state={dehydrate(queryClient)}>
 					<WardrobeTabs
 						displayMode={settings.displayMode}

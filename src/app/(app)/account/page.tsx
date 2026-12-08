@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/app-shell/header-slots";
 import React from "react";
 
 import { getUserSettings } from "@/lib/auth";
@@ -12,9 +13,7 @@ export default async function UserSettingsPage() {
 	return (
 		<div className="flex w-full justify-center">
 			<div className="w-full max-w-screen-md">
-				<div className="mb-4 flex items-center justify-between">
-					<h1 className="text-3xl font-bold">Account Settings</h1>
-				</div>
+				<PageTitle>Account Settings</PageTitle>
 				<div className="flex w-full flex-col gap-4">
 					<UsernameCard user={user} />
 					<PreferencesCard volumeUnit={settings.volumeUnit} />

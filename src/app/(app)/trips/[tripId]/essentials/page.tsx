@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { getQueryClient } from "@/lib/query-client";
 
-import { DayCardListSkeleton, HeaderActionsSkeleton } from "../_components/board-skeletons";
+import { EssentialsBoardSkeleton, HeaderActionsSkeleton } from "../_components/board-skeletons";
 import { TripPageHeader } from "../_components/trip-page-header";
 import { LiquidsCompliancePanel } from "./liquids-compliance-panel";
 import { EssentialsBoardActions, EssentialsBoardContent } from "./page-wrapper";
@@ -32,7 +32,7 @@ export default async function EssentialsPage(props: { params: Promise<{ tripId: 
 			<Suspense fallback={null}>
 				<LiquidsCompliancePanel tripId={tripId} />
 			</Suspense>
-			<Suspense fallback={<DayCardListSkeleton />}>
+			<Suspense fallback={<EssentialsBoardSkeleton />}>
 				<EssentialsData tripId={tripId} />
 			</Suspense>
 		</>

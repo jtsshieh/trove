@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { getQueryClient } from "@/lib/query-client";
 
-import { BoardGridSkeleton, HeaderActionsSkeleton } from "../../_components/board-skeletons";
+import { RailBoardSkeleton, HeaderActionsSkeleton } from "../../_components/board-skeletons";
 import { TripPageHeader } from "../../_components/trip-page-header";
 import { ContainerBoardActions, ContainerBoardContent } from "./page-wrapper";
 import { getContainerBoardData } from "./_data/fetchers";
@@ -26,7 +26,7 @@ export function ProvisioningPage({ tripId }: { tripId: string }) {
 					</Suspense>
 				}
 			/>
-			<Suspense fallback={<BoardGridSkeleton />}>
+			<Suspense fallback={<RailBoardSkeleton />}>
 				<ContainerData tripId={tripId} />
 			</Suspense>
 		</>

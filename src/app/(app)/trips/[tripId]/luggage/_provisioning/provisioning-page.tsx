@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { getQueryClient } from "@/lib/query-client";
 
-import { HeaderActionsSkeleton, LuggageBoardSkeleton } from "../../_components/board-skeletons";
+import { HeaderActionsSkeleton, RailBoardSkeleton } from "../../_components/board-skeletons";
 import { TripPageHeader } from "../../_components/trip-page-header";
 import { LuggageProvisioningActions, LuggageProvisioningContent } from "./page-wrapper";
 import { getLuggageProvisioningBoard } from "./_data/fetchers";
@@ -26,7 +26,7 @@ export function ProvisioningPage({ tripId }: { tripId: string }) {
 					</Suspense>
 				}
 			/>
-			<Suspense fallback={<LuggageBoardSkeleton />}>
+			<Suspense fallback={<RailBoardSkeleton />}>
 				<ProvisioningData tripId={tripId} />
 			</Suspense>
 		</>

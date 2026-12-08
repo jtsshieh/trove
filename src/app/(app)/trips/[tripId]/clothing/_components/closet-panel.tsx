@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, GripVertical, Minus, Plus, Search, Shirt, X } from "lucide-react";
+import { CalendarPlus, Minus, Plus, Search, Shirt, X } from "lucide-react";
 import { CoatHanger } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -55,20 +55,17 @@ export function ClosetSidebar({
 	const closetZone: Zone = { kind: "closet", ownerId: tripId };
 
 	return (
-		<aside
-			data-testid="closet-panel"
-			className="bg-panel text-panel-foreground border-border flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl border shadow-sm"
-		>
-			<div className="border-border flex items-center gap-2 border-b px-3 py-2.5">
-				<Shirt className="size-4" />
-				<span className="text-sm font-semibold">Closet</span>
+		<aside data-testid="closet-panel" className="card-surface flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl">
+			<div className="flex items-center gap-2 px-3 pt-2.5">
+				<Shirt className="text-brand size-4" />
+				<span className="text-heading">Closet</span>
 				<Button variant="ghost" size="icon-sm" className="ml-auto" onClick={onClose} aria-label="Hide closet">
 					<X />
 				</Button>
 			</div>
 
 			<Tabs defaultValue="clothes" className="min-h-0 flex-1 gap-0 overflow-hidden">
-				<div className="border-border border-b p-3 pb-2.5">
+				<div className="p-3 pb-2">
 					<TabsList className="w-full">
 						<TabsTrigger value="clothes">
 							<Shirt />
@@ -137,7 +134,7 @@ function ClothesTab({
 
 	return (
 		<>
-			<div className="border-border border-b p-3">
+			<div className="px-3 pb-2">
 				<div className="relative">
 					<Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
 					<input
@@ -145,19 +142,19 @@ function ClothesTab({
 						onChange={(e) => setQuery(e.target.value)}
 						placeholder="Search your wardrobe…"
 						aria-label="Search your wardrobe"
-						className="bg-card border-border focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-lg border pr-2.5 pl-9 text-sm outline-none focus-visible:ring-3"
+						className="recessed focus-visible:recessed-focus text-label h-8 w-full rounded-(--control-radius) pr-2.5 pl-9 outline-none transition-[background-color,box-shadow] duration-(--dur-fast)"
 					/>
 				</div>
 			</div>
 
 			<ScrollArea className="min-h-0 flex-1">
-				<div className="flex flex-col gap-4 p-3">
+				<div className="flex flex-col gap-4 px-3 pt-1 pb-3">
 					{groups.length === 0 ? (
-						<p className="text-muted-foreground px-1 py-8 text-center text-sm">No matches.</p>
+						<p className="text-body text-muted-foreground px-1 py-8 text-center">No matches.</p>
 					) : (
 						groups.map((group) => (
 							<div key={group.heading} className="flex flex-col gap-1.5">
-								<p className="text-muted-foreground px-0.5 text-xs font-semibold tracking-wide uppercase">{group.heading}</p>
+								<p className="text-eyebrow text-muted-foreground px-0.5 uppercase">{group.heading}</p>
 								<div className="flex flex-col gap-1">
 									{group.items.map((item) => (
 										<ClosetPiece
@@ -191,7 +188,7 @@ function OutfitsTab({ outfits, zone }: { outfits: OutfitWithItems[]; zone: Zone 
 
 	return (
 		<ScrollArea className="min-h-0 flex-1">
-			<div className="flex flex-col gap-1.5 p-3">
+			<div className="flex flex-col gap-1.5 px-3 pt-1 pb-3">
 				{outfits.map((outfit) => (
 					<ClosetOutfit key={outfit.id} outfit={outfit} zone={zone} />
 				))}
@@ -217,11 +214,10 @@ function ClosetOutfit({ outfit, zone }: { outfit: OutfitWithItems; zone: Zone })
 					data-name={outfit.name}
 					aria-label={`Drag ${outfit.name} onto a day`}
 					className={cn(
-						"group/outfit bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-2 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing",
+						"group/outfit raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex cursor-grab touch-none items-center gap-2 rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) active:scale-[0.98] active:cursor-grabbing",
 						isDragging && "opacity-50",
 					)}
 				>
-					<GripVertical className="text-muted-foreground/40 group-hover/outfit:text-muted-foreground -ml-0.5 size-4 shrink-0 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]" />
 					<div className="bg-muted text-muted-foreground relative size-10 shrink-0 overflow-hidden rounded-lg">
 						{cover ? (
 							// eslint-disable-next-line @next/next/no-img-element
@@ -231,8 +227,8 @@ function ClosetOutfit({ outfit, zone }: { outfit: OutfitWithItems; zone: Zone })
 						)}
 					</div>
 					<div className="flex min-w-0 flex-1 flex-col">
-						<span className="truncate text-sm font-medium">{outfit.name}</span>
-						<span className="text-muted-foreground text-xs">
+						<span className="text-body truncate font-medium">{outfit.name}</span>
+						<span className="text-meta text-muted-foreground">
 							{count} piece{count === 1 ? "" : "s"}
 						</span>
 					</div>
@@ -335,12 +331,11 @@ function ClosetPiece({
 						data-used={fullyUsed || undefined}
 						aria-label={`Drag ${name} onto the board`}
 						className={cn(
-							"group/closet bg-card ring-foreground/10 hover-hover:hover:ring-foreground/20 flex cursor-grab touch-none items-center gap-1 rounded-lg p-1.5 ring-1 transition-[box-shadow,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] active:cursor-grabbing",
+							"group/closet raised hover-hover:hover:shadow-[var(--shadow-raised-hover)] flex cursor-grab touch-none items-center gap-1 rounded-xl p-1.5 transition-[box-shadow,opacity,transform] duration-(--dur-fast) ease-(--ease-out) active:scale-[0.98] active:cursor-grabbing",
 							isDragging && "opacity-50",
 							fullyUsed && "opacity-60",
 						)}
 					>
-						<GripVertical className="text-muted-foreground/40 group-hover/closet:text-muted-foreground -ml-0.5 size-4 shrink-0 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]" />
 						<ItemDisplay name={name} imageKey={item.imageKey} size="chip" className="min-w-0 flex-1" />
 						<Button
 							size="icon-xs"
@@ -358,8 +353,8 @@ function ClosetPiece({
 							<span
 								data-testid="closet-left"
 								className={cn(
-									"mr-1 shrink-0 rounded-full px-1.5 py-0.5 text-[0.65rem] font-semibold tabular-nums",
-									fullyUsed ? "bg-muted text-muted-foreground" : "bg-brand-subtle text-brand",
+									"text-eyebrow mr-1 shrink-0 rounded-full px-1.5 py-0.5 tabular-nums",
+									fullyUsed ? "bg-muted text-muted-foreground" : "bg-brand-subtle text-brand-ink",
 								)}
 								title={`${placedCount} of ${value} placed${fullyUsed ? "" : ` · ${left} still to place`}`}
 							>
@@ -377,13 +372,13 @@ function ClosetPiece({
 /** Inline +/- control for the per-trip "bringing" count (presentational). */
 function BringStepper({ name, value, owned, onStep }: { name: string; value: number; owned: number; onStep: (delta: number) => void }) {
 	return (
-		<div className="text-muted-foreground flex items-center gap-1.5 pl-1 text-[0.7rem]" data-testid="bring-stepper">
+		<div className="text-meta text-muted-foreground flex items-center gap-1.5 pl-2" data-testid="bring-stepper">
 			<span className="shrink-0">Bringing</span>
 			<div className="ml-auto flex items-center gap-1">
 				<Button size="icon-xs" variant="ghost" disabled={value <= 0} onClick={() => onStep(-1)} aria-label={`Bring one fewer ${name}`}>
 					<Minus />
 				</Button>
-				<span data-testid="bring-value" className="text-foreground w-8 text-center text-xs font-semibold tabular-nums">
+				<span data-testid="bring-value" className="text-label text-foreground w-8 text-center font-semibold tabular-nums">
 					{value}
 				</span>
 				<Button size="icon-xs" variant="ghost" disabled={value >= 999} onClick={() => onStep(1)} aria-label={`Bring one more ${name}`}>

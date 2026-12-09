@@ -1,4 +1,4 @@
-import { ChartLine, ReceiptText, SearchX } from "lucide-react";
+import { ChartColumn, ChartLine, ReceiptText, SearchX } from "lucide-react";
 import { PropsWithChildren } from "react";
 
 import { AppShell } from "@/components/app-shell/app-shell";
@@ -15,6 +15,7 @@ export default async function OrdersLayout({ children }: PropsWithChildren) {
 			sections={[
 				{ name: "Orders", href: "/orders", icon: <ReceiptText className="size-4" /> },
 				{ name: "Prices", href: "/orders/prices", icon: <ChartLine className="size-4" /> },
+				{ name: "Report", href: "/orders/report", icon: <ChartColumn className="size-4" /> },
 				{ name: "Gaps", href: "/orders/gaps", icon: <SearchX className="size-4" /> },
 			]}
 		>

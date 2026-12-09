@@ -183,7 +183,12 @@ function NewOrderForm({ retailers, initialItem, onDone }: { retailers: string[];
 					)}
 					<PriceInput label={pack ? "Price paid per pack" : "Price paid per unit"} cents={unitPriceCents} onChange={setUnitPrice} />
 					<span className="text-meta text-muted-foreground">{pack ? "a pack, was" : "each, was"}</span>
-					<PriceInput label={pack ? "Original price per pack" : "Original price per unit"} placeholder="Original" cents={listPriceCents} onChange={setListPrice} />
+					<PriceInput
+						label={pack ? "Original price per pack" : "Original price per unit"}
+						placeholder="Original"
+						cents={listPriceCents}
+						onChange={setListPrice}
+					/>
 				</div>
 			)}
 

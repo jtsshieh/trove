@@ -29,7 +29,11 @@ export function useAddOrderLine() {
 
 export function useEditOrderLine() {
 	const onSuccess = useInvalidateAll();
-	return useMutation({ mutationFn: ({ ref, input }: { ref: LineRef; input: EditLineInput }) => editOrderLine(ref, input), onSuccess, onError: onMutationError });
+	return useMutation({
+		mutationFn: ({ ref, input }: { ref: LineRef; input: EditLineInput }) => editOrderLine(ref, input),
+		onSuccess,
+		onError: onMutationError,
+	});
 }
 
 export function useRemoveOrderLine() {

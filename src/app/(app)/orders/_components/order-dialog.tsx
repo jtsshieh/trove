@@ -306,7 +306,12 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 				{!bathroom && (
 					<>
 						<span className="text-meta text-muted-foreground">{pack ? "a pack, was" : "each, was"}</span>
-						<PriceInput label={pack ? "Original price per pack" : "Original price per unit"} placeholder="Original" cents={listPriceCents} onChange={setListPrice} />
+						<PriceInput
+							label={pack ? "Original price per pack" : "Original price per unit"}
+							placeholder="Original"
+							cents={listPriceCents}
+							onChange={setListPrice}
+						/>
 					</>
 				)}
 			</div>

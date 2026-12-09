@@ -183,7 +183,7 @@ function HeaderForm({ order, onRekey, onDone }: { order: Order; onRekey: (from: 
 
 /** "1", "2 × $69.99", or "2 × 6-pack · $18.00 a pack". */
 function quantityLine(line: OrderLine) {
-	const price = line.unitPriceCents == null ? null : money(line.unitPriceCents, line.currency);
+	const price = !line.unitPriceCents ? null : money(line.unitPriceCents, line.currency);
 	if (line.packSize > 1) return price ? `${packLabel(line)} · ${price} a pack` : packLabel(line);
 	return price && line.quantity > 1 ? `${line.quantity} × ${price}` : String(line.quantity);
 }
@@ -217,7 +217,8 @@ function OrderLineRow({ line }: { line: OrderLine }) {
 				</Link>
 				<span className="flex shrink-0 flex-col items-end text-right">
 					<span className="text-label font-semibold tabular-nums">
-						{line.unitPriceCents == null ? "No price" : money(line.unitPriceCents * line.quantity, line.currency)}
+						{/* $0 on an order with other lines: it came in the box. */}
+						{line.unitPriceCents == null ? "No price" : line.unitPriceCents === 0 ? "Included" : money(line.unitPriceCents * line.quantity, line.currency)}
 					</span>
 					<span className="text-meta text-muted-foreground tabular-nums">{quantityLine(line)}</span>
 					{line.listPriceCents != null && off != null && (

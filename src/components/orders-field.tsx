@@ -111,7 +111,7 @@ export function ItemOrders({
 				<ul className="flex min-w-0 flex-col gap-1">
 					{orders.map((o, i) => {
 						const key = orderKey(o) ?? (o.id ? `line~${app}~${o.id}` : null);
-						const price = o.unitPriceCents == null ? null : money(o.unitPriceCents * o.quantity, o.currency);
+						const price = o.unitPriceCents == null ? null : o.unitPriceCents === 0 ? "Included" : money(o.unitPriceCents * o.quantity, o.currency);
 						const body = (
 							<>
 								<span className="text-label min-w-0 truncate font-medium">{o.retailer}</span>

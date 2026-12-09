@@ -85,11 +85,16 @@ function within(paths: PlacePath[], placeId: string) {
 	return new Set(paths.filter((p) => p.chain.includes(placeId)).map((p) => p.id));
 }
 
-/** The rows a view shows, sorted by name. */
-export function rowsFor(view: View, entries: BoardEntry[], paths: PlacePath[]): Row[] {
+/** A place's own ids: with its spots (and theirs), or just the place itself. */
+export function scopeOf(paths: PlacePath[], placeId: string, nested: boolean): Set<string> {
+	return nested ? within(paths, placeId) : new Set([placeId]);
+}
+
+/** The rows a view shows, sorted by name. `nested` takes in what's kept in the place's spots. */
+export function rowsFor(view: View, entries: BoardEntry[], paths: PlacePath[], nested = true): Row[] {
 	const pathOf = new Map(paths.map((p) => [p.id, p]));
 	const rows: Row[] = [];
-	const scope = view.kind === "place" ? within(paths, view.placeId) : null;
+	const scope = view.kind === "place" ? scopeOf(paths, view.placeId, nested) : null;
 	const depth = view.kind === "place" ? (pathOf.get(view.placeId)?.depth ?? 0) : 0;
 
 	for (const entry of entries) {
@@ -260,9 +265,15 @@ export interface SupplyRow {
  * (or, for a null place, the ones with no place yet).
  * `sizeName` formats a variant's size in the user's unit.
  */
-export function suppliesFor(placeId: string | null, products: BathroomProductWithVariants[], paths: PlacePath[], sizeName: SizeName): SupplyRow[] {
+export function suppliesFor(
+	placeId: string | null,
+	products: BathroomProductWithVariants[],
+	paths: PlacePath[],
+	sizeName: SizeName,
+	nested = true,
+): SupplyRow[] {
 	// Null is what has no place yet, kept under UNPLACED.
-	const scope = placeId ? within(paths, placeId) : new Set([UNPLACED]);
+	const scope = placeId ? scopeOf(paths, placeId, nested) : new Set([UNPLACED]);
 	const depth = paths.find((p) => p.id === placeId)?.depth ?? 0;
 	const spotOf = (id: string) => {
 		const path = paths.find((p) => p.id === id);

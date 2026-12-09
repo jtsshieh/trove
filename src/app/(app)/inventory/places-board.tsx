@@ -35,6 +35,8 @@ import { SuppliesGroup, supplyOfDragId, useMoveStored } from "./supplies";
 const ALL = "all";
 /** The filter chip for consumables and towels, which aren't a section's items but its stock. */
 const SUPPLIES = "Supplies";
+const NESTED_KEY = "inventory.places.scope";
+
 type StateFilter = typeof ALL | "Stored" | "InUse";
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
@@ -92,6 +94,17 @@ export function PlacesBoard() {
 	const [openId, setOpenId] = useState<string | null>(null);
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [treeOpen, setTreeOpen] = useState(false);
+	// Whether a place's view takes in its spots or shows only what's kept in the place
+	// itself. A preference, so it stays put across places and visits.
+	const [nested, setNestedState] = useState(true);
+	useEffect(() => setNestedState(localStorage.getItem(NESTED_KEY) !== "here"), []);
+	const setNested = useCallback((next: boolean) => {
+		setNestedState(next);
+		setSelected(new Set());
+		setAnchor(null);
+		localStorage.setItem(NESTED_KEY, next ? "all" : "here");
+	}, []);
+	const spotsOfView = view.kind === "place" ? paths.filter((p) => p.chain[1] === view.placeId) : [];
 
 	const setView = useCallback((next: View) => {
 		setViewState(next);
@@ -101,7 +114,7 @@ export function PlacesBoard() {
 		setState(ALL);
 	}, []);
 
-	const rows = useMemo(() => rowsFor(view, entries, paths), [view, entries, paths]);
+	const rows = useMemo(() => rowsFor(view, entries, paths, nested), [view, entries, paths, nested]);
 	const needle = query.trim().toLowerCase();
 	const searched = useMemo(
 		() =>
@@ -115,7 +128,10 @@ export function PlacesBoard() {
 	const allGroups = useMemo(() => groupRows(searched), [searched]);
 	const groups = section === ALL ? allGroups : allGroups.filter((g) => g.key === section);
 	const visible = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
-	const allSupplies = useMemo(() => suppliesFor(view.kind === "place" ? view.placeId : null, products, paths, sizeName), [view, products, paths, sizeName]);
+	const allSupplies = useMemo(
+		() => suppliesFor(view.kind === "place" ? view.placeId : null, products, paths, sizeName, nested),
+		[view, products, paths, sizeName, nested],
+	);
 	const searchedSupplies = allSupplies.filter(
 		(r) =>
 			(!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))) &&
@@ -297,7 +313,7 @@ export function PlacesBoard() {
 				<section aria-labelledby="board-view-title" className="flex min-w-0 flex-col gap-4">
 					<ViewHeading view={view} paths={paths} counts={counts} onView={setView} />
 
-					{rows.length + allSupplies.length > 0 && (
+					{(rows.length + allSupplies.length > 0 || spotsOfView.length > 0) && (
 						<div className="flex flex-col gap-2.5">
 							<div className="flex flex-wrap items-center gap-2">
 								<div className="relative min-w-0 flex-1 sm:max-w-sm">
@@ -320,6 +336,17 @@ export function PlacesBoard() {
 										</button>
 									)}
 								</div>
+								{spotsOfView.length > 0 && (
+									<Segmented
+										label="Show"
+										value={nested ? "all" : "here"}
+										onValueChange={(v) => setNested(v === "all")}
+										options={[
+											{ value: "all", label: "With spots", title: "Everything here, its spots included" },
+											{ value: "here", label: "Only here", title: "Only what's kept in this place itself" },
+										]}
+									/>
+								)}
 								{view.kind === "place" && (rows.some((r) => r.inUse > 0) || allSupplies.some((r) => r.inUse > 0)) && (
 									<Segmented
 										className="max-sm:hidden"
@@ -345,7 +372,22 @@ export function PlacesBoard() {
 						</div>
 					)}
 
-					{rows.length === 0 && allSupplies.length === 0 ? (
+					{rows.length === 0 && allSupplies.length === 0 && !nested && spotsOfView.length > 0 ? (
+						<div className="text-body text-muted-foreground flex flex-col items-center gap-3 rounded-[18px] border border-dashed px-6 py-10 text-center">
+							Nothing is kept in this place itself, only in its spots.
+							<div className="flex flex-wrap justify-center gap-2">
+								{spotsOfView.map((spot) => (
+									<Button key={spot.id} variant="outline" size="sm" onClick={() => setView({ kind: "place", placeId: spot.id })}>
+										{spot.name}
+										<span className="text-muted-foreground tabular-nums">{counts.at.get(spot.id)?.units ?? 0}</span>
+									</Button>
+								))}
+							</div>
+							<Button variant="ghost" size="sm" onClick={() => setNested(true)}>
+								Show its spots too
+							</Button>
+						</div>
+					) : rows.length === 0 && allSupplies.length === 0 ? (
 						<EmptyView view={view} />
 					) : visible.length === 0 && supplies.length === 0 ? (
 						<div className="text-body text-muted-foreground flex flex-col items-center gap-3 rounded-[18px] border border-dashed px-6 py-12 text-center">

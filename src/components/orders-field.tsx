@@ -1,12 +1,11 @@
 "use client";
 
 import { format } from "date-fns";
-import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, Plus } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { orderHref, orderKey } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 
 /** One order an item's units came from, as the form holds it. */
@@ -14,8 +13,11 @@ export interface OrderDraft {
 	retailer: string;
 	orderNumber?: string | null;
 	orderedAt?: Date | null;
+	/** How many units (or packs) were bought. */
 	quantity: number;
-	/** What one unit cost, in cents, after discounts. */
+	/** Pieces in each pack: 6 for a 6-pack of socks. Prices are per pack. */
+	packSize?: number;
+	/** What one unit (or pack) cost, in cents, after discounts. */
 	unitPriceCents?: number | null;
 	/** What one unit cost before any sale or discount, in cents. */
 	listPriceCents?: number | null;
@@ -31,6 +33,25 @@ export function percentOff(order: Pick<OrderDraft, "unitPriceCents" | "listPrice
 	return Math.round((1 - paid / list) * 100);
 }
 
+/** How a kind of item is counted: "pair"/"pairs" for socks, "piece"/"pieces" otherwise. */
+export interface CountWord {
+	one: string;
+	many: string;
+}
+
+const PIECE: CountWord = { one: "piece", many: "pieces" };
+
+/** Every piece the orders brought in: packs times their size. */
+export function orderedPieces(orders: readonly Pick<OrderDraft, "quantity" | "packSize">[]): number {
+	return orders.reduce((sum, o) => sum + o.quantity * (o.packSize ?? 1), 0);
+}
+
+/** "2 × 6-pack", "6-pack", or "3": how an order line was bought. */
+export function packLabel({ quantity, packSize = 1 }: Pick<OrderDraft, "quantity" | "packSize">): string {
+	if (packSize <= 1) return String(quantity);
+	return quantity > 1 ? `${quantity} × ${packSize}-pack` : `${packSize}-pack`;
+}
+
 /** "$58.00 in all · $14.00 off", or null when no prices were entered. */
 export function ordersTotal(orders: readonly OrderDraft[]): string | null {
 	const priced = orders.filter((o) => o.unitPriceCents != null);
@@ -41,156 +62,84 @@ export function ordersTotal(orders: readonly OrderDraft[]): string | null {
 	return saved ? `${money(cents, currency)} in all · ${money(saved, currency)} off` : `${money(cents, currency)} in all`;
 }
 
+/** One of an item's saved orders, as its dialog lists it. */
+export type SavedOrder = OrderDraft & { id?: string };
+
 /**
- * The orders an item came from: retailer, order number, date, how many and what
- * each cost. Each row edits in place; the list is saved as a whole with the item.
+ * The orders an item came from, read-only: each one links to its order in the
+ * Orders app, where orders are added and edited, and "Add an order" starts one
+ * there with this item.
  */
-export function OrdersField({
-	value,
-	onChange,
-	disabled,
+export function ItemOrders({
+	orders,
+	app,
+	itemId,
+	unit = PIECE,
 	className,
 }: {
-	value: readonly OrderDraft[];
-	onChange: (orders: OrderDraft[]) => void;
-	disabled?: boolean;
+	orders: readonly SavedOrder[];
+	/** The app the item is in, as the Orders app names it. */
+	app: "closet" | "electronics" | "gear" | "home";
+	itemId: string;
+	/** What one of the pieces is called, for a multipack's count. */
+	unit?: CountWord;
 	className?: string;
 }) {
-	const set = (i: number, patch: Partial<OrderDraft>) => onChange(value.map((o, j) => (j === i ? { ...o, ...patch } : o)));
-	const total = ordersTotal(value);
+	const total = ordersTotal(orders);
+	const pieces = orderedPieces(orders);
+	const anyPacks = orders.some((o) => (o.packSize ?? 1) > 1);
+	const summary = [anyPacks ? `${pieces} ${pieces === 1 ? unit.one : unit.many}` : null, total].filter(Boolean).join(" · ");
 	return (
-		<div className={cn("flex flex-col gap-2", className)}>
-			{value.map((order, i) => (
-				<div key={i} className="bg-muted/40 grid grid-cols-[1fr_1fr_auto] gap-2 rounded-lg p-2 sm:grid-cols-[1.2fr_1fr_9.5rem_auto]">
-					<Input
-						aria-label="Retailer"
-						placeholder="Retailer"
-						disabled={disabled}
-						value={order.retailer}
-						onChange={(e) => set(i, { retailer: e.target.value })}
-					/>
-					<Input
-						aria-label="Order number"
-						placeholder="Order #"
-						disabled={disabled}
-						spellCheck={false}
-						className="font-mono"
-						value={order.orderNumber ?? ""}
-						onChange={(e) => set(i, { orderNumber: e.target.value || null })}
-					/>
-					<Input
-						type="date"
-						aria-label="Order date"
-						disabled={disabled}
-						className="col-span-2 sm:col-span-1"
-						value={order.orderedAt ? format(order.orderedAt, "yyyy-MM-dd") : ""}
-						onChange={(e) => set(i, { orderedAt: e.target.value ? new Date(`${e.target.value}T00:00:00`) : null })}
-					/>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						disabled={disabled}
-						aria-label="Remove this order"
-						className="row-start-1 col-start-3 sm:col-start-4"
-						onClick={() => onChange(value.filter((_, j) => j !== i))}
-					>
-						<X />
-					</Button>
-					<div className="col-span-3 flex flex-wrap items-center gap-2 sm:col-span-4">
-						<InputGroup className="w-24">
-							<InputGroupAddon>
-								<InputGroupText>Qty</InputGroupText>
-							</InputGroupAddon>
-							<InputGroupInput
-								aria-label="Quantity"
-								type="number"
-								inputMode="numeric"
-								min={1}
-								disabled={disabled}
-								value={order.quantity}
-								onChange={(e) => set(i, { quantity: Math.max(1, Math.round(Number(e.target.value) || 1)) })}
-							/>
-						</InputGroup>
-						<PriceInput
-							label="Price paid per unit"
-							disabled={disabled}
-							cents={order.unitPriceCents ?? null}
-							onChange={(unitPriceCents) => set(i, { unitPriceCents })}
-						/>
-						<span className="text-meta text-muted-foreground">each, was</span>
-						<PriceInput
-							label="Original price per unit"
-							placeholder="Original"
-							disabled={disabled}
-							cents={order.listPriceCents ?? null}
-							onChange={(listPriceCents) => set(i, { listPriceCents })}
-						/>
-						{percentOff(order) != null && <span className="text-meta text-muted-foreground tabular-nums">{percentOff(order)}% off</span>}
-					</div>
-				</div>
-			))}
-			<div className="flex items-center gap-3">
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					disabled={disabled}
-					onClick={() => onChange([...value, { retailer: value.at(-1)?.retailer ?? "", quantity: 1 }])}
+		<section aria-label="Orders" className={cn("flex min-w-0 flex-col gap-1.5", className)} data-testid="item-orders">
+			<div className="flex items-center gap-2">
+				<span className="text-label font-medium">Orders</span>
+				{summary && (
+					<span className="text-meta text-muted-foreground tabular-nums" data-testid="orders-summary">
+						{summary}
+					</span>
+				)}
+				<Link
+					href={`/orders?${new URLSearchParams({ add: `${app}:${itemId}` })}` as Route}
+					className="text-meta text-brand-ink ml-auto inline-flex items-center gap-0.5 rounded-md outline-none hover:underline focus-visible:shadow-[var(--focus-ring)]"
 				>
-					<Plus />
-					Add order
-				</Button>
-				{total && <span className="text-meta text-muted-foreground">{total}</span>}
+					<Plus className="size-3.5" /> Add an order
+				</Link>
 			</div>
-		</div>
-	);
-}
-
-/** A dollar amount typed freely ("29", "29.5"), stored as whole cents. */
-function PriceInput({
-	cents,
-	onChange,
-	label,
-	placeholder = "0.00",
-	disabled,
-}: {
-	cents: number | null;
-	onChange: (cents: number | null) => void;
-	label: string;
-	placeholder?: string;
-	disabled?: boolean;
-}) {
-	const shown = cents == null ? "" : (cents / 100).toFixed(2);
-	const [draft, setDraft] = useState(shown);
-	const [synced, setSynced] = useState(cents);
-	if (synced !== cents) {
-		setSynced(cents);
-		setDraft(shown);
-	}
-	return (
-		<InputGroup className="w-32">
-			<InputGroupAddon>
-				<InputGroupText>$</InputGroupText>
-			</InputGroupAddon>
-			<InputGroupInput
-				aria-label={label}
-				inputMode="decimal"
-				placeholder={placeholder}
-				disabled={disabled}
-				value={draft}
-				onChange={(e) => {
-					setDraft(e.target.value);
-					const v = e.target.value.replace(/[$,\s]/g, "");
-					if (!v) onChange(null);
-					else if (/^\d+(\.\d{0,2})?$/.test(v)) {
-						const next = Math.round(Number(v) * 100);
-						setSynced(next);
-						onChange(next);
-					}
-				}}
-				onBlur={() => setDraft(cents == null ? "" : (cents / 100).toFixed(2))}
-			/>
-		</InputGroup>
+			{orders.length === 0 ? (
+				<p className="text-meta text-muted-foreground">No orders yet.</p>
+			) : (
+				<ul className="flex min-w-0 flex-col gap-1">
+					{orders.map((o, i) => {
+						const key = orderKey(o) ?? (o.id ? `line~${app}~${o.id}` : null);
+						const price = o.unitPriceCents == null ? null : money(o.unitPriceCents * o.quantity, o.currency);
+						const body = (
+							<>
+								<span className="text-label min-w-0 truncate font-medium">{o.retailer}</span>
+								<span className="text-meta text-muted-foreground min-w-0 flex-1 truncate">
+									{[o.orderedAt ? format(o.orderedAt, "MMM d, yyyy") : null, packLabel(o) === "1" ? null : packLabel(o)].filter(Boolean).join(" · ")}
+								</span>
+								<span className="text-label shrink-0 tabular-nums">{price ?? "No price"}</span>
+								{key && <ArrowUpRight className="text-muted-foreground size-3.5 shrink-0" />}
+							</>
+						);
+						return (
+							<li key={i}>
+								{key ? (
+									<Link
+										href={orderHref(key)}
+										aria-label={`${o.retailer} order${o.orderedAt ? `, ${format(o.orderedAt, "MMM d, yyyy")}` : ""}, open in Orders`}
+										className="bg-muted/40 hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 outline-none transition-colors focus-visible:shadow-[var(--focus-ring)]"
+									>
+										{body}
+									</Link>
+								) : (
+									<div className="bg-muted/40 flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2">{body}</div>
+								)}
+							</li>
+						);
+					})}
+				</ul>
+			)}
+		</section>
 	);
 }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Orders: Receipt. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="orders-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="orders-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#c36aa8"/><stop offset=".55" stop-color="#a64d8c"/><stop offset="1" stop-color="#8f3b77"/>
+		</linearGradient>
+		<linearGradient id="orders-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="orders-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#4a0638" flood-opacity=".45"/>
+		</filter>
+	</defs>
+	<g clip-path="url(#orders-clip)">
+		<rect width="48" height="48" fill="url(#orders-tile)"/>
+		<rect width="48" height="48" fill="url(#orders-gloss)"/>
+	</g>
+	<g filter="url(#orders-drop)">
+		<path d="M14 10.5A1.5 1.5 0 0 1 15.5 9h17A1.5 1.5 0 0 1 34 10.5V39l-2.5-1.8L29 39l-2.5-1.8L24 39l-2.5-1.8L19 39l-2.5-1.8L14 39z" fill="#ffffff"/>
+		<rect x="18" y="15" width="12" height="2.5" rx="1.25" fill="#a64d8c"/>
+		<rect x="18" y="20.5" width="8" height="2" rx="1" fill="#e9c6df"/>
+		<rect x="18" y="24.5" width="10" height="2" rx="1" fill="#e9c6df"/>
+		<path d="M18 30.5H30" stroke="#e9c6df" stroke-width="1" stroke-dasharray="1.5 1.5"/>
+		<rect x="23" y="32.5" width="7" height="2.5" rx="1.25" fill="#a64d8c"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

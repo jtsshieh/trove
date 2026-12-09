@@ -46,6 +46,7 @@ export default async function TripViewerLayout({ children, params }: { children:
 					<WithTrip tripId={tripId} render={(trip) => <TripTabs trip={trip} />} />
 				</Suspense>
 			}
+			fill
 			contentClassName="app-canvas flex min-h-0 flex-1 overflow-hidden"
 		>
 			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-smooth p-4 sm:p-8">{children}</div>

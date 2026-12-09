@@ -16,7 +16,7 @@ export default async function HomePage() {
 	const attention = attentionItems(summary.counts);
 
 	return (
-		<div className="home-backdrop flex h-svh w-full flex-col overflow-y-auto overscroll-y-none">
+		<div className="home-backdrop flex min-h-svh w-full flex-col">
 			<header className="glass-bar sticky top-0 z-[var(--z-sticky)] flex h-13 shrink-0 items-center gap-2 px-4 shadow-[0_0.5px_0_rgb(0_0_0/0.1)] sm:px-6">
 				<span className="trove-mark" aria-hidden />
 				<span className="text-[17px] font-bold tracking-[-0.015em]">Trove</span>

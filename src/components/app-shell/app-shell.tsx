@@ -44,6 +44,7 @@ export function AppShell({
 	isAdmin,
 	children,
 	contentClassName,
+	fill = false,
 }: {
 	appId: string;
 	sections?: AppSection[];
@@ -57,6 +58,13 @@ export function AppShell({
 	isAdmin: boolean;
 	children: React.ReactNode;
 	contentClassName?: string;
+	/**
+	 * The content fills the screen below the header and scrolls its own panes (a
+	 * trip's boards). Otherwise the page scrolls as a whole, in the window, the way
+	 * a browser page does: one scrollbar, the address bar collapses on a phone, and
+	 * the frosted header still blurs what scrolls under it.
+	 */
+	fill?: boolean;
 }) {
 	const app = getApp(appId);
 	const [metaEl, setMetaEl] = useState<HTMLElement | null>(null);
@@ -66,7 +74,7 @@ export function AppShell({
 	return (
 		<HeaderSlotsContext value={slots}>
 			{app && <style>{accentRootCss(app.accent)}</style>}
-			<div className="flex h-svh w-full flex-col overflow-y-auto overscroll-y-none" style={app ? accentStyle(app.accent) : undefined}>
+			<div className={cn("flex w-full flex-col", fill ? "h-svh overflow-hidden" : "min-h-svh")} style={app ? accentStyle(app.accent) : undefined}>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
 						{app ? (

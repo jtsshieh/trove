@@ -47,7 +47,7 @@ export function primaryImageKey(item: { images: readonly { key: string }[] }): s
 
 /**
  * The photo to flip to from the primary: the one labeled "Back" if there is one,
- * otherwise the second photo.
+ * otherwise the next photo (a side view or a close-up).
  */
 export function secondaryImageKey(item: WithImages): string | null {
 	const rest = item.images.slice(1);

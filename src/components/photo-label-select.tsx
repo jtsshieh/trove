@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 
 /** What a photo of an item shows. Stored as the label on the item's photo. */
-export const PHOTO_LABELS = ["Front", "Back", "Side", "Detail", "Tag", "Packaging", "Mine"] as const;
+export const PHOTO_LABELS = ["Front", "Back", "Side", "Top", "Sole", "On model", "Detail", "Tag", "Packaging", "Mine"] as const;
 
 const NONE = "__none";
 

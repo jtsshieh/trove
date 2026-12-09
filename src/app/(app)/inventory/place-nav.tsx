@@ -16,7 +16,7 @@ import {
 	Trash,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Fragment, useCallback, useMemo, useState, type FormEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useMemo, useState, type FormEvent, type ReactNode, type Ref } from "react";
 
 import { DragSource, DropZone } from "@/components/dnd";
 import { FilterChips } from "@/components/filter-chips";
@@ -88,8 +88,11 @@ export function PlaceRail({
 	const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
 	const hasKids = useMemo(() => new Set(places.map((p) => p.parentId).filter(Boolean)), [places]);
 	// A place hides while any place it sits in is folded.
-	// The dragged place's spots fold under it too, so it reads as moving with them.
-	const shown = paths.filter((p) => !p.chain.slice(1).some((id) => collapsed.has(id) || id === draggingPlace));
+	const shown = paths.filter((p) => !p.chain.slice(1).some((id) => collapsed.has(id)));
+	// The dragged place's spots dim rather than fold away: nothing in the list may
+	// reflow mid-drag, or the dragged row (moved by a transform from where it sat)
+	// jumps away from the cursor.
+	const movingWith = (p: PlacePath) => !!draggingPlace && p.chain.slice(1).includes(draggingPlace);
 	const edit = useEditPlace();
 
 	const siblings = (parentId: string | null) => places.filter((p) => p.parentId === parentId).toSorted((a, b) => a.order.localeCompare(b.order));
@@ -120,8 +123,8 @@ export function PlaceRail({
 				const list = place ? siblings(place.parentId) : [];
 				const index = list.findIndex((x) => x.id === p.id);
 				return (
-					<Fragment key={p.id}>
-						{draggingPlace && draggingPlace !== p.id && <PlaceGap before={p} />}
+					<div key={p.id} className={cn("relative transition-opacity", movingWith(p) && "opacity-40")}>
+						{draggingPlace && draggingPlace !== p.id && !movingWith(p) && <PlaceGap before={p} />}
 						<PlaceNode
 							path={p}
 							current={current === p.id}
@@ -144,19 +147,19 @@ export function PlaceRail({
 							}}
 						/>
 						{adding?.parentId === p.id && <NewPlaceInput parentId={p.id} depth={p.depth + 1} onDone={() => setAdding(null)} />}
-					</Fragment>
+					</div>
 				);
 			})}
-			{draggingPlace && (
+			{draggingPlace ? (
+				// Takes the New place button's spot, at its height, so nothing below moves.
 				<DropZone
 					zone={{ kind: "place", ownerId: TOP_LEVEL }}
 					accepts={TOP_ACCEPTS}
-					className="text-meta text-muted-foreground data-drop-target:text-brand-ink data-drop-target:border-brand data-drop-target:bg-brand/8 mt-1 rounded-[10px] border border-dashed px-2.5 py-2 text-center transition-colors"
+					className="text-meta text-muted-foreground data-drop-target:text-brand-ink data-drop-target:border-brand data-drop-target:bg-brand/8 flex min-h-9 items-center justify-center rounded-[10px] border border-dashed px-2.5 text-center transition-colors"
 				>
 					Drop here for the top level
 				</DropZone>
-			)}
-			{adding?.parentId === null ? (
+			) : adding?.parentId === null ? (
 				<NewPlaceInput parentId={null} depth={0} onDone={() => setAdding(null)} />
 			) : (
 				<button
@@ -197,10 +200,14 @@ interface NodeMenu {
 	remove: () => void;
 }
 
-/** A thin target between places while one is dragged: drop it here to put it right before this one, at its level. */
+/**
+ * A thin target between places while one is dragged: drop it here to put it right
+ * before this one, at its level. It overlays the seam above the place instead of
+ * taking room, so starting a drag doesn't reflow the list.
+ */
 function PlaceGap({ before }: { before: PlacePath }) {
 	return (
-		<DropZone zone={gapZone(before.id)} accepts={TOP_ACCEPTS} className="group/gap relative -my-1 h-2.5 data-drop-target:z-10">
+		<DropZone zone={gapZone(before.id)} accepts={TOP_ACCEPTS} className="group/gap absolute inset-x-0 -top-1.5 z-10 h-2.5">
 			<span
 				aria-hidden
 				style={{ marginLeft: `${before.depth * 16 + 10}px` }}

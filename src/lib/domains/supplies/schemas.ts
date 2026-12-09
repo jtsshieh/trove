@@ -35,10 +35,12 @@ export const editVariantSchema = z.object({
  */
 export const addBatchSchema = z.object({
 	quantity: z.number().int().min(1).max(999),
-	acquiredAt: z.date().optional(),
+	acquiredAt: z.coerce.date().optional(),
 	retailer: z.string().nullish(),
 	orderNumber: z.string().nullish(),
 	unitPriceCents: z.number().int().nonnegative().nullish(),
+	/** The price before any discount, per unit. */
+	listPriceCents: z.number().int().nonnegative().nullish(),
 	/** Where the new units are kept; null for no place. The client always picks one. */
 	placeId: z.string().nullable(),
 	/** Put one into use at this place right away (it's the supply's home and none is in use there). */

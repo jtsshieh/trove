@@ -1,9 +1,12 @@
 "use client";
 
+import { format } from "date-fns";
+import { ChevronRight } from "lucide-react";
 import { type ReactElement, type ReactNode, useState, type FormEvent } from "react";
 
 import { Glider, useGlide } from "@/components/glider";
 import { PlaceSelect } from "@/components/places/place-fields";
+import { PriceInput } from "@/components/price-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -126,6 +129,7 @@ function QuantityForm({
 		return last && known.has(last) ? last : here.length === 1 ? here[0] : null;
 	});
 	const buy = useAddBathroomBatch();
+	const [order, setOrder] = useState<OrderDetails>(NO_ORDER);
 	const [chips, setChips] = useState<HTMLElement | null>(null);
 	const pill = useGlide(chips, pickActive);
 
@@ -135,7 +139,17 @@ function QuantityForm({
 		try {
 			await buy.mutateAsync({
 				variantId: variant.id,
-				input: { quantity, placeId, startAt: now && startAt ? startAt.id : null, refillAt: now && refillAt ? refillAt.id : null },
+				input: {
+					quantity,
+					placeId,
+					startAt: now && startAt ? startAt.id : null,
+					refillAt: now && refillAt ? refillAt.id : null,
+					retailer: order.retailer.trim() || null,
+					orderNumber: order.orderNumber.trim() || null,
+					acquiredAt: order.date ? new Date(`${order.date}T12:00:00`) : undefined,
+					unitPriceCents: order.paid,
+					listPriceCents: order.list,
+				},
 			});
 			localStorage.setItem(LAST_PLACE, placeId);
 			onDone();
@@ -202,10 +216,49 @@ function QuantityForm({
 					</span>
 				</label>
 			)}
+			<OrderFields value={order} onChange={setOrder} disabled={buy.isPending} />
 			<Button type="submit" loading={buy.isPending} disabled={!placeId}>
 				{now && startAt ? `Add ${quantity}` : `Add ${quantity} to stock`}
 			</Button>
 		</form>
+	);
+}
+
+type OrderDetails = { retailer: string; orderNumber: string; date: string; paid: number | null; list: number | null };
+const NO_ORDER: OrderDetails = { retailer: "", orderNumber: "", date: "", paid: null, list: null };
+
+/**
+ * Where it was bought, folded away until wanted: the store, the order number,
+ * the day, and the price paid and before any discount, each per unit. Lines
+ * with the same store and order number (or day) group into one order.
+ */
+function OrderFields({ value, onChange, disabled }: { value: OrderDetails; onChange: (next: OrderDetails) => void; disabled?: boolean }) {
+	const [open, setOpen] = useState(false);
+	const set = (patch: Partial<OrderDetails>) => onChange({ ...value, ...patch });
+	const [today] = useState(() => format(new Date(), "yyyy-MM-dd"));
+	const filled = [value.retailer.trim(), value.paid != null && `$${(value.paid / 100).toFixed(2)} each`].filter(Boolean).join(" · ");
+	return (
+		<div className="flex flex-col gap-2">
+			<button
+				type="button"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+				className="text-meta text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-1 self-start rounded-sm"
+			>
+				<ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-200 ease-(--ease-out)", open && "rotate-90")} />
+				Order details
+				{!open && filled && <span className="text-foreground/70 truncate">· {filled}</span>}
+			</button>
+			{open && (
+				<fieldset disabled={disabled} className="animate-rise grid grid-cols-2 gap-2">
+					<Input aria-label="Store" placeholder="Store" value={value.retailer} onChange={(e) => set({ retailer: e.target.value })} className="col-span-2" />
+					<Input aria-label="Order number" placeholder="Order #" value={value.orderNumber} onChange={(e) => set({ orderNumber: e.target.value })} />
+					<Input aria-label="Date bought" type="date" max={today} value={value.date || today} onChange={(e) => set({ date: e.target.value })} />
+					<PriceInput label="Price paid each" placeholder="Paid each" cents={value.paid} onChange={(paid) => set({ paid })} />
+					<PriceInput label="Original price each" placeholder="Was" cents={value.list} onChange={(list) => set({ list })} />
+				</fieldset>
+			)}
+		</div>
 	);
 }
 

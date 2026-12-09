@@ -115,8 +115,17 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	await expect(dialog.getByRole("combobox", { name: "Place" })).toContainText("Toiletry Stock");
 	await dialog.getByRole("button", { name: "3", exact: true }).click();
 	await expect(dialog.getByText("Start one now at Bathroom")).toBeVisible();
+	// Where it came from, unfolded only when wanted.
+	await dialog.getByRole("button", { name: "Order details" }).click();
+	await dialog.getByRole("textbox", { name: "Store" }).fill("Target");
+	await dialog.getByRole("textbox", { name: "Order number" }).fill("T-100");
+	await dialog.getByRole("textbox", { name: "Price paid each" }).fill("5.99");
+	await dialog.getByRole("textbox", { name: "Original price each" }).fill("7.99");
 	await dialog.getByRole("button", { name: "Add 3" }).click();
 	await expect(dialog).not.toBeVisible();
+	const orders = await get<{ retailer: string; orderNumber: string | null; lines: { quantity: number; unitPriceCents: number | null; listPriceCents: number | null }[] }[]>(page, "/api/orders");
+	const order = orders.find((o) => o.retailer === "Target" && o.orderNumber === "T-100");
+	expect(order?.lines).toEqual([expect.objectContaining({ quantity: 3, unitPriceCents: 599, listPriceCents: 799 })]);
 
 	// It moves onto the shelf, its units drawn and said.
 	await expect(line).toHaveAttribute("data-status", "stocked");

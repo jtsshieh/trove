@@ -128,6 +128,7 @@ export async function addBatch(userId: string, variantId: string, input: AddBatc
 				retailer: input.retailer || null,
 				orderNumber: input.orderNumber || null,
 				unitPriceCents: input.unitPriceCents ?? null,
+				listPriceCents: input.listPriceCents ?? null,
 				variant: { connect: { id: variant.id } },
 				user: { connect: { id: userId } },
 			},

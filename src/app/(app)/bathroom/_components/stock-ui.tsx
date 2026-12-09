@@ -1,23 +1,29 @@
 "use client";
 
+import type { VolumeUnitKey } from "@/lib/units";
 import { Plug, SprayCan, WashingMachine, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 
 import type { BathroomNature } from "@/generated/prisma/enums";
 
+import type { VariantStock } from "../_data/schemas";
+
 import { imageSrc } from "@/lib/images";
 import { INSTANT, POP } from "@/lib/motion";
 import { variantSize } from "@/lib/generate-bathroom-name";
 import { cn } from "@/lib/utils";
 
+/** Each nature's icon and name, and the Inventory tab that keeps its state. */
 export const NATURE: Record<
 	BathroomNature,
-	{ icon: LucideIcon; plural: string; href: "/bathroom/consumables" | "/bathroom/appliances" | "/bathroom/launderables" }
+	{ icon: LucideIcon; plural: string; state: { label: string; href: "/inventory" | "/inventory/laundry" } }
 > = {
-	Consumable: { icon: SprayCan, plural: "Consumables", href: "/bathroom/consumables" },
-	Appliance: { icon: Plug, plural: "Appliances", href: "/bathroom/appliances" },
-	Launderable: { icon: WashingMachine, plural: "Launderables", href: "/bathroom/launderables" },
+	// Consumables are started and finished on the board, under the place they're kept.
+	Consumable: { icon: SprayCan, plural: "Consumables", state: { label: "On the board", href: "/inventory" } },
+	// Appliances are placed and checked out on the board, like any other thing.
+	Appliance: { icon: Plug, plural: "Appliances", state: { label: "On the board", href: "/inventory" } },
+	Launderable: { icon: WashingMachine, plural: "Launderables", state: { label: "Laundry", href: "/inventory/laundry" } },
 };
 
 /**
@@ -44,10 +50,10 @@ export function ProductGlyph({ nature, imageKey, name, className }: { nature: Ba
 /** "Travel · 100 mL", without repeating a size the label already spells out. */
 export function variantName(
 	variant: { label: string | null; capacityMl: number | null; weightG?: number | null; count?: number | null },
-	showVolume = true,
+	unit: VolumeUnitKey = "Milliliters",
 ): { label: string; volume: string | null } {
 	const name = variant.label?.trim() || "Standard";
-	const volume = showVolume ? variantSize({ capacityMl: variant.capacityMl, weightG: variant.weightG ?? null, count: variant.count ?? null }) : null;
+	const volume = variantSize({ capacityMl: variant.capacityMl, weightG: variant.weightG ?? null, count: variant.count ?? null }, unit);
 	const squash = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 	return { label: name, volume: volume && squash(name).includes(squash(volume)) ? null : volume };
 }
@@ -56,6 +62,24 @@ export type StockLevel = "in" | "low" | "out";
 
 export function stockLevel(onHand: number): StockLevel {
 	return onHand === 0 ? "out" : onHand === 1 ? "low" : "in";
+}
+
+type StockedVariant = { isRefill: boolean; stock: VariantStock };
+
+/** A product's sealed refills, which stand in for a new bottle. */
+export function refillsOnShelf(product: { variants: StockedVariant[] }) {
+	return product.variants.reduce((sum, v) => sum + (v.isRefill ? v.stock.inStock : 0), 0);
+}
+
+/**
+ * How well a consumable variant is stocked: what's on the shelf (open and sealed,
+ * not out on a trip) plus the product's refills, so a bottle with pouches behind
+ * it isn't running low. A refill has no level of its own; it counts toward its
+ * bottle's.
+ */
+export function shelfLevel(product: { variants: StockedVariant[] }, variant: StockedVariant): StockLevel | null {
+	if (variant.isRefill) return null;
+	return stockLevel(variant.stock.inStock + variant.stock.open + refillsOnShelf(product));
 }
 
 const LEVEL: Record<StockLevel, { label: string; text: string; dot: string }> = {

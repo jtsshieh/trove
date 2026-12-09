@@ -4,24 +4,19 @@ import type { ReactNode } from "react";
 
 import { getQueryClient } from "@/lib/query-client";
 
-import { getAllBathroomProducts, getAllBathroomTypes, getAllBathroomUnits } from "../_data/fetchers";
-import { bathroomProductsQueryOptions, bathroomTypesQueryOptions, bathroomUnitsQueryOptions } from "../_data/queries";
+import { getAllBathroomProducts, getAllBathroomTypes } from "../_data/fetchers";
+import { bathroomProductsQueryOptions, bathroomTypesQueryOptions } from "../_data/queries";
 
 /**
- * Shared server shell for each bathroom section page (Catalog / Consumables /
- * Appliances / Launderables — now top-bar tabs, one route each). Paints the header
- * instantly and fires the catalog/units/types prefetches WITHOUT awaiting, so each
- * section's content streams in via its own client Suspense boundary.
+ * The server shell of the bathroom catalog. Paints the header instantly and fires
+ * the catalog and types prefetches WITHOUT awaiting, so the content streams in via
+ * its own client Suspense boundary.
  */
 export function BathroomSection({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
 	const queryClient = getQueryClient();
 	void queryClient.prefetchQuery({
 		queryKey: bathroomProductsQueryOptions.queryKey,
 		queryFn: getAllBathroomProducts,
-	});
-	void queryClient.prefetchQuery({
-		queryKey: bathroomUnitsQueryOptions.queryKey,
-		queryFn: getAllBathroomUnits,
 	});
 	void queryClient.prefetchQuery({
 		queryKey: bathroomTypesQueryOptions.queryKey,

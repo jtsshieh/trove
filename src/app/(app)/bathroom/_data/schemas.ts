@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { itemImagesSchema } from "@/lib/item-images";
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
 
-import { BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
+import { BathroomCategory, BathroomForm, BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
 
 /**
  * One variant of a bathroom product (e.g. a 250 mL bottle). `capacityMl` is the
@@ -15,6 +16,8 @@ export const bathroomVariantInputSchema = z.object({
 	weightG: z.number().positive().nullish(),
 	count: z.number().int().positive().nullish(),
 	imageKey: z.string().nullish(),
+	/** A refill (a pouch) for the product's bottles, used up refilling an open one. */
+	isRefill: z.boolean().optional(),
 });
 
 export const createBathroomProductSchema = z.object({
@@ -26,9 +29,14 @@ export const createBathroomProductSchema = z.object({
 	// what drives TSA liquids compliance downstream.
 	form: z.enum([BathroomForm.Liquid, BathroomForm.Gel, BathroomForm.Aerosol, BathroomForm.Cream, BathroomForm.Paste, BathroomForm.Powder]).nullish(),
 	notes: z.string().nullish(),
+	/** Sizes read in this unit instead of the user's setting; null follows the setting. */
+	sizeUnit: z.enum(["Milliliters", "FluidOunces"]).nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
 	images: itemImagesSchema.optional(),
+	...itemArchiveFields,
+	/** The product this goes with (a toothbrush, for its travel case); null for none. */
+	forId: z.string().nullish(),
 	variants: z.array(bathroomVariantInputSchema).min(1),
 });
 
@@ -39,9 +47,13 @@ export const editBathroomProductSchema = z.object({
 	nature: z.enum([BathroomNature.Consumable, BathroomNature.Appliance, BathroomNature.Launderable]).optional(),
 	form: z.enum([BathroomForm.Liquid, BathroomForm.Gel, BathroomForm.Aerosol, BathroomForm.Cream, BathroomForm.Paste, BathroomForm.Powder]).nullish(),
 	notes: z.string().nullish(),
+	/** Sizes read in this unit instead of the user's setting; null follows the setting. */
+	sizeUnit: z.enum(["Milliliters", "FluidOunces"]).nullish(),
 	type: z.string().nullish(),
 	brand: z.string().nullish(),
 	images: itemImagesSchema.optional(),
+	...itemArchiveFields,
+	forId: z.string().nullish(),
 });
 
 /** Add a single variant to an existing product. */
@@ -53,6 +65,7 @@ export const editBathroomVariantSchema = z.object({
 	weightG: z.number().positive().nullish(),
 	count: z.number().int().positive().nullish(),
 	imageKey: z.string().nullish(),
+	isRefill: z.boolean().optional(),
 });
 
 /**
@@ -73,11 +86,53 @@ export const addBathroomBatchSchema = z.object({
 	retailer: z.string().nullish(),
 	orderNumber: z.string().nullish(),
 	unitPriceCents: z.number().int().nonnegative().nullish(),
+	/** Where the new units are kept; null for no place. The client always picks one. */
+	placeId: z.string().nullable(),
 });
 
-/** Check a unit out (optionally onto a trip). */
-export const checkOutBathroomUnitSchema = z.object({
-	tripId: z.string().nullish(),
+/**
+ * Move `count` on-hand units of a variant from one place to another (null = the
+ * units with no place). Units out on a trip stay put.
+ */
+export const moveBathroomUnitsSchema = z.object({
+	fromPlaceId: z.string().nullable(),
+	toPlaceId: z.string(),
+	count: z.number().int().min(1).max(999),
+});
+
+/** A place's units: a place id, or null for the units with no place. */
+const placeIdSchema = z.string().nullable();
+
+/**
+ * Start using a stored unit at a place, from the place or its spots. With
+ * `fromPlaceId`, one is brought from there instead ("bring one from Home").
+ */
+export const openBathroomUnitSchema = z.object({
+	placeId: placeIdSchema,
+	fromPlaceId: placeIdSchema.optional(),
+});
+
+/** Finish the in-use unit at a place; the next stored one there comes into use. */
+export const finishBathroomUnitSchema = z.object({
+	placeId: placeIdSchema,
+});
+
+/**
+ * Refill the open bottle at a place from one of the product's refills, taken from
+ * `fromPlaceId` when given, else from the same place.
+ */
+export const refillBathroomUnitSchema = z.object({
+	placeId: placeIdSchema,
+	fromPlaceId: placeIdSchema.optional(),
+});
+
+/**
+ * "Use one": retire one on-hand unit, from one place when `placeId` is given, and
+ * only a sealed one when `state` says so.
+ */
+export const useOneBathroomVariantSchema = z.object({
+	placeId: placeIdSchema.optional(),
+	state: z.literal(BathroomUnitState.InStock).optional(),
 });
 
 /**
@@ -95,12 +150,17 @@ export const scanBathroomImageSchema = z.object({
 	imageKey: z.string(),
 });
 
+const bathroomCategorySchema = z.enum(BathroomCategory);
+
 export const createBathroomTypeSchema = z.object({
 	name: z.string().min(1),
+	category: bathroomCategorySchema,
 });
 
+/** Rename a type, move it to another category, or both. */
 export const editBathroomTypeSchema = z.object({
-	name: z.string().min(1),
+	name: z.string().min(1).optional(),
+	category: bathroomCategorySchema.optional(),
 });
 
 export type BathroomVariantInput = z.infer<typeof bathroomVariantInputSchema>;
@@ -109,8 +169,12 @@ export type EditBathroomProductInput = z.infer<typeof editBathroomProductSchema>
 export type CreateBathroomVariantInput = z.infer<typeof createBathroomVariantSchema>;
 export type EditBathroomVariantInput = z.infer<typeof editBathroomVariantSchema>;
 export type AddBathroomBatchInput = z.infer<typeof addBathroomBatchSchema>;
-export type CheckOutBathroomUnitInput = z.infer<typeof checkOutBathroomUnitSchema>;
 export type BulkMarkBathroomUnitsInput = z.infer<typeof bulkMarkBathroomUnitsSchema>;
+export type MoveBathroomUnitsInput = z.infer<typeof moveBathroomUnitsSchema>;
+export type OpenBathroomUnitInput = z.infer<typeof openBathroomUnitSchema>;
+export type FinishBathroomUnitInput = z.infer<typeof finishBathroomUnitSchema>;
+export type RefillBathroomUnitInput = z.infer<typeof refillBathroomUnitSchema>;
+export type UseOneBathroomVariantInput = z.infer<typeof useOneBathroomVariantSchema>;
 export type CreateBathroomTypeInput = z.infer<typeof createBathroomTypeSchema>;
 export type EditBathroomTypeInput = z.infer<typeof editBathroomTypeSchema>;
 
@@ -125,12 +189,36 @@ export interface BathroomScanSuggestion {
 	brand?: string;
 }
 
+/**
+ * What's at one place. A consumable's InStock units are sealed; InUse ones are
+ * checked out for a trip (a towel's: in use), and Open ones are being used up.
+ */
+export interface PlaceStock {
+	onHand: number;
+	inStock: number;
+	open: number;
+	inUse: number;
+}
+
 /** Per-variant on-hand counts computed by the fetchers (non-Gone units). */
 export interface VariantStock {
 	onHand: number;
 	inStock: number;
+	open: number;
 	inUse: number;
 	dirty: number;
+	/** On-hand units by place id; units with no place are under `UNPLACED`. */
+	byPlace: Record<string, PlaceStock>;
+	/** Places where it was used up and none are left, so the board can say "None left". */
+	ranOutAt: string[];
 }
+
+/** Where a unit checked out for a trip goes back to: open if it had been opened. */
+export function shelfState(unit: { openedAt: Date | null }) {
+	return unit.openedAt ? BathroomUnitState.Open : BathroomUnitState.InStock;
+}
+
+/** The `VariantStock.byPlace` key for units with no place. */
+export const UNPLACED = "";
 
 export const BATHROOM_UNIT_STATES = Object.values(BathroomUnitState);

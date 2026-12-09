@@ -8,9 +8,11 @@ import { primaryImageKey, secondaryImageKey } from "./item-images";
 import type { VolumeUnitKey } from "./units";
 
 type TileProduct = Pick<BathroomProduct, "name" | "line" | "scent" | "nature" | "typeName" | "brandName"> & {
+	sizeUnit?: VolumeUnitKey | null;
 	images: readonly { key: string; label: string | null }[];
 	variants: readonly Pick<BathroomVariant, "label" | "capacityMl" | "weightG" | "count" | "imageKey">[];
 	brand?: { logoKey: string | null } | null;
+	forProduct?: Pick<BathroomProduct, "name" | "line"> | null;
 };
 
 /**
@@ -22,14 +24,19 @@ type TileProduct = Pick<BathroomProduct, "name" | "line" | "scent" | "nature" | 
  */
 export function bathroomTileContent(product: TileProduct, unit: VolumeUnitKey = "Milliliters"): TileContent {
 	const { line, name, scent, brandName } = product;
-	const sizes = product.variants.map((v) => variantLabel(v, unit)).filter((s): s is string => !!s);
+	// A product sized in its own unit (a US bottle in fl oz) reads that way everywhere.
+	const sizes = product.variants.map((v) => variantLabel(v, product.sizeUnit ?? unit)).filter((s): s is string => !!s);
 	const size = sizes.length > 1 ? `${sizes.length} sizes` : sizes[0];
 	const Icon = NATURE[product.nature].icon;
 	const variantPhotos = product.variants.flatMap((v) => (v.imageKey ? [v.imageKey] : []));
 	const fullName = generateBathroomName(product);
 	return {
 		title: line || name,
-		subtitle: [line ? name : null, scent, size].filter(Boolean).join(" · ") || product.typeName || NATURE[product.nature].plural,
+		// An accessory says what it's for: "Travel Case · For Electric Toothbrush".
+		subtitle:
+			[line ? name : null, scent, size, product.forProduct ? `For ${product.forProduct.line || product.forProduct.name}` : null].filter(Boolean).join(" · ") ||
+			product.typeName ||
+			NATURE[product.nature].plural,
 		label: sizes.length ? `${fullName}, ${sizes.join(", ")}` : fullName,
 		imageKey: primaryImageKey(product) ?? variantPhotos[0] ?? null,
 		flipImageKey: product.images.length ? secondaryImageKey(product) : (variantPhotos[1] ?? null),

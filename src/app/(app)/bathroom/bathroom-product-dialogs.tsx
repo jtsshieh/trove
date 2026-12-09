@@ -1,25 +1,30 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, Loader2, Plus, Trash, X } from "lucide-react";
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { Children, FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
 
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
+import { ArchivedCheckbox } from "@/components/places/place-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Segmented } from "@/components/segmented";
 import { brandsQueryOptions } from "@/app/(app)/closet/clothing/brands/_data/queries";
+import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
+import { cn } from "@/lib/utils";
 import type { ItemImageInput } from "@/lib/item-images";
 import { generateBathroomName } from "@/lib/generate-bathroom-name";
 import { formatVolume, parseVolumeInput, type VolumeUnitKey } from "@/lib/units";
@@ -34,9 +39,10 @@ import {
 	useEditBathroomProduct,
 	useEditBathroomVariant,
 } from "./_data/mutations";
-import { bathroomTypesQueryOptions } from "./_data/queries";
+import { bathroomProductsQueryOptions, bathroomTypesQueryOptions } from "./_data/queries";
+import { StockLine } from "./_components/stock-line";
 import { NATURE } from "./_components/stock-ui";
-import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
+import { createBathroomProductSchema, editBathroomProductSchema, type EditBathroomVariantInput } from "./_data/schemas";
 
 interface VariantDraft {
 	label: string;
@@ -44,6 +50,7 @@ interface VariantDraft {
 	weightG?: number | null;
 	count?: number | null;
 	imageKey: string | null;
+	isRefill?: boolean;
 }
 
 /** "Scan a photo" in the create dialog: the LLM reads the name, nature, form, type and brand. */
@@ -52,11 +59,8 @@ const BATHROOM_SCAN: PhotoScan = { run: scanBathroomImage, fields: ["name", "lin
 /** A product's photos as the form edits them. */
 const productImages = (product: BathroomProductWithVariants): ItemImageInput[] => product.images.map(({ key, label }) => ({ key, label }));
 
-/**
- * Add a product. A stock tab passes its own nature, so the dialog opens already
- * set to it and its button says what it adds ("Add consumable").
- */
-export function CreateBathroomProductDialog({ nature, label = "Add product" }: { nature?: BathroomNature; label?: string } = {}) {
+/** Add a product to the catalog. */
+export function CreateBathroomProductDialog({ defaultType }: { defaultType?: string }) {
 	const [open, setOpen] = useState(false);
 	const createProduct = useCreateBathroomProduct();
 	const isPending = createProduct.isPending;
@@ -67,12 +71,14 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 			name: "",
 			line: "",
 			scent: "",
-			nature: (nature ?? null) as BathroomNature | null,
+			nature: null as BathroomNature | null,
 			form: null as BathroomForm | null,
 			notes: "",
-			type: "",
+			sizeUnit: null as VolumeUnitKey | null,
+			type: defaultType ?? "",
 			brand: "",
 			images: [] as ItemImageInput[],
+			forId: null as string | null,
 			variants: [],
 		},
 	});
@@ -91,13 +97,21 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 		}
 		// Only consumables carry a volume; for the rest a variant is just a label.
 		const hasVolume = values.nature === "Consumable";
+		const main = variants[0];
+		if (hasVolume && main && main.capacityMl == null && main.weightG == null && main.count == null) {
+			toast.error("Add the size you have");
+			return;
+		}
 		const cleaned = variants
-			.map((v) => ({
-				label: v.label.trim() || null,
+			.map((v, i) => ({
+				// The default size is the product itself: no name, no photo of its own.
+				label: i === 0 ? null : v.label.trim() || null,
 				capacityMl: hasVolume ? v.capacityMl : null,
 				weightG: hasVolume ? (v.weightG ?? null) : null,
 				count: v.count ?? null,
-				imageKey: v.imageKey,
+				imageKey: i === 0 ? null : v.imageKey,
+				// Only another size of a consumable can be a refill for the bottle.
+				isRefill: i > 0 && hasVolume && !!v.isRefill,
 			}))
 			// A product needs at least one variant; drop fully-empty trailing rows.
 			.filter((v, i) => i === 0 || v.label || v.capacityMl != null || v.weightG != null || v.count != null || v.imageKey);
@@ -112,6 +126,8 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 				type: values.type || null,
 				brand: values.brand || null,
 				images: values.images,
+				forId: values.forId ?? null,
+				sizeUnit: values.nature === "Consumable" ? values.sizeUnit : null,
 				variants: cleaned,
 			});
 			reset();
@@ -131,18 +147,18 @@ export function CreateBathroomProductDialog({ nature, label = "Add product" }: {
 		>
 			<DialogTrigger render={<Button />}>
 				<Plus />
-				{label}
+				Add product
 			</DialogTrigger>
 			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>{label}</DialogTitle>
+							<DialogTitle>Add product</DialogTitle>
 						</DialogHeader>
 						<ProductBody form={form} disabled={isPending} variants={variants} setVariants={setVariants} scan />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
-								{label}
+								Add product
 							</Button>
 						</DialogFooter>
 					</form>
@@ -188,13 +204,29 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 		type: product.typeName ?? "",
 		brand: product.brandName ?? "",
 		images: productImages(product),
+		archived: !!product.archivedAt,
+		forId: product.forId ?? null,
+		sizeUnit: (product.sizeUnit ?? null) as VolumeUnitKey | null,
 	});
 	const form = useAppForm({ schema: editBathroomProductSchema, defaultValues: values() });
 
 	useEffect(() => {
 		form.reset(values());
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [product.name, product.line, product.scent, product.nature, product.form, product.notes, product.typeName, product.brandName, product.images]);
+	}, [
+		product.name,
+		product.sizeUnit,
+		product.line,
+		product.scent,
+		product.nature,
+		product.form,
+		product.notes,
+		product.typeName,
+		product.brandName,
+		product.images,
+		product.archivedAt,
+		product.forId,
+	]);
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -212,6 +244,9 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 					type: v.type || null,
 					brand: v.brand || null,
 					images: v.images,
+					archived: v.nature === "Consumable" ? undefined : v.archived,
+					forId: v.forId ?? null,
+					sizeUnit: v.nature === "Consumable" ? v.sizeUnit : null,
 				},
 			});
 			onDone();
@@ -225,9 +260,16 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 			<form onSubmit={onSubmit} className="space-y-5">
 				<DialogHeader>
 					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
+					{product.nature === "Appliance" ? <ItemPlaceLine itemId={product.id} /> : <StockLine product={product} />}
 				</DialogHeader>
-				<ProductBody form={form} disabled={isPending} />
+				<ProductBody form={form} disabled={isPending} archivable selfId={product.id} />
+				{!!product.accessories?.length && (
+					<p className="text-meta text-muted-foreground" data-testid="goes-with-list">
+						Goes with it: {product.accessories.map((a) => generateBathroomName(a)).join(", ")}
+					</p>
+				)}
 				<VariantManager product={product} disabled={isPending} />
+				<ProductOrders productId={product.id} />
 				<DialogFooter className="sm:justify-between">
 					<DeleteBathroomProductDialog product={product} onDeleted={onDone} />
 					<Button type="submit" loading={isPending}>
@@ -245,12 +287,18 @@ function ProductBody({
 	variants,
 	setVariants,
 	scan,
+	archivable,
+	selfId,
 }: {
+	/** Edit only: the product being edited, left out of "Goes with". */
+	selfId?: string;
 	form: AppForm<any>;
 	disabled: boolean;
 	variants?: VariantDraft[];
 	setVariants?: (next: VariantDraft[]) => void;
 	scan?: boolean;
+	/** Edit only: offer "Archived" for products the user no longer has. */
+	archivable?: boolean;
 }) {
 	const nature = form.watch("nature") as BathroomNature | null;
 	return (
@@ -329,6 +377,32 @@ function ProductBody({
 					/>
 				)}
 				<TypeField form={form} disabled={disabled} />
+				{/* Consumables get used up rather than kept somewhere. */}
+				<GoesWithField form={form} disabled={disabled} selfId={selfId} />
+				{nature === "Consumable" && (
+					<FormField
+						control={form.control}
+						name="sizeUnit"
+						render={({ field }) => (
+							<FormItem className="flex flex-row items-center justify-between gap-3">
+								<span className="flex flex-col">
+									<FormLabel>Sizes in</FormLabel>
+									<span className="text-meta text-muted-foreground">For a bottle labeled in the other unit, like a 16 fl oz solution.</span>
+								</span>
+								<Segmented
+									label="Sizes in"
+									value={(field.value as string | null) ?? "default"}
+									onValueChange={(v) => field.onChange(v === "default" ? null : v)}
+									options={[
+										{ value: "default", label: "My setting" },
+										{ value: "Milliliters", label: "mL" },
+										{ value: "FluidOunces", label: "fl oz" },
+									]}
+								/>
+							</FormItem>
+						)}
+					/>
+				)}
 				<FormField
 					control={form.control}
 					name="notes"
@@ -348,6 +422,13 @@ function ProductBody({
 						// Only consumables have a measurable volume; appliances and
 						// launderables treat a variant as just a label/size.
 						showVolume={nature === "Consumable"}
+					/>
+				)}
+				{archivable && nature && nature !== "Consumable" && (
+					<FormField
+						control={form.control}
+						name="archived"
+						render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={disabled} />}
 					/>
 				)}
 			</div>
@@ -380,6 +461,42 @@ function NatureField({ form, disabled }: { form: AppForm<any>; disabled: boolean
 	);
 }
 
+const NO_PRODUCT = "__none";
+
+/** The product this goes with: a toothbrush, for its travel case or charging dock. */
+function GoesWithField({ form, disabled, selfId }: { form: AppForm<any>; disabled: boolean; selfId?: string }) {
+	const { data: products = [] } = useQuery(bathroomProductsQueryOptions);
+	// Only a top-level product can be gone with, so links stay one level deep.
+	const options = products.filter((p) => p.id !== selfId && !p.forId).map((p) => ({ value: p.id, label: generateBathroomName(p) }));
+	const items = [{ value: NO_PRODUCT, label: "Nothing" }, ...options];
+	return (
+		<FormField
+			control={form.control}
+			name="forId"
+			render={({ field }) => (
+				<FormItem className="flex flex-col">
+					<FormLabel>Goes with</FormLabel>
+					<Select value={field.value ?? NO_PRODUCT} onValueChange={(v) => field.onChange(!v || v === NO_PRODUCT ? null : v)} disabled={disabled} items={items}>
+						<FormControl>
+							<SelectTrigger className="w-full">
+								<SelectValue placeholder="Nothing" />
+							</SelectTrigger>
+						</FormControl>
+						<SelectContent>
+							{items.map((item) => (
+								<SelectItem key={item.value} value={item.value}>
+									{item.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<FormMessage />
+				</FormItem>
+			)}
+		/>
+	);
+}
+
 /** Free-form per-user type, backed by a datalist of the user's existing types. */
 function TypeField({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	const listId = useId();
@@ -399,6 +516,10 @@ function TypeField({ form, disabled }: { form: AppForm<any>; disabled: boolean }
 							</option>
 						))}
 					</datalist>
+					{/* A new type files under Other until it's given a category. */}
+					{types && field.value?.trim() && !types.some((t) => t.name === field.value) && (
+						<FormDescription>New type: it goes under Other. Pick its category in Product types.</FormDescription>
+					)}
 					<FormMessage />
 				</FormItem>
 			)}
@@ -448,52 +569,116 @@ function VariantEditor({
 	const update = (index: number, patch: Partial<VariantDraft>) => {
 		setVariants(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
 	};
+	const [main, ...extras] = variants;
+	const sizeFields = (variant: VariantDraft, index: number) => (
+		<>
+			{showVolume && <VolumeField value={variant.capacityMl} disabled={disabled} onChange={(ml) => update(index, { capacityMl: ml })} />}
+			{showVolume && <NumberField label="Weight (g)" value={variant.weightG ?? null} disabled={disabled} onCommit={(n) => update(index, { weightG: n })} />}
+			<NumberField label="Count" integer value={variant.count ?? null} disabled={disabled} onCommit={(n) => update(index, { count: n })} />
+		</>
+	);
 
 	return (
-		<div className="flex flex-col gap-2">
-			<Label>Variants</Label>
-			<div className="flex flex-col gap-2">
-				{variants.map((variant, index) => (
-					<div key={index} className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
-						<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => update(index, { imageKey: key })} />
-						<div className="flex min-w-32 flex-1 flex-col gap-1">
-							<Label className="text-meta text-muted-foreground">Label</Label>
-							<Input
-								disabled={disabled}
-								placeholder="e.g. Travel size"
-								value={variant.label}
-								onChange={(event) => update(index, { label: event.target.value })}
-							/>
-						</div>
-						{showVolume && <VolumeField value={variant.capacityMl} disabled={disabled} onChange={(ml) => update(index, { capacityMl: ml })} />}
-						{showVolume && (
-							<NumberField label="Weight (g)" value={variant.weightG ?? null} disabled={disabled} onCommit={(n) => update(index, { weightG: n })} />
-						)}
-						<NumberField label="Count" integer value={variant.count ?? null} disabled={disabled} onCommit={(n) => update(index, { count: n })} />
-						{variants.length > 1 && (
-							<Button
-								type="button"
-								size="icon"
-								variant="ghost"
-								disabled={disabled}
-								onClick={() => setVariants(variants.filter((_, i) => i !== index))}
-								aria-label="Remove variant"
-							>
-								<X />
-							</Button>
-						)}
-					</div>
-				))}
-			</div>
-			<Button
-				type="button"
-				size="sm"
-				variant="outline"
-				disabled={disabled}
-				onClick={() => setVariants([...variants, { label: "", capacityMl: null, imageKey: null }])}
+		<div className="flex flex-col gap-4">
+			{main && (
+				<DefaultSizeRow required={showVolume} missing={showVolume && main.capacityMl == null && main.weightG == null && main.count == null}>
+					{sizeFields(main, 0)}
+				</DefaultSizeRow>
+			)}
+			<OtherSizes disabled={disabled} onAdd={() => setVariants([...variants, { label: "", capacityMl: null, imageKey: null }])}>
+				{extras.map((variant, i) => {
+					const index = i + 1;
+					return (
+						<ExtraSizeRow
+							key={index}
+							photo={<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => update(index, { imageKey: key })} />}
+							label={
+								<Input
+									disabled={disabled}
+									placeholder="e.g. Travel size"
+									value={variant.label}
+									onChange={(event) => update(index, { label: event.target.value })}
+								/>
+							}
+							remove={
+								<Button
+									type="button"
+									size="icon"
+									variant="ghost"
+									disabled={disabled}
+									onClick={() => setVariants(variants.filter((_, j) => j !== index))}
+									aria-label="Remove size"
+								>
+									<X />
+								</Button>
+							}
+						>
+							{sizeFields(variant, index)}
+							{showVolume && <RefillToggle checked={!!variant.isRefill} disabled={disabled} onChange={(isRefill) => update(index, { isRefill })} />}
+						</ExtraSizeRow>
+					);
+				})}
+			</OtherSizes>
+		</div>
+	);
+}
+
+/**
+ * The product's own size: what the product photos show and what you usually buy.
+ * It has no name or photo of its own; for consumables its size is required.
+ */
+function DefaultSizeRow({ required, missing, children }: { required: boolean; missing: boolean; children: ReactNode }) {
+	return (
+		<div className="flex flex-col gap-1.5" data-testid="default-size">
+			<Label>
+				Size
+				{required && (
+					<span className="text-destructive" aria-hidden>
+						*
+					</span>
+				)}
+			</Label>
+			<div
+				className={cn(
+					"flex flex-wrap items-end gap-2 rounded-[12px] bg-brand-subtle/60 p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]",
+					missing && "shadow-[inset_0_0_0_1px_var(--color-destructive)]",
+				)}
 			>
-				<Plus /> Add variant
-			</Button>
+				{children}
+			</div>
+			<p className={cn("text-meta", missing ? "text-destructive" : "text-muted-foreground")}>
+				{missing ? "Add the size you have: volume, weight or count." : "The size you have. The product photos show this one."}
+			</p>
+		</div>
+	);
+}
+
+/** Extra sizes you also buy (a refill pouch, a travel size), each named and with its own photo. */
+function OtherSizes({ disabled, onAdd, loading, children }: { disabled: boolean; onAdd: () => void; loading?: boolean; children: ReactNode }) {
+	const rows = Children.count(children);
+	return (
+		<div className="flex flex-col gap-1.5">
+			{rows > 0 && <Label>Other sizes</Label>}
+			{rows > 0 && <div className="flex flex-col gap-2">{children}</div>}
+			<div>
+				<Button type="button" size="sm" variant="outline" disabled={disabled} loading={loading} onClick={onAdd}>
+					<Plus /> Add another size
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+function ExtraSizeRow({ photo, label, remove, children }: { photo: ReactNode; label: ReactNode; remove: ReactNode; children: ReactNode }) {
+	return (
+		<div data-testid="extra-size" className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
+			{photo}
+			<div className="flex min-w-32 flex-1 flex-col gap-1">
+				<Label className="text-meta text-muted-foreground">Name</Label>
+				{label}
+			</div>
+			{children}
+			{remove}
 		</div>
 	);
 }
@@ -595,27 +780,16 @@ function VariantImageButton({ value, onChange, disabled }: { value: string | nul
 function VariantManager({ product, disabled }: { product: BathroomProductWithVariants; disabled: boolean }) {
 	const addVariant = useAddBathroomVariant();
 	const showVolume = product.nature === "Consumable";
+	const [main, ...extras] = product.variants;
 
 	return (
-		<div className="flex flex-col gap-2 border-t pt-4">
-			<Label>Variants</Label>
-			<ul className="flex flex-col gap-2">
-				{product.variants.map((variant) => (
+		<div className="flex flex-col gap-4 border-t pt-4">
+			{main && <VariantManagerRow product={product} variant={main} showVolume={showVolume} disabled={disabled} isDefault />}
+			<OtherSizes disabled={disabled} loading={addVariant.isPending} onAdd={() => addVariant.mutate({ productId: product.id, input: {} })}>
+				{extras.map((variant) => (
 					<VariantManagerRow key={variant.id} product={product} variant={variant} showVolume={showVolume} disabled={disabled} />
 				))}
-			</ul>
-			<div>
-				<Button
-					type="button"
-					size="sm"
-					variant="outline"
-					loading={addVariant.isPending}
-					disabled={disabled}
-					onClick={() => addVariant.mutate({ productId: product.id, input: {} })}
-				>
-					<Plus /> Add variant
-				</Button>
-			</div>
+			</OtherSizes>
 		</div>
 	);
 }
@@ -625,34 +799,21 @@ function VariantManagerRow({
 	variant,
 	showVolume,
 	disabled,
+	isDefault = false,
 }: {
 	product: BathroomProductWithVariants;
 	variant: BathroomVariantWithStock;
 	showVolume: boolean;
 	disabled: boolean;
+	isDefault?: boolean;
 }) {
 	const editVariant = useEditBathroomVariant();
 	const [label, setLabel] = useState(variant.label ?? "");
 
-	const save = (input: { label?: string | null; capacityMl?: number | null; weightG?: number | null; count?: number | null; imageKey?: string | null }) =>
-		editVariant.mutate({ id: variant.id, input });
+	const save = (input: EditBathroomVariantInput) => editVariant.mutate({ id: variant.id, input });
 
-	return (
-		<li className="flex flex-wrap items-end gap-2 rounded-[12px] bg-black/[0.025] p-2 shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.06)]">
-			<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => save({ imageKey: key })} />
-			<div className="flex min-w-32 flex-1 flex-col gap-1">
-				<Label className="text-meta text-muted-foreground">Label</Label>
-				<Input
-					disabled={disabled}
-					placeholder="e.g. Travel size"
-					value={label}
-					onChange={(event) => setLabel(event.target.value)}
-					onBlur={() => {
-						const next = label.trim() || null;
-						if (next !== (variant.label ?? null)) save({ label: next });
-					}}
-				/>
-			</div>
+	const sizeFields = (
+		<>
 			{showVolume && (
 				<VolumeField
 					value={variant.capacityMl}
@@ -667,10 +828,49 @@ function VariantManagerRow({
 				<NumberField label="Weight (g)" value={variant.weightG} disabled={disabled} onCommit={(n) => n !== variant.weightG && save({ weightG: n })} />
 			)}
 			<NumberField label="Count" integer value={variant.count} disabled={disabled} onCommit={(n) => n !== variant.count && save({ count: n })} />
-			{product.variants.length > 1 && (
-				<DeleteBathroomVariantDialog variant={variant} label={[generateBathroomName(product), variant.label].filter(Boolean).join(" · ")} />
-			)}
-		</li>
+		</>
+	);
+
+	if (isDefault)
+		return (
+			<DefaultSizeRow required={showVolume} missing={showVolume && variant.capacityMl == null && variant.weightG == null && variant.count == null}>
+				{sizeFields}
+			</DefaultSizeRow>
+		);
+
+	return (
+		<ExtraSizeRow
+			photo={<VariantImageButton value={variant.imageKey} disabled={disabled} onChange={(key) => save({ imageKey: key })} />}
+			label={
+				<Input
+					disabled={disabled}
+					placeholder="e.g. Travel size"
+					value={label}
+					onChange={(event) => setLabel(event.target.value)}
+					onBlur={() => {
+						const next = label.trim() || null;
+						if (next !== (variant.label ?? null)) save({ label: next });
+					}}
+				/>
+			}
+			remove={<DeleteBathroomVariantDialog variant={variant} label={[generateBathroomName(product), variant.label].filter(Boolean).join(" · ")} />}
+		>
+			{sizeFields}
+			{showVolume && <RefillToggle checked={variant.isRefill} disabled={disabled} onChange={(isRefill) => save({ isRefill })} />}
+		</ExtraSizeRow>
+	);
+}
+
+/** Marks another size as a refill (a pouch): it tops up an open bottle instead of being opened. */
+function RefillToggle({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (isRefill: boolean) => void }) {
+	const id = useId();
+	return (
+		<div className="flex h-8 items-center gap-1.5" title="Tops up an open bottle instead of being opened">
+			<Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(c) => onChange(c === true)} />
+			<label htmlFor={id} className="text-meta text-muted-foreground">
+				Refill
+			</label>
+		</div>
 	);
 }
 

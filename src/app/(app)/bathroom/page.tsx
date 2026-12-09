@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { BathroomTabPage } from "./bathroom-tab-page";
 
-/** The bathroom app opens on its Catalog tab. */
-export default function BathroomPage() {
-	redirect("/bathroom/catalog");
+export default function BathroomCatalogPage() {
+	return <BathroomTabPage tab={null} />;
 }

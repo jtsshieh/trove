@@ -1,40 +1,18 @@
-import { Package, Plug, SprayCan, WashingMachine } from "lucide-react";
 import { PropsWithChildren } from "react";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { VolumeUnitProvider } from "@/components/volume-unit";
 import { getCurrentUserSafe, getUserSettings, isAdmin } from "@/lib/auth";
 
+import { getBathroomTabData } from "./_data/fetchers";
+import { BathroomTabs } from "./bathroom-tabs";
+import { categoryMap, usedCategories } from "./categories";
+
 export default async function BathroomLayout({ children }: PropsWithChildren) {
-	const [user, settings] = await Promise.all([getCurrentUserSafe(), getUserSettings()]);
+	const [user, settings, { products, types }] = await Promise.all([getCurrentUserSafe(), getUserSettings(), getBathroomTabData()]);
+	const used = [...usedCategories(products, categoryMap(types))];
 	return (
-		<AppShell
-			appId="bathroom"
-			username={user.username}
-			isAdmin={isAdmin(user)}
-			sections={[
-				{
-					name: "Catalog",
-					href: "/bathroom/catalog",
-					icon: <Package className="size-4" />,
-				},
-				{
-					name: "Consumables",
-					href: "/bathroom/consumables",
-					icon: <SprayCan className="size-4" />,
-				},
-				{
-					name: "Appliances",
-					href: "/bathroom/appliances",
-					icon: <Plug className="size-4" />,
-				},
-				{
-					name: "Launderables",
-					href: "/bathroom/launderables",
-					icon: <WashingMachine className="size-4" />,
-				},
-			]}
-		>
+		<AppShell appId="bathroom" username={user.username} isAdmin={isAdmin(user)} tabs={<BathroomTabs initial={used} />}>
 			<VolumeUnitProvider initial={settings.volumeUnit}>{children}</VolumeUnitProvider>
 		</AppShell>
 	);

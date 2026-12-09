@@ -1,8 +1,11 @@
 import { LexoRank } from "lexorank";
 
+import type { Prisma } from "@/generated/prisma/client";
+
 import { scanBathroom } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { itemArchiveData, requirePlace } from "@/lib/domains/places/service";
 import { imagesCreate, imagesReplace } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
@@ -16,7 +19,13 @@ import type {
 	EditBathroomProductInput,
 	EditBathroomTypeInput,
 	EditBathroomVariantInput,
+	FinishBathroomUnitInput,
+	MoveBathroomUnitsInput,
+	OpenBathroomUnitInput,
+	RefillBathroomUnitInput,
+	UseOneBathroomVariantInput,
 } from "./schemas";
+import { shelfState } from "./schemas";
 
 /**
  * Server-side write logic for the bathroom domain. Ownership is enforced here
@@ -116,8 +125,18 @@ async function requireBatch(userId: string, id: string) {
 	return batch;
 }
 
+/** The product another goes with must be the caller's own, and not itself. */
+async function forProductData(userId: string, forId: string | null | undefined, selfId?: string) {
+	if (forId === undefined) return {};
+	if (forId === null) return selfId ? { forProduct: { disconnect: true } } : {};
+	if (forId === selfId) throw new ApiError(400, "A product can't go with itself");
+	await requireProduct(userId, forId);
+	return { forProduct: { connect: { id: forId } } };
+}
+
 export async function createBathroomProduct(userId: string, input: CreateBathroomProductInput) {
 	if (input.brand) await ensureBrandDomain(userId, input.brand);
+	const forData = await forProductData(userId, input.forId);
 	const order = await nextProductRank(userId);
 	const variantRanks = sequentialRanks(input.variants.length);
 
@@ -130,6 +149,7 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 			// Form is only meaningful for consumables; drop it for the rest.
 			form: input.nature === "Consumable" ? (input.form ?? null) : null,
 			notes: input.notes ?? null,
+			sizeUnit: input.sizeUnit ?? null,
 			images: imagesCreate(input.images),
 			order,
 			typeName: input.type ?? null,
@@ -137,6 +157,8 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 			user: { connect: { id: userId } },
 			type: input.type ? typeConnectOrCreate(userId, input.type) : undefined,
 			brand: input.brand ? brandConnectOrCreate(userId, input.brand) : undefined,
+			...itemArchiveData(input),
+			...forData,
 			variants: {
 				create: input.variants.map((v, i) => ({
 					label: v.label ?? null,
@@ -144,6 +166,7 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 					weightG: v.weightG ?? null,
 					count: v.count ?? null,
 					imageKey: v.imageKey ?? null,
+					isRefill: v.isRefill ?? false,
 					order: variantRanks[i],
 				})),
 			},
@@ -193,7 +216,10 @@ export async function editBathroomProduct(userId: string, id: string, input: Edi
 		scent: input.scent === undefined ? undefined : input.scent || null,
 		nature: input.nature,
 		notes: input.notes,
+		sizeUnit: input.sizeUnit,
 		images: input.images && imagesReplace(input.images),
+		...itemArchiveData(input, product),
+		...(await forProductData(userId, input.forId, product.id)),
 	};
 	// Keep `form` consistent with nature: only consumables carry one.
 	if (input.form !== undefined || input.nature !== undefined) {
@@ -250,6 +276,7 @@ export async function addBathroomVariant(userId: string, productId: string, inpu
 			weightG: input.weightG ?? null,
 			count: input.count ?? null,
 			imageKey: input.imageKey ?? null,
+			isRefill: input.isRefill ?? false,
 			order: await nextVariantRank(product.id),
 			product: { connect: { id: product.id } },
 		},
@@ -266,6 +293,7 @@ export async function editBathroomVariant(userId: string, id: string, input: Edi
 			weightG: input.weightG,
 			count: input.count,
 			imageKey: input.imageKey,
+			isRefill: input.isRefill,
 		},
 	});
 }
@@ -293,6 +321,9 @@ export async function reorderBathroomVariant(userId: string, id: string, order: 
  */
 export async function addBathroomBatch(userId: string, variantId: string, input: AddBathroomBatchInput) {
 	const variant = await requireVariant(userId, variantId);
+	// New units go where the user picked; there's no silent default.
+	const { placeId } = input;
+	if (placeId) await requirePlace(userId, placeId);
 	return prisma.$transaction(async (tx) => {
 		const batch = await tx.bathroomBatch.create({
 			data: {
@@ -310,6 +341,7 @@ export async function addBathroomBatch(userId: string, variantId: string, input:
 				state: "InStock" as const,
 				variantId: variant.id,
 				batchId: batch.id,
+				placeId,
 				userId,
 			})),
 		});
@@ -324,81 +356,140 @@ export async function deleteBathroomBatch(userId: string, id: string) {
 }
 
 /**
- * Unit lifecycle. Each transition is guarded by the unit's current state and runs
- * in a transaction (load-then-update) so two concurrent actions can't double-apply.
- * Transitions are valid regardless of the product's nature — the UI gates which
- * actions are offered (consume/retire for consumables+appliances, dirty/washed for
- * launderables).
+ * InUse → back on the shelf: a unit checked out for a trip comes back sealed, or
+ * open if it was opened before it went. Guarded by its state inside a transaction
+ * so two taps can't double-apply, and the trip's packing row lets go of it too, so
+ * it stops showing as checked out there.
  */
-async function transition(userId: string, id: string, from: string, data: Record<string, unknown>) {
+export async function checkInBathroomUnit(userId: string, id: string) {
 	return prisma.$transaction(async (tx) => {
 		const unit = await tx.bathroomUnit.findUnique({ where: { id } });
 		if (unit?.userId !== userId) throw new ApiError(404, "Unit not found");
-		if (unit.state !== from) throw new ApiError(409, `Unit is not ${from}`);
-		return tx.bathroomUnit.update({ where: { id: unit.id }, data });
+		if (unit.state !== "InUse") throw new ApiError(409, "Unit is not InUse");
+		await tx.essentialProvision.updateMany({ where: { bathroomUnitId: unit.id }, data: { bathroomUnitId: null } });
+		return tx.bathroomUnit.update({ where: { id: unit.id }, data: { state: shelfState(unit), checkedOutAt: null, tripId: null } });
 	});
 }
 
-/** InStock → InUse (records when, and optionally onto which trip). */
-export function checkOutBathroomUnit(userId: string, id: string, tripId?: string | null) {
-	return transition(userId, id, "InStock", {
-		state: "InUse",
-		checkedOutAt: new Date(),
-		tripId: tripId ?? null,
+/** The oldest units of a variant at a place (null: no place) in one state, first opened first. */
+function unitsAt(tx: Prisma.TransactionClient, userId: string, variantId: string, placeId: string | null, state: "InStock" | "Open") {
+	return tx.bathroomUnit.findMany({
+		where: { userId, variantId, state, placeId },
+		orderBy: [{ openedAt: "asc" }, { id: "asc" }],
 	});
 }
 
-/** InUse → InStock (returned without ending the unit). */
-export function checkInBathroomUnit(userId: string, id: string) {
-	return transition(userId, id, "InUse", {
-		state: "InStock",
-		checkedOutAt: null,
-		tripId: null,
-	});
-}
-
-/** InUse → Gone (consumed / retired). */
-export function endBathroomUnit(userId: string, id: string) {
-	return transition(userId, id, "InUse", {
-		state: "Gone",
-		endedAt: new Date(),
-	});
-}
-
-/** InUse → Dirty (launderable sent to the wash). */
-export function markBathroomUnitDirty(userId: string, id: string) {
-	return transition(userId, id, "InUse", { state: "Dirty" });
-}
-
-/** Dirty → InStock (launderable washed and back on the shelf). */
-export function markBathroomUnitWashed(userId: string, id: string) {
-	return transition(userId, id, "Dirty", { state: "InStock" });
+/** A consumable variant you open: refills never are, and towels and devices aren't consumed. */
+async function requireOpenable(userId: string, variantId: string) {
+	const variant = await requireVariant(userId, variantId);
+	if (variant.product.nature !== "Consumable") throw new ApiError(400, "Only consumables are opened");
+	if (variant.isRefill) throw new ApiError(400, "A refill isn't opened; it refills an open bottle");
+	return variant;
 }
 
 /**
- * "Use one" for consumables: retire a single on-hand unit of the variant. Picks one
- * non-Gone unit (preferring one already InUse, else InStock) and marks it Gone, all
- * in a transaction so two concurrent "use one" taps can't retire the same unit twice.
- * 409s when the variant has nothing left on hand.
+ * The stored units of a variant at a place or in its spots, the place's own
+ * first: where the next one comes from when you start one or finish one. A
+ * bottle kept in Home › Storage is still Home's to start.
  */
-export async function useOneBathroomVariant(userId: string, variantId: string) {
+async function storedNear(tx: Prisma.TransactionClient, userId: string, variantId: string, placeId: string | null) {
+	const places = placeId ? await tx.place.findMany({ where: { userId }, select: { id: true, parentId: true } }) : [];
+	const scope = new Set(placeId ? [placeId] : []);
+	for (let grew = true; grew;) {
+		grew = false;
+		for (const p of places)
+			if (p.parentId && scope.has(p.parentId) && !scope.has(p.id)) {
+				scope.add(p.id);
+				grew = true;
+			}
+	}
+	const units = await tx.bathroomUnit.findMany({
+		where: { userId, variantId, state: "InStock", placeId: placeId ? { in: [...scope] } : null },
+		orderBy: { id: "asc" },
+	});
+	return units.sort((a, b) => Number(b.placeId === placeId) - Number(a.placeId === placeId));
+}
+
+/**
+ * Stored → in use (Open) at a place. With `fromPlaceId` one is brought from there;
+ * otherwise it comes from the place or its spots. Returns how many are left
+ * stored where it came from.
+ */
+export async function openBathroomUnit(userId: string, variantId: string, input: OpenBathroomUnitInput) {
+	const variant = await requireOpenable(userId, variantId);
+	if (input.placeId) await requirePlace(userId, input.placeId);
+	return prisma.$transaction(async (tx) => {
+		const [unit, ...rest] =
+			input.fromPlaceId === undefined
+				? await storedNear(tx, userId, variant.id, input.placeId)
+				: await unitsAt(tx, userId, variant.id, input.fromPlaceId, "InStock");
+		if (!unit) throw new ApiError(409, "None stored there to start");
+		await tx.bathroomUnit.update({ where: { id: unit.id }, data: { state: "Open", openedAt: new Date(), placeId: input.placeId } });
+		return { unitId: unit.id, sealedLeft: rest.length };
+	});
+}
+
+/**
+ * Finish the in-use unit at a place: it's used up (Gone, logged in History). When
+ * it was the only one in use there, the next stored one at the place or in its
+ * spots comes into use in its place.
+ */
+export async function finishBathroomUnit(userId: string, variantId: string, input: FinishBathroomUnitInput) {
+	const variant = await requireOpenable(userId, variantId);
+	return prisma.$transaction(async (tx) => {
+		const [unit, ...stillOpen] = await unitsAt(tx, userId, variant.id, input.placeId, "Open");
+		if (!unit) throw new ApiError(409, "Nothing in use there to finish");
+		const now = new Date();
+		await tx.bathroomUnit.update({ where: { id: unit.id }, data: { state: "Gone", endedAt: now } });
+
+		const stored = await storedNear(tx, userId, variant.id, input.placeId);
+		const next = stillOpen.length === 0 ? stored.shift() : undefined;
+		// Started a moment after the finish, so History lists them in that order.
+		if (next) await tx.bathroomUnit.update({ where: { id: next.id }, data: { state: "Open", openedAt: new Date(now.getTime() + 1), placeId: input.placeId } });
+		return { openedNext: !!next, stillOpen: stillOpen.length, sealedLeft: stored.length };
+	});
+}
+
+/**
+ * Refill the open bottle at a place from one of the product's refills (a pouch):
+ * the refill is used up and the bottle stays open. The refill comes from
+ * `fromPlaceId` when given, else from the same place.
+ */
+export async function refillBathroomUnit(userId: string, variantId: string, input: RefillBathroomUnitInput) {
+	const variant = await requireOpenable(userId, variantId);
+	const from = input.fromPlaceId === undefined ? input.placeId : input.fromPlaceId;
+	return prisma.$transaction(async (tx) => {
+		const bottle = await tx.bathroomUnit.count({ where: { userId, variantId: variant.id, state: "Open", placeId: input.placeId } });
+		if (!bottle) throw new ApiError(409, "Nothing in use there to refill");
+		const refills = await tx.bathroomUnit.findMany({
+			where: { userId, state: "InStock", variant: { productId: variant.productId, isRefill: true }, placeId: from },
+			orderBy: { id: "asc" },
+			select: { id: true },
+		});
+		if (refills.length === 0) throw new ApiError(409, "No refill there");
+		await tx.bathroomUnit.update({ where: { id: refills[0].id }, data: { state: "Gone", endedAt: new Date() } });
+		return { refillsLeft: refills.length - 1 };
+	});
+}
+
+/**
+ * "Use one": retire a single on-hand unit of the variant, from one place and in
+ * one state when given. Picks the open one first, then a sealed one, then anything
+ * else on hand (a dirty towel, and last a unit out on a trip), and marks it Gone,
+ * in a transaction so two concurrent taps can't retire the same unit twice. 409s
+ * when there's nothing left.
+ */
+export async function useOneBathroomVariant(userId: string, variantId: string, input: UseOneBathroomVariantInput) {
 	const variant = await requireVariant(userId, variantId);
 	return prisma.$transaction(async (tx) => {
-		// Prefer consuming something already opened (InUse) before cracking a fresh
-		// one (InStock); fall back to any remaining non-Gone unit as a last resort.
-		const unit =
-			(await tx.bathroomUnit.findFirst({
-				where: { userId, variantId: variant.id, state: "InUse" },
-				orderBy: { id: "asc" },
-			})) ??
-			(await tx.bathroomUnit.findFirst({
-				where: { userId, variantId: variant.id, state: "InStock" },
-				orderBy: { id: "asc" },
-			})) ??
-			(await tx.bathroomUnit.findFirst({
-				where: { userId, variantId: variant.id, state: { not: "Gone" } },
-				orderBy: { id: "asc" },
-			}));
+		const units = await tx.bathroomUnit.findMany({
+			// An undefined placeId or state leaves it out of the filter.
+			where: { userId, variantId: variant.id, state: input.state ?? { not: "Gone" }, placeId: input.placeId },
+			orderBy: { id: "asc" },
+			select: { id: true, state: true },
+		});
+		const rank = { Open: 0, InStock: 1, Dirty: 2, InUse: 3, Gone: 4 } as const;
+		const [unit] = units.sort((a, b) => rank[a.state] - rank[b.state]);
 		if (!unit) throw new ApiError(409, "Nothing on hand to use");
 		return tx.bathroomUnit.update({
 			where: { id: unit.id },
@@ -432,14 +523,41 @@ export async function bulkMarkBathroomUnits(userId: string, variantId: string, t
 	});
 }
 
+/**
+ * Move up to `count` on-hand units of a variant from one place to another, the
+ * sealed (InStock) ones first. Units out on a trip stay where they are. Returns
+ * how many moved (capped by what's at the source).
+ */
+export async function moveBathroomUnits(userId: string, variantId: string, input: MoveBathroomUnitsInput) {
+	const variant = await requireVariant(userId, variantId);
+	await requirePlace(userId, input.toPlaceId);
+	if (input.fromPlaceId === input.toPlaceId) return { updated: 0 };
+	return prisma.$transaction(async (tx) => {
+		const units = await tx.bathroomUnit.findMany({
+			where: { userId, variantId: variant.id, placeId: input.fromPlaceId, state: { not: "Gone" }, tripId: null },
+			orderBy: { id: "asc" },
+			select: { id: true, state: true },
+		});
+		const rank = { InStock: 0, Open: 1, InUse: 2, Dirty: 3, Gone: 4 } as const;
+		const moving = units.sort((a, b) => rank[a.state] - rank[b.state]).slice(0, input.count);
+		if (moving.length > 0) {
+			await tx.bathroomUnit.updateMany({
+				where: { id: { in: moving.map((u) => u.id) } },
+				data: { placeId: input.toPlaceId },
+			});
+		}
+		return { updated: moving.length };
+	});
+}
+
 export async function createBathroomType(userId: string, input: CreateBathroomTypeInput) {
 	return prisma.bathroomType.create({
-		data: { name: input.name, userId },
+		data: { name: input.name, category: input.category, userId },
 	});
 }
 
 export async function editBathroomType(userId: string, name: string, input: EditBathroomTypeInput) {
-	const renaming = input.name !== name;
+	const renaming = input.name !== undefined && input.name !== name;
 	const [, type] = await prisma.$transaction([
 		// Keep the denormalized `typeName` on the user's products in sync.
 		prisma.bathroomProduct.updateMany({
@@ -448,7 +566,7 @@ export async function editBathroomType(userId: string, name: string, input: Edit
 		}),
 		prisma.bathroomType.update({
 			where: { userId_name: { userId, name } },
-			data: { name: input.name },
+			data: { name: input.name, category: input.category },
 		}),
 	]);
 	return type;

@@ -64,7 +64,7 @@ export async function deletePlace(userId: string, id: string, moveTo?: string) {
 	const place = await requirePlace(userId, id);
 	const all = await prisma.place.findMany({ where: { userId }, select: { id: true, parentId: true, name: true } });
 	const doomed = new Set([place.id]);
-	for (let grew = true; grew; ) {
+	for (let grew = true; grew;) {
 		grew = false;
 		for (const p of all)
 			if (p.parentId && doomed.has(p.parentId) && !doomed.has(p.id)) {
@@ -103,7 +103,7 @@ export async function deletePlace(userId: string, id: string, moveTo?: string) {
 				},
 			});
 		}
-		if (target) await tx.bathroomUnit.updateMany({ where: { userId, placeId: { in: [...doomed] } }, data: { placeId: target.id } });
+		if (target) await tx.itemUnit.updateMany({ where: { userId, placeId: { in: [...doomed] } }, data: { placeId: target.id } });
 		await tx.place.delete({ where: { id: place.id } });
 	});
 	return { ok: true as const };

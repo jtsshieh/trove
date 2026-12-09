@@ -36,7 +36,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 						imageKey: primaryImageKey(p.clothing),
 						packed: p.packed,
 						essentialKind: undefined,
-						bathroomUnitId: null as string | null,
+						unitId: null as string | null,
 					})),
 					...luggageProvision.essentialProvisions.map((p) => {
 						const item = resolveEssentialItem(p);
@@ -47,7 +47,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 							imageKey: item.imageKey,
 							packed: p.packed,
 							essentialKind: item.kind,
-							bathroomUnitId: p.bathroomUnitId,
+							unitId: p.unitId,
 						};
 					}),
 				];
@@ -85,7 +85,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 								imageKey={item.imageKey}
 								packed={item.packed}
 								essentialKind={item.essentialKind}
-								bathroomUnitId={item.bathroomUnitId}
+								unitId={item.unitId}
 							/>
 						))}
 					</PackCard>

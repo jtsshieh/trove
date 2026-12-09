@@ -12,7 +12,7 @@ import { formatDay } from "./lines";
 /** The orders a bathroom product's batches came from, each linked to the order in Orders. */
 export function ProductOrders({ productId }: { productId: string }) {
 	const { data } = useQuery(ordersQueryOptions);
-	const orders = (data ?? []).filter((o) => o.lines.some((l) => l.app === "bathroom" && l.item.productId === productId));
+	const orders = (data ?? []).filter((o) => o.lines.some((l) => l.app === "bathroom" && l.item.product.id === productId));
 	if (!orders.length) return null;
 	return (
 		<div className="flex flex-col gap-1.5" data-testid="product-orders">

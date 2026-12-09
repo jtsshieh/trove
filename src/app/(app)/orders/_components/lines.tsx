@@ -53,7 +53,7 @@ export function itemHref(line: AppItem): Route {
 		case "home":
 			return linkedItemHref(tabHref(tabOfKind(line.item.kind).slug), line.item.id);
 		case "bathroom":
-			return linkedItemHref("/bathroom", line.item.productId);
+			return linkedItemHref("/bathroom", line.item.product.id);
 	}
 }
 

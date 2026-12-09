@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
 import { sortByName } from "@/lib/sort";
 
-import { UNPLACED, type VariantStock } from "./schemas";
+import { UNPLACED, type VariantStock } from "@/lib/domains/supplies/schemas";
 
 /**
  * Server-side reads for the bathroom domain. Each is `cache()`d (request-scoped
@@ -30,7 +30,7 @@ export const getAllBathroomProducts = cache(async () => {
 			// Honor the user's manual catalog order (lexorank), set via drag-to-reorder.
 			orderBy: { order: "asc" },
 			include: {
-				variants: { orderBy: { order: "asc" } },
+				item: { select: { nature: true, variants: { orderBy: { order: "asc" } } } },
 				brand: { select: { logoKey: true } },
 				...itemImagesInclude,
 				// What it goes with, and what goes with it (a toothbrush and its case and dock).
@@ -40,13 +40,13 @@ export const getAllBathroomProducts = cache(async () => {
 		}),
 		// One pass over the units still owned (Gone ones are history), grouped by
 		// variant, state and place, so per-variant stock takes no further queries.
-		prisma.bathroomUnit.groupBy({
+		prisma.itemUnit.groupBy({
 			by: ["variantId", "state", "placeId"],
 			where: { userId: user.id, state: { not: "Gone" } },
 			_count: { _all: true },
 		}),
 		// Where each variant was used up, for the places it has since run out at.
-		prisma.bathroomUnit.groupBy({
+		prisma.itemUnit.groupBy({
 			by: ["variantId", "placeId"],
 			where: { userId: user.id, state: "Gone", placeId: { not: null } },
 		}),
@@ -73,9 +73,11 @@ export const getAllBathroomProducts = cache(async () => {
 		stockByVariant.set(row.variantId, entry);
 	}
 
-	return products.map((product) => ({
+	// Sizes and how it's tracked live on the shared item; the catalog reads them flat.
+	return products.map(({ item, ...product }) => ({
 		...product,
-		variants: product.variants.map((variant) => ({
+		nature: item?.nature ?? "Consumable",
+		variants: (item?.variants ?? []).map((variant) => ({
 			...variant,
 			stock: stockByVariant.get(variant.id) ?? emptyStock(),
 		})),
@@ -102,21 +104,26 @@ export const getAllBathroomTypes = cache(async () => {
  */
 export const getAllBathroomUnits = cache(async () => {
 	const user = await getCurrentUserSafe();
-	return prisma.bathroomUnit.findMany({
-		where: { userId: user.id, state: { not: "Gone" } },
+	const units = await prisma.itemUnit.findMany({
+		where: { userId: user.id, state: { not: "Gone" }, variant: { item: { bathroomProductId: { not: null } } } },
 		orderBy: [{ checkedOutAt: "desc" }, { id: "asc" }],
-		include: { variant: { include: { product: true } }, trip: { select: { name: true, end: true } } },
+		include: { variant: { include: { item: { include: { bathroomProduct: true } } } }, trip: { select: { name: true, end: true } } },
 	});
+	return units.map(({ variant: { item, ...variant }, ...unit }) => ({
+		...unit,
+		variant: { ...variant, product: { ...item.bathroomProduct!, nature: item.nature } },
+	}));
 });
 
 /** The user's acquisitions, newest first, each carrying its variant + product. */
 export const getAllBathroomBatches = cache(async () => {
 	const user = await getCurrentUserSafe();
-	return prisma.bathroomBatch.findMany({
-		where: { userId: user.id },
+	const batches = await prisma.itemBatch.findMany({
+		where: { userId: user.id, variant: { item: { bathroomProductId: { not: null } } } },
 		orderBy: { acquiredAt: "desc" },
-		include: { variant: { include: { product: true } } },
+		include: { variant: { include: { item: { include: { bathroomProduct: true } } } } },
 	});
+	return batches.map(({ variant: { item, ...variant }, ...batch }) => ({ ...batch, variant: { ...variant, product: item.bathroomProduct! } }));
 });
 
 /** Just enough of each product and type to tell which catalog tabs have something in them. */

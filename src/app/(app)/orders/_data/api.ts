@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import type { ItemNature, ItemVariant, Prisma } from "@/generated/prisma/client";
 import { api } from "@/lib/api/client";
 
 import type { AddLineInput, EditHeaderInput, EditLineInput, LineRef } from "./schemas";
@@ -11,9 +11,9 @@ export type GearLineItem = Prisma.GearGetPayload<{ include: typeof gearInclude }
 export type FurnitureLineItem = Prisma.FurnitureGetPayload<{ include: typeof furnitureInclude }>;
 export type BathroomLineProduct = Prisma.BathroomProductGetPayload<{ include: typeof bathroomProductInclude }>;
 /** A bathroom line is a batch of one size; the product comes with it. */
-export type BathroomLineVariant = Prisma.BathroomVariantGetPayload<{ include: { product: { include: typeof bathroomProductInclude } } }>;
+export type BathroomLineVariant = ItemVariant & { product: BathroomLineProduct & { nature: ItemNature } };
 /** A bathroom product with its sizes, for a tile of the product as a whole. */
-export type BathroomGapProduct = BathroomLineProduct & { variants: Prisma.BathroomVariantGetPayload<object>[] };
+export type BathroomGapProduct = BathroomLineProduct & { nature: ItemNature; variants: ItemVariant[] };
 
 /** The apps that keep orders. */
 export type OrderApp = "closet" | "electronics" | "gear" | "home" | "bathroom";

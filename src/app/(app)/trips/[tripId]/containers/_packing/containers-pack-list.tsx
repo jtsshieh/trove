@@ -105,7 +105,7 @@ function ContainerPackCard({
 								imageKey={item.imageKey}
 								packed={provision.packed}
 								kind={item.kind}
-								bathroomUnitId={provision.bathroomUnitId}
+								unitId={provision.unitId}
 							/>
 						);
 					})}

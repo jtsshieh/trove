@@ -1,7 +1,7 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
-import { BathroomNature, HoldingState, MovementKind, type ItemDomain } from "@/generated/prisma/enums";
+import { ItemNature, HoldingState, MovementKind, type ItemDomain } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 
 import type { TransitionInput } from "./holding-schemas";
@@ -11,7 +11,7 @@ import type { TransitionInput } from "./holding-schemas";
  * state they're in, and the log of every change (movements). An item's own
  * record only says what it is; this says where it is.
  *
- * Bathroom consumables and towels are tracked per unit (BathroomUnit) and keep
+ * Bathroom consumables and towels are tracked per unit (ItemUnit) and keep
  * their own flow; the board shows their counts but doesn't move them.
  */
 
@@ -42,10 +42,11 @@ export const tileInclude = {
 		include: {
 			...itemImagesInclude,
 			brand: { select: { logoKey: true } },
-			variants: { select: { label: true, capacityMl: true, weightG: true, count: true, imageKey: true }, orderBy: { order: "asc" } },
 			forProduct: { select: { name: true, line: true } },
 		},
 	},
+	// Sizes, for a supply's tile ("2 sizes").
+	variants: { select: { label: true, capacityMl: true, weightG: true, count: true, imageKey: true }, orderBy: { order: "asc" } },
 } as const satisfies Prisma.ItemInclude;
 
 /** The board's items: their tiles and where their units are. */
@@ -67,9 +68,9 @@ function totalUnits(item: BoardItem): number {
 	return source && "quantity" in source && typeof source.quantity === "number" ? source.quantity : 1;
 }
 
-/** Bathroom consumables and towels count their units elsewhere, so they stay off the holdings board. */
+/** Supplies (consumables and towels) count their units elsewhere, so they stay off the holdings board. */
 function tracksHoldings(item: BoardItem): boolean {
-	return !item.bathroomProduct || item.bathroomProduct.nature === BathroomNature.Appliance;
+	return item.nature === ItemNature.Durable;
 }
 
 /** The section table and its key column, for changing an item's own unit count. */
@@ -168,7 +169,7 @@ export async function getItemHistory(userId: string, itemId: string) {
 async function requireItem(tx: Tx | typeof prisma, userId: string, itemId: string) {
 	const item = await tx.item.findUnique({ where: { id: itemId }, include: itemInclude });
 	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
-	if (!tracksHoldings(item)) throw new ApiError(400, "Bathroom stock moves on the Stock and Laundry tabs");
+	if (!tracksHoldings(item)) throw new ApiError(400, "Supplies move on the Stock and Laundry tabs");
 	return item;
 }
 

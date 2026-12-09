@@ -46,8 +46,8 @@ model EssentialGroupItem {
   // Polymorphic item ref — exactly one set, matching `kind` (DB CHECK + service).
   kind EssentialKind
 
-  bathroomVariantId String?          @map("bathroom_variant_id")
-  bathroomVariant   BathroomVariant? @relation(fields: [bathroomVariantId], references: [id], onDelete: Cascade)
+  variantId String?      @map("variant_id")
+  variant   ItemVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   electronicId String?     @map("electronic_id")
   electronic   Electronic? @relation(fields: [electronicId], references: [id], onDelete: Cascade)

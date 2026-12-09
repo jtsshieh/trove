@@ -62,7 +62,7 @@ function lineTable(app: LineRef["app"], userId: string) {
 }
 
 async function requireBatch(userId: string, id: string) {
-	const batch = await prisma.bathroomBatch.findFirst({ where: { id, userId } });
+	const batch = await prisma.itemBatch.findFirst({ where: { id, userId } });
 	if (!batch) throw new ApiError(404, "Line not found");
 	return batch;
 }
@@ -75,7 +75,7 @@ export async function editOrderLine(userId: string, ref: LineRef, input: EditLin
 	if (ref.app === "bathroom") {
 		await requireBatch(userId, ref.id);
 		if (input.quantity !== undefined) throw new ApiError(400, "A bathroom line's count is its units: change it in Inventory");
-		return prisma.bathroomBatch.update({ where: { id: ref.id }, data: { unitPriceCents: input.unitPriceCents } });
+		return prisma.itemBatch.update({ where: { id: ref.id }, data: { unitPriceCents: input.unitPriceCents } });
 	}
 	const { table, owned } = lineTable(ref.app, userId)!;
 	// Every app's order table has the same line shape; only closet has packs.
@@ -93,7 +93,7 @@ export async function editOrderLine(userId: string, ref: LineRef, input: EditLin
 export async function removeOrderLine(userId: string, ref: LineRef) {
 	if (ref.app === "bathroom") {
 		await requireBatch(userId, ref.id);
-		await prisma.bathroomBatch.update({ where: { id: ref.id }, data: { retailer: null, orderNumber: null } });
+		await prisma.itemBatch.update({ where: { id: ref.id }, data: { retailer: null, orderNumber: null } });
 		return { ok: true as const };
 	}
 	const { table, owned } = lineTable(ref.app, userId)!;
@@ -109,7 +109,7 @@ export async function editOrderHeader(userId: string, input: EditHeaderInput) {
 	await prisma.$transaction(async (tx) => {
 		for (const ref of input.lines) {
 			if (ref.app === "bathroom") {
-				const { count } = await tx.bathroomBatch.updateMany({
+				const { count } = await tx.itemBatch.updateMany({
 					where: { id: ref.id, userId },
 					// A batch's date is when it came; an order with no date leaves it be.
 					data: { retailer: h.retailer, orderNumber: h.orderNumber, ...(h.orderedAt && { acquiredAt: h.orderedAt }) },

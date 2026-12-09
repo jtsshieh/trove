@@ -245,13 +245,13 @@ export async function importEssentialGroup(userId: string, tripId: string, { gro
 /** The polymorphic FK value carried by a group item, by its `kind`. */
 function polymorphicItemId(item: {
 	kind: EssentialKind;
-	bathroomVariantId: string | null;
+	variantId: string | null;
 	electronicId: string | null;
 	documentId: string | null;
 	gearId: string | null;
 }): string {
 	const ids: Record<EssentialKind, string | null> = {
-		Bathroom: item.bathroomVariantId,
+		Bathroom: item.variantId,
 		Electronic: item.electronicId,
 		Document: item.documentId,
 		Gear: item.gearId,

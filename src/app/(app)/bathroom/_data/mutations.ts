@@ -6,20 +6,18 @@ import { boardKeys } from "@/lib/places-board-keys";
 
 import * as api from "./api";
 import { bathroomKeys } from "./queries";
+import type { CreateBathroomProductInput, EditBathroomProductInput, EditBathroomTypeInput } from "./schemas";
 import type {
-	AddBathroomBatchInput,
-	BulkMarkBathroomUnitsInput,
-	CreateBathroomProductInput,
-	CreateBathroomVariantInput,
-	EditBathroomProductInput,
-	EditBathroomTypeInput,
-	EditBathroomVariantInput,
-	FinishBathroomUnitInput,
-	MoveBathroomUnitsInput,
-	OpenBathroomUnitInput,
-	RefillBathroomUnitInput,
-	UseOneBathroomVariantInput,
-} from "./schemas";
+	AddBatchInput,
+	BulkMarkUnitsInput,
+	CreateVariantInput,
+	EditVariantInput,
+	FinishUnitInput,
+	MoveUnitsInput,
+	OpenUnitInput,
+	RefillUnitInput,
+	UseOneInput,
+} from "@/lib/domains/supplies/schemas";
 
 function onMutationError(error: unknown) {
 	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
@@ -88,7 +86,7 @@ export function useDeleteBathroomProduct() {
 export function useAddBathroomVariant() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: ({ productId, input }: { productId: string; input: CreateBathroomVariantInput }) => api.addBathroomVariant(productId, input),
+		mutationFn: ({ productId, input }: { productId: string; input: CreateVariantInput }) => api.addBathroomVariant(productId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -97,7 +95,7 @@ export function useAddBathroomVariant() {
 export function useEditBathroomVariant() {
 	const invalidate = useInvalidateProducts();
 	return useMutation({
-		mutationFn: ({ id, input }: { id: string; input: EditBathroomVariantInput }) => api.editBathroomVariant(id, input),
+		mutationFn: ({ id, input }: { id: string; input: EditVariantInput }) => api.editBathroomVariant(id, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -115,7 +113,7 @@ export function useDeleteBathroomVariant() {
 export function useAddBathroomBatch() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: AddBathroomBatchInput }) => api.addBathroomBatch(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: AddBatchInput }) => api.addBathroomBatch(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -125,7 +123,7 @@ export function useAddBathroomBatch() {
 export function useUseOneBathroomVariant() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input?: UseOneBathroomVariantInput }) => api.useOneBathroomVariant(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input?: UseOneInput }) => api.useOneBathroomVariant(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -134,7 +132,7 @@ export function useUseOneBathroomVariant() {
 export function useOpenBathroomUnit() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: OpenBathroomUnitInput }) => api.openBathroomUnit(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: OpenUnitInput }) => api.openBathroomUnit(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -143,7 +141,7 @@ export function useOpenBathroomUnit() {
 export function useFinishBathroomUnit() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: FinishBathroomUnitInput }) => api.finishBathroomUnit(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: FinishUnitInput }) => api.finishBathroomUnit(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -152,7 +150,7 @@ export function useFinishBathroomUnit() {
 export function useRefillBathroomUnit() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: RefillBathroomUnitInput }) => api.refillBathroomUnit(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: RefillUnitInput }) => api.refillBathroomUnit(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -170,7 +168,7 @@ export function useCheckInBathroomUnit() {
 export function useBulkMarkBathroomUnits() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: BulkMarkBathroomUnitsInput }) => api.bulkMarkBathroomUnits(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: BulkMarkUnitsInput }) => api.bulkMarkBathroomUnits(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});
@@ -179,7 +177,7 @@ export function useBulkMarkBathroomUnits() {
 export function useMoveBathroomUnits() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
-		mutationFn: ({ variantId, input }: { variantId: string; input: MoveBathroomUnitsInput }) => api.moveBathroomUnits(variantId, input),
+		mutationFn: ({ variantId, input }: { variantId: string; input: MoveUnitsInput }) => api.moveBathroomUnits(variantId, input),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

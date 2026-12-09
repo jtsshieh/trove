@@ -77,7 +77,7 @@ test("board — the next one comes out of the place's spots", async ({ page }) =
 	const travel = products.find((p) => p.name === "Shampoo")!.variants.find((v) => v.label === "100 mL Travel")!;
 	const dorm = await placeId(page, "Dorm");
 	const storage = await post<{ id: string }>(page, "/api/places", { name: "Storage", parentId: dorm });
-	await post(page, `/api/bathroom-variants/${travel.id}/batches`, { quantity: 2, placeId: storage.id });
+	await post(page, `/api/variants/${travel.id}/batches`, { quantity: 2, placeId: storage.id });
 
 	await page.goto(`/inventory?place=${dorm}`);
 	const row = supply(page, "100 mL Travel");
@@ -120,7 +120,7 @@ test("board — a refill pouch refills the bottle in use and keeps it in use", a
 	const shampoo = products.find((p) => p.name === "Shampoo")!;
 	const home = await placeId(page, "Home");
 	const pouch = await post<{ id: string }>(page, `/api/bathroom-products/${shampoo.id}/variants`, { label: "Refill pouch", capacityMl: 500, isRefill: true });
-	await post(page, `/api/bathroom-variants/${pouch.id}/batches`, { quantity: 2, placeId: home });
+	await post(page, `/api/variants/${pouch.id}/batches`, { quantity: 2, placeId: home });
 
 	await page.goto(`/inventory?place=${home}`);
 	const row = supply(page, "250 mL");

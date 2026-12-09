@@ -1,0 +1,102 @@
+// Supplies: anything used up or laundered, in any section (a moisturizer, a
+// screen protector, an air filter, a towel). An item's sizes, the batches it was
+// bought in, and each physical unit with its own lifecycle.
+
+// Per-physical-unit lifecycle. Consumable: InStock (sealed) → Open → Gone, and
+// InUse while checked out for a trip. Launderable: InStock (clean) → InUse →
+// Dirty → (wash) → InStock.
+enum UnitState {
+  InStock
+  Open
+  InUse
+  Dirty
+  Gone
+}
+
+model ItemVariant {
+  id String @id @default(cuid())
+
+  // A size/style: "Travel" 100mL · "Family" 1L · "Bath"/"Hand" towel · "2-pack".
+  label      String?
+  capacityMl Float?  @map("capacity_ml") // liquids, gels and creams (drives TSA)
+  weightG    Float?  @map("weight_g") // net weight, for what's sold by weight (a stick, a tube of paste)
+  count      Int? // pieces in the pack (96 tablets, 2 brushes)
+  imageKey   String? @map("image_key") // per-variant photo (carousel on the catalog card)
+  // A refill for the product's bottles (a pouch): never opened itself, it's
+  // used up refilling an open bottle, which stays open.
+  isRefill   Boolean @default(false) @map("is_refill")
+
+  order String @default("")
+
+  itemId String @map("item_id")
+  item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  batches ItemBatch[]
+  units   ItemUnit[]
+
+  // Trip-packing of a specific size (polymorphic Essentials packing layer).
+  essentialProvisions EssentialProvision[]
+  essentialGroupItems EssentialGroupItem[]
+
+  @@index([itemId])
+  @@map("item_variants")
+}
+
+// An acquisition: "bought N on DATE" → spawns N InStock units. Where it came
+// from and what each cost, from the receipt when there is one.
+model ItemBatch {
+  id String @id @default(cuid())
+
+  quantity   Int
+  acquiredAt DateTime @default(now()) @map("acquired_at")
+
+  retailer       String?
+  orderNumber    String? @map("order_number")
+  unitPriceCents Int?    @map("unit_price_cents")
+  currency       String  @default("USD")
+
+  variantId String      @map("variant_id")
+  variant   ItemVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  units ItemUnit[]
+
+  // Denormalized owner so the batch tracker query doesn't 2-hop join.
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([variantId, acquiredAt])
+  @@map("item_batches")
+}
+
+// ONE physical unit with a nature-aware lifecycle.
+model ItemUnit {
+  id String @id @default(cuid())
+
+  state        UnitState @default(InStock)
+  checkedOutAt DateTime? @map("checked_out_at")
+  openedAt     DateTime? @map("opened_at") // kept through a trip, so it comes back open
+  endedAt      DateTime? @map("ended_at") // consumed / retired / discarded
+
+  variantId String      @map("variant_id")
+  variant   ItemVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  batchId String?    @map("batch_id")
+  batch   ItemBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  // Where this unit is kept (Home, Dorm…), so stock can be counted per place.
+  placeId String? @map("place_id")
+  place   Place?  @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  // Set when checked out for a trip (links the unit to that trip's duration).
+  tripId String? @map("trip_id")
+  trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The provision (if any) that checked this unit out for a trip.
+  essentialProvisions EssentialProvision[]
+
+  @@index([variantId, state])
+  @@map("item_units")
+}

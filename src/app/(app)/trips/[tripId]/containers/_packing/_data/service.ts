@@ -1,4 +1,4 @@
-import { shelfState } from "@/app/(app)/bathroom/_data/schemas";
+import { shelfState } from "@/lib/domains/supplies/schemas";
 import { ApiError } from "@/lib/api/errors";
 import { requireClothingProvision, requireEssentialProvision } from "@/lib/api/ownership";
 import { prisma } from "@/lib/db.server";
@@ -45,22 +45,22 @@ export async function markEssentialProvisionPacked(userId: string, provisionId: 
 /**
  * At the packing stage, check out one unit of a bathroom essential for this trip:
  * a sealed one, else the open one, goes InUse (recording the trip) and is linked
- * to the provision (`bathroomUnitId`). An open one keeps its `openedAt`, so it
+ * to the provision (`unitId`). An open one keeps its `openedAt`, so it
  * comes back open. Only valid for an un-checked-out Bathroom provision with stock.
  */
 export async function checkOutEssentialProvisionUnit(userId: string, provisionId: string) {
 	const provision = await requireEssentialProvision(userId, provisionId);
-	if (provision.kind !== "Bathroom" || !provision.bathroomVariantId) throw new ApiError(400, "Only bathroom items can be checked out");
-	if (provision.bathroomUnitId) throw new ApiError(409, "A unit is already checked out for this item");
+	if (provision.kind !== "Bathroom" || !provision.variantId) throw new ApiError(400, "Only bathroom items can be checked out");
+	if (provision.unitId) throw new ApiError(409, "A unit is already checked out for this item");
 
 	// Capture the narrowed (non-null) variant id for use inside the transaction closure.
-	const variantId = provision.bathroomVariantId;
+	const variantId = provision.variantId;
 	return prisma.$transaction(async (tx) => {
 		const unit =
-			(await tx.bathroomUnit.findFirst({ where: { userId, variantId, state: "InStock" }, orderBy: { id: "asc" } })) ??
-			(await tx.bathroomUnit.findFirst({ where: { userId, variantId, state: "Open" }, orderBy: { id: "asc" } }));
+			(await tx.itemUnit.findFirst({ where: { userId, variantId, state: "InStock" }, orderBy: { id: "asc" } })) ??
+			(await tx.itemUnit.findFirst({ where: { userId, variantId, state: "Open" }, orderBy: { id: "asc" } }));
 		if (!unit) throw new ApiError(409, "Nothing in stock to check out");
-		await tx.bathroomUnit.update({
+		await tx.itemUnit.update({
 			where: { id: unit.id },
 			data: {
 				state: "InUse",
@@ -70,7 +70,7 @@ export async function checkOutEssentialProvisionUnit(userId: string, provisionId
 		});
 		await tx.essentialProvision.update({
 			where: { id: provision.id },
-			data: { bathroomUnitId: unit.id },
+			data: { unitId: unit.id },
 		});
 		return { type: "success" as const, unitId: unit.id };
 	});
@@ -79,17 +79,17 @@ export async function checkOutEssentialProvisionUnit(userId: string, provisionId
 /** Return a provision's checked-out unit to stock (reverses checkOut). */
 export async function checkInEssentialProvisionUnit(userId: string, provisionId: string) {
 	const provision = await requireEssentialProvision(userId, provisionId);
-	if (!provision.bathroomUnitId) throw new ApiError(409, "No unit is checked out for this item");
+	if (!provision.unitId) throw new ApiError(409, "No unit is checked out for this item");
 
-	const unitId = provision.bathroomUnitId;
+	const unitId = provision.unitId;
 	return prisma.$transaction(async (tx) => {
 		await tx.essentialProvision.update({
 			where: { id: provision.id },
-			data: { bathroomUnitId: null },
+			data: { unitId: null },
 		});
 		// Only return it to the shelf if it's still the checked-out (InUse) unit.
-		const unit = await tx.bathroomUnit.findFirst({ where: { id: unitId, userId, state: "InUse" } });
-		if (unit) await tx.bathroomUnit.update({ where: { id: unit.id }, data: { state: shelfState(unit), checkedOutAt: null, tripId: null } });
+		const unit = await tx.itemUnit.findFirst({ where: { id: unitId, userId, state: "InUse" } });
+		if (unit) await tx.itemUnit.update({ where: { id: unit.id }, data: { state: shelfState(unit), checkedOutAt: null, tripId: null } });
 		return { type: "success" as const };
 	});
 }

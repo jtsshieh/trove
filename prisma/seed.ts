@@ -10,8 +10,8 @@ import { createPrismaClient } from "../src/lib/sqlite";
 import {
 	BathroomCategory,
 	BathroomForm,
-	BathroomNature,
-	BathroomUnitState,
+	ItemNature,
+	UnitState,
 	ClothingCategory,
 	ContainerType,
 	ElectronicKind,
@@ -183,7 +183,7 @@ export async function runSeed() {
 	let bathroomRank = LexoRank.middle();
 	async function ensureBathroomProduct(p: {
 		name: string;
-		nature: (typeof BathroomNature)[keyof typeof BathroomNature];
+		nature: (typeof ItemNature)[keyof typeof ItemNature];
 		form?: (typeof BathroomForm)[keyof typeof BathroomForm];
 		brandName?: string;
 		type?: string;
@@ -207,10 +207,9 @@ export async function runSeed() {
 			});
 			typeConnect = { typeName: p.type, typeId: type.id };
 		}
-		return prisma.bathroomProduct.create({
+		const product = await prisma.bathroomProduct.create({
 			data: {
 				name: p.name,
-				nature: p.nature,
 				form: p.form ?? null,
 				order: (bathroomRank = bathroomRank.genNext()).toString(),
 				userId: user.id,
@@ -218,16 +217,20 @@ export async function runSeed() {
 				...typeConnect,
 			},
 		});
+		// How it's tracked lives on its item row (made by a trigger).
+		await prisma.item.update({ where: { bathroomProductId: product.id }, data: { nature: p.nature } });
+		return product;
 	}
 	async function ensureBathroomVariant(v: { productId: string; label: string; capacityMl?: number; order: string }) {
-		const found = await prisma.bathroomVariant.findFirst({
-			where: { productId: v.productId, label: v.label },
+		const { id: itemId } = await prisma.item.findUniqueOrThrow({ where: { bathroomProductId: v.productId } });
+		const found = await prisma.itemVariant.findFirst({
+			where: { itemId, label: v.label },
 		});
 		return (
 			found ??
-			(await prisma.bathroomVariant.create({
+			(await prisma.itemVariant.create({
 				data: {
-					productId: v.productId,
+					itemId,
 					label: v.label,
 					capacityMl: v.capacityMl ?? null,
 					order: v.order,
@@ -240,7 +243,7 @@ export async function runSeed() {
 	// The full-size variant gets a batch that spawns InStock units.
 	const shampoo = await ensureBathroomProduct({
 		name: "Shampoo",
-		nature: BathroomNature.Consumable,
+		nature: ItemNature.Consumable,
 		form: BathroomForm.Liquid,
 		brandName: "Aesop",
 		type: "Hair Care",
@@ -260,18 +263,18 @@ export async function runSeed() {
 		order: (shampooVariantRank = shampooVariantRank.genNext()).toString(),
 	});
 	// A batch on the full-size variant → spawns 3 InStock units (idempotent by count).
-	const shampooUnitCount = await prisma.bathroomUnit.count({
+	const shampooUnitCount = await prisma.itemUnit.count({
 		where: { variantId: shampooFull.id },
 	});
 	if (shampooUnitCount === 0) {
-		const batch = await prisma.bathroomBatch.create({
+		const batch = await prisma.itemBatch.create({
 			data: { variantId: shampooFull.id, quantity: 3, userId: user.id },
 		});
-		await prisma.bathroomUnit.createMany({
+		await prisma.itemUnit.createMany({
 			data: Array.from({ length: 3 }, () => ({
 				variantId: shampooFull.id,
 				batchId: batch.id,
-				state: BathroomUnitState.InStock,
+				state: UnitState.InStock,
 				userId: user.id,
 			})),
 		});
@@ -280,7 +283,7 @@ export async function runSeed() {
 	// Toothbrush: an appliance (durable device, no form/liquid tracking).
 	const toothbrush = await ensureBathroomProduct({
 		name: "Toothbrush",
-		nature: BathroomNature.Appliance,
+		nature: ItemNature.Durable,
 		type: "Oral Care",
 		category: BathroomCategory.OralCare,
 	});
@@ -294,7 +297,7 @@ export async function runSeed() {
 	// Bath Towel: a launderable item with a single unit set Dirty (mid clean/dirty cycle).
 	const towel = await ensureBathroomProduct({
 		name: "Bath Towel",
-		nature: BathroomNature.Launderable,
+		nature: ItemNature.Launderable,
 		type: "Towel",
 	});
 	let towelVariantRank = LexoRank.middle();
@@ -303,14 +306,14 @@ export async function runSeed() {
 		label: "Bath",
 		order: (towelVariantRank = towelVariantRank.genNext()).toString(),
 	});
-	const towelUnitCount = await prisma.bathroomUnit.count({
+	const towelUnitCount = await prisma.itemUnit.count({
 		where: { variantId: towelVariant.id },
 	});
 	if (towelUnitCount === 0) {
-		await prisma.bathroomUnit.create({
+		await prisma.itemUnit.create({
 			data: {
 				variantId: towelVariant.id,
-				state: BathroomUnitState.Dirty,
+				state: UnitState.Dirty,
 				userId: user.id,
 			},
 		});
@@ -418,7 +421,7 @@ export async function runSeed() {
 		where: {
 			userId: user.id,
 			holdings: { none: {} },
-			OR: [{ bathroomProductId: null }, { bathroomProduct: { nature: BathroomNature.Appliance } }],
+			nature: ItemNature.Durable,
 		},
 		select: {
 			id: true,
@@ -437,7 +440,7 @@ export async function runSeed() {
 			quantity: (item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container)?.quantity ?? 1,
 		})),
 	});
-	await prisma.bathroomUnit.updateMany({ where: { userId: user.id, placeId: null }, data: { placeId: home.id } });
+	await prisma.itemUnit.updateMany({ where: { userId: user.id, placeId: null }, data: { placeId: home.id } });
 	console.log("seeded catalog");
 
 	// Reset display prefs to defaults on every (re)seed so e2e runs are deterministic

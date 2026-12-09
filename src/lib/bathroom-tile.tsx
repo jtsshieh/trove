@@ -1,16 +1,17 @@
 import { NATURE } from "@/app/(app)/bathroom/_components/stock-ui";
 import type { TileContent } from "@/components/tile";
-import type { BathroomProduct, BathroomVariant } from "@/generated/prisma/client";
+import type { BathroomProduct, ItemNature, ItemVariant } from "@/generated/prisma/client";
 
 import { brandLogoSrc } from "./brand-logos";
 import { generateBathroomName, variantLabel } from "./generate-bathroom-name";
 import { primaryImageKey, secondaryImageKey } from "./item-images";
 import type { VolumeUnitKey } from "./units";
 
-type TileProduct = Pick<BathroomProduct, "name" | "line" | "scent" | "nature" | "typeName" | "brandName"> & {
+type TileProduct = Pick<BathroomProduct, "name" | "line" | "scent" | "typeName" | "brandName"> & {
+	nature: ItemNature;
 	sizeUnit?: VolumeUnitKey | null;
 	images: readonly { key: string; label: string | null }[];
-	variants: readonly Pick<BathroomVariant, "label" | "capacityMl" | "weightG" | "count" | "imageKey">[];
+	variants: readonly Pick<ItemVariant, "label" | "capacityMl" | "weightG" | "count" | "imageKey">[];
 	brand?: { logoKey: string | null } | null;
 	forProduct?: Pick<BathroomProduct, "name" | "line"> | null;
 };

@@ -19,7 +19,7 @@ import type { Zone } from "@/lib/dnd/zone";
 import type { PlacePath } from "@/lib/place-paths";
 import { cn } from "@/lib/utils";
 
-import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
+import type { BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
 import {
 	useFinishBathroomUnit,
 	useMoveBathroomUnits,

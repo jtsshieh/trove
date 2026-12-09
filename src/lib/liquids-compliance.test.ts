@@ -23,7 +23,7 @@ describe("liquids-compliance", () => {
 	it("classifies a mixed bag", () => {
 		const r = evaluateBag([
 			item({ id: "soap", name: "Bar Soap", form: null }), // exempt (non-liquid)
-			item({ id: "tb", name: "Toothbrush", nature: "Appliance", form: null }), // exempt
+			item({ id: "tb", name: "Toothbrush", nature: "Durable", form: null }), // exempt
 			item({ id: "towel", name: "Towel", nature: "Launderable", form: null }), // exempt
 			item({ id: "sun", name: "Sunscreen", capacityMl: 88 }), // compliant
 			item({ id: "sh", name: "Shampoo", capacityMl: 250 }), // over the limit

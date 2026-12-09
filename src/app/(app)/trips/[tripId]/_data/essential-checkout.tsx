@@ -46,13 +46,13 @@ export function useEssentialCheckout({
 	provisionId,
 	name,
 	essentialKind,
-	bathroomUnitId,
+	unitId,
 }: {
 	tripId: string;
 	provisionId: string;
 	name: string;
 	essentialKind?: EssentialKind;
-	bathroomUnitId?: string | null;
+	unitId?: string | null;
 }) {
 	const invalidate = useInvalidatePacking(tripId);
 	const checkOut = useMutation({
@@ -70,11 +70,11 @@ export function useEssentialCheckout({
 	const [prompt, setPrompt] = useState(false);
 
 	const isBathroom = essentialKind === "Bathroom";
-	const checkedOut = isBathroom && !!bathroomUnitId;
+	const checkedOut = isBathroom && !!unitId;
 
 	/** Call right after toggling `packed`; prompts when no unit is out yet. */
 	const onPacked = (checked: boolean) => {
-		if (checked && isBathroom && !bathroomUnitId) setPrompt(true);
+		if (checked && isBathroom && !unitId) setPrompt(true);
 	};
 
 	const badge = checkedOut ? (

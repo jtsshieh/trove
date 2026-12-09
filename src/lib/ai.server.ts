@@ -41,11 +41,11 @@ export async function scanBathroom(
 ): Promise<Record<string, unknown> | null> {
 	const instructions = `Identify a single BATHROOM product from a photo — anything you'd find in a bathroom: body wash, shampoo, toothpaste, a toothbrush, a razor, a hair dryer, towels, toilet paper, cotton swabs, etc.
 "name" is WHAT it is, WITHOUT the brand, product line or scent, as the label words it — e.g. "Face Moisturizer", "Body Wash", "Toothpaste", "Electric Toothbrush". "line" is the maker's product line when legible — e.g. "Toleriane Double Repair", "Argan Oil of Morocco", "Clinical White", "Pro 1000". "scent" is its scent, flavor or formula when printed — e.g. "Sea Salt & Cedar", "Extra Strength", "Fragrance-Free", "Mint". No sizes/volumes/marketing copy.
-Classify "nature": "Consumable" for things used up and re-bought (body wash, toothpaste, toilet paper, cotton swabs), "Appliance" for durable devices (toothbrush, razor, hair dryer, tweezers), "Launderable" for reusable washables (towels, washcloths, bath mats).
+Classify "nature": "Consumable" for things used up and re-bought (body wash, toothpaste, toilet paper, cotton swabs), "Durable" for devices and tools kept for years (toothbrush, razor, hair dryer, tweezers), "Launderable" for reusable washables (towels, washcloths, bath mats).
 Only when nature is "Consumable" AND the product is a liquid, also set "form" to its physical state: one of Liquid, Gel, Aerosol, Cream, Paste, Powder. Omit "form" for non-liquids and for appliances/launderables.
 "type" is a short free-form category (e.g. "Shampoo", "Toothbrush", "Towel"); prefer one of the existing types when it fits: ${taxonomy.types.join(", ") || "(none yet)"}.
 "brand" — prefer an existing brand when it matches: ${taxonomy.brands.join(", ") || "(none yet)"}; otherwise the brand you read.
-Respond with ONLY a JSON object: {"name": string, "line"?: string, "scent"?: string, "nature": "Consumable"|"Appliance"|"Launderable", "form"?: "Liquid"|"Gel"|"Aerosol"|"Cream"|"Paste"|"Powder", "type"?: string, "brand"?: string}.`;
+Respond with ONLY a JSON object: {"name": string, "line"?: string, "scent"?: string, "nature": "Consumable"|"Durable"|"Launderable", "form"?: "Liquid"|"Gel"|"Aerosol"|"Cream"|"Paste"|"Powder", "type"?: string, "brand"?: string}.`;
 	return runScan(imageBytes, ext, instructions);
 }
 

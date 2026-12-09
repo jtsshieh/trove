@@ -22,7 +22,7 @@ import { useVolumeUnit } from "@/components/volume-unit";
 
 import { variantName } from "@/app/(app)/bathroom/_components/stock-ui";
 import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
-import { UNPLACED } from "@/app/(app)/bathroom/_data/schemas";
+import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
 import { countBoard, dropChanges, groupRows, rowsFor, suppliesFor, viewKey, type Group, type Row, type SizeName, type View } from "./board-model";
 import { BulkBar } from "./bulk-actions";
@@ -36,7 +36,6 @@ const ALL = "all";
 /** The filter chip for consumables and towels, which aren't a section's items but its stock. */
 const SUPPLIES = "Supplies";
 const NESTED_KEY = "inventory.places.scope";
-
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 
@@ -58,7 +57,7 @@ export function PlacesBoard() {
 		// counts nowhere, like an item that's out.
 		const chainOf = new Map(paths.map((p) => [p.id, p.chain]));
 		for (const product of products) {
-			if (product.nature === "Appliance" || product.archivedAt) continue;
+			if (product.nature === "Durable" || product.archivedAt) continue;
 			const consumable = product.nature === "Consumable";
 			for (const v of product.variants)
 				for (const [id, s] of Object.entries(v.stock.byPlace)) {
@@ -111,14 +110,7 @@ export function PlacesBoard() {
 
 	const rows = useMemo(() => rowsFor(view, entries, paths, nested), [view, entries, paths, nested]);
 	const needle = query.trim().toLowerCase();
-	const searched = useMemo(
-		() =>
-			rows.filter(
-				(r) =>
-					!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)),
-			),
-		[rows, needle],
-	);
+	const searched = useMemo(() => rows.filter((r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))), [rows, needle]);
 	const allGroups = useMemo(() => groupRows(searched), [searched]);
 	const groups = section === ALL ? allGroups : allGroups.filter((g) => g.key === section);
 	const visible = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
@@ -126,9 +118,7 @@ export function PlacesBoard() {
 		() => suppliesFor(view.kind === "place" ? view.placeId : null, products, paths, sizeName, nested),
 		[view, products, paths, sizeName, nested],
 	);
-	const searchedSupplies = allSupplies.filter(
-		(r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)),
-	);
+	const searchedSupplies = allSupplies.filter((r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)));
 	const supplies = section === ALL || section === SUPPLIES ? searchedSupplies : [];
 	const supplyUnits = (list: typeof allSupplies) => list.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
 	const moveStored = useMoveStored();
@@ -378,7 +368,7 @@ export function PlacesBoard() {
 									onClick={() => {
 										setQuery("");
 										setSection(ALL);
-																	}}
+									}}
 								>
 									Clear filters
 								</Button>
@@ -436,10 +426,7 @@ function ViewHeading({
 
 	const title = place?.name ?? "Not placed";
 	const icon = view.kind === "unplaced" ? <CircleDashed /> : <MapPin />;
-	const summary =
-		view.kind === "place"
-			? [things(at?.units ?? 0), spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null]
-			: [things(counts.unplaced)];
+	const summary = view.kind === "place" ? [things(at?.units ?? 0), spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null] : [things(counts.unplaced)];
 
 	return (
 		<header className="flex items-center gap-3">

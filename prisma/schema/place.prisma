@@ -17,7 +17,7 @@ model Place {
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  bathroomUnits BathroomUnit[]
+  units         ItemUnit[]
   holdings      Holding[]
   movesOut      Movement[]     @relation("MovementFrom")
   movesIn       Movement[]     @relation("MovementTo")

@@ -3,7 +3,7 @@ import { HoldingState } from "@/generated/prisma/enums";
 import type { TransitionInput } from "@/lib/domains/places/holding-schemas";
 import type { BoardEntry } from "@/lib/places-board";
 import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
-import { UNPLACED } from "@/app/(app)/bathroom/_data/schemas";
+import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
 import { DOMAIN_GROUPS, entryTile } from "./entry-tile";
 import type { PlacePath } from "@/lib/place-paths";
@@ -281,7 +281,7 @@ export function suppliesFor(
 	};
 	const rows: SupplyRow[] = [];
 	for (const product of products) {
-		if (product.nature === "Appliance" || product.archivedAt) continue;
+		if (product.nature === "Durable" || product.archivedAt) continue;
 		const consumable = product.nature === "Consumable";
 		const inScope = (v: BathroomVariantWithStock) => Object.entries(v.stock.byPlace).filter(([id]) => scope.has(id));
 		const refillsHere = product.variants.filter((v) => v.isRefill).flatMap((v) => inScope(v).filter(([, s]) => s.inStock > 0));

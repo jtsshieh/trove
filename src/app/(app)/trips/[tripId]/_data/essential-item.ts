@@ -16,7 +16,7 @@ import { itemImagesInclude, primaryImageKey } from "@/lib/item-images";
 // Prisma `include` for resolving a provision/group-item's polymorphic item.
 const brandLogo = { brand: { select: { logoKey: true } } } as const;
 export const essentialItemInclude = {
-	bathroomVariant: { include: { product: { include: { ...brandLogo, ...itemImagesInclude } } } },
+	variant: { include: { item: { include: { bathroomProduct: { include: { ...brandLogo, ...itemImagesInclude } } } } } },
 	electronic: { include: { ...brandLogo, ...itemImagesInclude } },
 	document: true,
 	gear: { include: itemImagesInclude },
@@ -38,22 +38,24 @@ export interface ResolvedEssentialItem {
 // Structural shape produced by `essentialItemInclude` (works for both
 // EssentialProvision and EssentialGroupItem rows).
 export interface PolymorphicItemRow {
-	bathroomVariant: {
+	variant: {
 		id: string;
 		label: string | null;
 		imageKey?: string | null;
 		capacityMl?: number | null;
 		weightG?: number | null;
 		count?: number | null;
-		product: {
-			name: string;
-			sizeUnit?: VolumeUnitKey | null;
-			line?: string | null;
-			scent?: string | null;
-			images: readonly { key: string }[];
-			typeName?: string | null;
-			brandName?: string | null;
-			brand?: { logoKey: string | null } | null;
+		item: {
+			bathroomProduct: {
+				name: string;
+				sizeUnit?: VolumeUnitKey | null;
+				line?: string | null;
+				scent?: string | null;
+				images: readonly { key: string }[];
+				typeName?: string | null;
+				brandName?: string | null;
+				brand?: { logoKey: string | null } | null;
+			} | null;
 		};
 	} | null;
 	electronic: {
@@ -77,25 +79,26 @@ export interface PolymorphicItemRow {
 }
 
 export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssentialItem {
-	if (row.bathroomVariant) {
-		const v = row.bathroomVariant;
-		const { line, name, scent } = v.product;
-		const fullName = generateBathroomName({ brandName: v.product.brandName ?? null, line: line ?? null, name, scent: scent ?? null });
+	if (row.variant?.item.bathroomProduct) {
+		const v = row.variant;
+		const product = row.variant.item.bathroomProduct;
+		const { line, name, scent } = product;
+		const fullName = generateBathroomName({ brandName: product.brandName ?? null, line: line ?? null, name, scent: scent ?? null });
 		const size = variantLabel(
 			{ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null },
-			v.product.sizeUnit ?? undefined,
+			product.sizeUnit ?? undefined,
 		);
 		return {
 			kind: "Bathroom",
 			itemId: v.id,
 			name: size ? `${fullName} · ${size}` : fullName,
 			// A size with its own photo (the refill pouch) shows that one.
-			imageKey: v.imageKey ?? primaryImageKey(v.product),
+			imageKey: v.imageKey ?? primaryImageKey(product),
 			// Like the catalog tile: the line or what it is, then the rest.
 			title: line || name,
-			subtitle: [line ? name : null, scent, size].filter(Boolean).join(" · ") || v.product.typeName || null,
-			brandName: v.product.brandName ?? null,
-			brandLogoKey: v.product.brand?.logoKey ?? null,
+			subtitle: [line ? name : null, scent, size].filter(Boolean).join(" · ") || product.typeName || null,
+			brandName: product.brandName ?? null,
+			brandLogoKey: product.brand?.logoKey ?? null,
 		};
 	}
 	if (row.electronic) {
@@ -143,7 +146,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 export function essentialItemFk(kind: EssentialKind, itemId: string) {
 	return {
 		kind,
-		bathroomVariantId: kind === "Bathroom" ? itemId : null,
+		variantId: kind === "Bathroom" ? itemId : null,
 		electronicId: kind === "Electronic" ? itemId : null,
 		documentId: kind === "Document" ? itemId : null,
 		gearId: kind === "Gear" ? itemId : null,

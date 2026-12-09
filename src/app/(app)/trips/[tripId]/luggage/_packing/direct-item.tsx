@@ -24,7 +24,7 @@ export function DirectPackItem({
 	imageKey,
 	packed,
 	essentialKind,
-	bathroomUnitId,
+	unitId,
 }: {
 	tripId: string;
 	provisionId: string;
@@ -34,7 +34,7 @@ export function DirectPackItem({
 	packed: boolean;
 	/** Resolved essential kind + checked-out unit (for bathroom check-out at packing). */
 	essentialKind?: EssentialKind;
-	bathroomUnitId?: string | null;
+	unitId?: string | null;
 }) {
 	const markClothing = useMarkClothingPacked(tripId);
 	const markEssential = useMarkEssentialPacked(tripId);
@@ -45,7 +45,7 @@ export function DirectPackItem({
 		provisionId,
 		name,
 		essentialKind,
-		bathroomUnitId,
+		unitId,
 	});
 
 	return (

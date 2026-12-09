@@ -117,7 +117,7 @@ function HistoryLine({ event, items }: { event: HistoryEvent; items: History["it
 		what = describeMovement(event.movement);
 		note = event.movement.reason;
 	} else {
-		const { label, volume } = variantName(event.variant, event.variant.product.sizeUnit ?? unit);
+		const { label, volume } = variantName(event.variant, event.variant.item.bathroomProduct?.sizeUnit ?? unit);
 		const size = [label, volume].filter(Boolean).join(" · ");
 		// "Refilled from a refill pouch · 400 mL"
 		if (event.kind === "refilled")

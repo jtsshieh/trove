@@ -3,21 +3,23 @@ import { prisma } from "@/lib/db.server";
 
 import { tileInclude } from "./holdings";
 
-/** A bathroom variant as the log names it ("Travel · 100 mL"), formatted on the client in the user's unit. */
+/** A size as the log names it ("Travel · 100 mL"), formatted on the client in the user's unit. */
 const variantSelect = {
 	label: true,
 	capacityMl: true,
 	weightG: true,
 	count: true,
 	isRefill: true,
-	product: { select: { id: true, sizeUnit: true } },
+	itemId: true,
+	// A bathroom product's sizes may read in its own unit (a US bottle in fl oz).
+	item: { select: { bathroomProduct: { select: { sizeUnit: true } } } },
 } as const;
 
-type LoggedVariant = Prisma.BathroomVariantGetPayload<{ select: typeof variantSelect }>;
+type LoggedVariant = Prisma.ItemVariantGetPayload<{ select: typeof variantSelect }>;
 
 /**
- * One line of the log. Moves and state changes are Movement rows; bathroom stock
- * keeps its own records, so a batch bought and the units opened and used up are
+ * One line of the log. Moves are Movement rows; supplies keep their own
+ * records, so a batch bought and the units opened and used up are
  * read from those instead of being copied into the log. A used-up refill is a
  * refill of the product's open bottle.
  */
@@ -39,19 +41,19 @@ export async function getHistory(userId: string, limit: number) {
 	const take = limit + 1;
 	const [movements, batches, opened, finished] = await Promise.all([
 		prisma.movement.findMany({ where: { userId }, orderBy: [{ at: "desc" }, { id: "desc" }], take }),
-		prisma.bathroomBatch.findMany({
+		prisma.itemBatch.findMany({
 			where: { userId },
 			orderBy: [{ acquiredAt: "desc" }, { id: "desc" }],
 			take,
 			select: { id: true, acquiredAt: true, quantity: true, retailer: true, variantId: true, variant: { select: variantSelect } },
 		}),
-		prisma.bathroomUnit.findMany({
+		prisma.itemUnit.findMany({
 			where: { userId, openedAt: { not: null } },
 			orderBy: [{ openedAt: "desc" }, { id: "desc" }],
 			take,
 			select: { id: true, openedAt: true, variantId: true, variant: { select: variantSelect } },
 		}),
-		prisma.bathroomUnit.findMany({
+		prisma.itemUnit.findMany({
 			where: { userId, state: "Gone", endedAt: { not: null } },
 			orderBy: [{ endedAt: "desc" }, { id: "desc" }],
 			take,
@@ -59,13 +61,8 @@ export async function getHistory(userId: string, limit: number) {
 		}),
 	]);
 
-	// Bathroom products appear by their item row, like everything else in the log.
-	const productIds = [...new Set([...batches, ...opened, ...finished].map((b) => b.variant.product.id))];
-	const items = await prisma.item.findMany({
-		where: { userId, OR: [{ id: { in: [...new Set(movements.map((m) => m.itemId))] } }, { bathroomProductId: { in: productIds } }] },
-		include: tileInclude,
-	});
-	const itemOfProduct = new Map(items.flatMap((i) => (i.bathroomProductId ? [[i.bathroomProductId, i.id] as const] : [])));
+	const itemIds = new Set([...movements.map((m) => m.itemId), ...[batches, opened, finished].flat().map((b) => b.variant.itemId)]);
+	const items = await prisma.item.findMany({ where: { userId, id: { in: [...itemIds] } }, include: tileInclude });
 
 	// Units opened or used up together (one tap, one variant) read as one line.
 	const grouped = new Map<string, UnitEvent>();
@@ -73,7 +70,7 @@ export async function getHistory(userId: string, limit: number) {
 		const key = `${kind}:${unit.variantId}:${at.getTime()}`;
 		const seen = grouped.get(key);
 		if (seen) seen.quantity += 1;
-		else grouped.set(key, { kind, id: unit.id, at, itemId: itemOfProduct.get(unit.variant.product.id) ?? "", quantity: 1, variant: unit.variant });
+		else grouped.set(key, { kind, id: unit.id, at, itemId: unit.variant.itemId, quantity: 1, variant: unit.variant });
 	};
 	for (const unit of opened) group("opened", unit, unit.openedAt!);
 	for (const unit of finished) group(unit.variant.isRefill ? "refilled" : "usedUp", unit, unit.endedAt!);
@@ -84,7 +81,7 @@ export async function getHistory(userId: string, limit: number) {
 			kind: "bought" as const,
 			id: b.id,
 			at: b.acquiredAt,
-			itemId: itemOfProduct.get(b.variant.product.id) ?? "",
+			itemId: b.variant.itemId,
 			quantity: b.quantity,
 			variant: b.variant,
 			retailer: b.retailer,

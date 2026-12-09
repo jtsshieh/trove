@@ -12,7 +12,7 @@ import { NATURE } from "./stock-ui";
  * happen in Inventory, which this links to.
  */
 export function StockLine({ product }: { product: BathroomProductWithVariants }) {
-	if (product.nature === "Appliance") return null;
+	if (product.nature === "Durable") return null;
 	const total = (key: "inStock" | "open" | "inUse" | "dirty", refills = false) =>
 		product.variants.reduce((sum, v) => sum + (v.isRefill === refills ? v.stock[key] : 0), 0);
 	const { icon: Icon, state } = NATURE[product.nature];

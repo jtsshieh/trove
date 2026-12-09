@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import type { BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
 import { useMoveBathroomUnits } from "@/app/(app)/bathroom/_data/mutations";
-import { UNPLACED, type PlaceStock } from "@/app/(app)/bathroom/_data/schemas";
+import { UNPLACED, type PlaceStock } from "@/lib/domains/supplies/schemas";
 
 export interface PlaceCount {
 	/** A place id, or UNPLACED. */

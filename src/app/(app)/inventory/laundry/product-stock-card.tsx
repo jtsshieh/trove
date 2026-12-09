@@ -4,7 +4,7 @@ import { useVolumeUnit } from "@/components/volume-unit";
 import { Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { BathroomNature } from "@/generated/prisma/enums";
+import type { ItemNature } from "@/generated/prisma/enums";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -71,7 +71,7 @@ export function ProductStockCard({
 	variantFooter,
 }: {
 	product: BathroomProductWithVariants;
-	nature: BathroomNature;
+	nature: ItemNature;
 	index: number;
 	parts: (variant: BathroomVariantWithStock) => StockPart[];
 	// Extra controls under a variant (the laundry's bulk actions).

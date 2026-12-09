@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import { BathroomNature } from "@/generated/prisma/enums";
+import { ItemNature } from "@/generated/prisma/enums";
 import { getCurrentUserSafe } from "@/lib/auth";
 import { brandLogoSrc } from "@/lib/brand-logos";
 import { prisma } from "@/lib/db.server";
@@ -21,9 +21,9 @@ export const getOrders = cache(async (): Promise<Order[]> => {
 		prisma.electronicOrder.findMany({ where: { electronic: { userId } }, include: { electronic: { include: electronicInclude } } }),
 		prisma.gearOrder.findMany({ where: { gear: { userId } }, include: { gear: { include: gearInclude } } }),
 		prisma.furnitureOrder.findMany({ where: { furniture: { userId } }, include: { furniture: { include: furnitureInclude } } }),
-		prisma.bathroomBatch.findMany({
-			where: { userId, ...purchasedBatch },
-			include: { variant: { include: { product: { include: bathroomProductInclude } } } },
+		prisma.itemBatch.findMany({
+			where: { userId, ...purchasedBatch, variant: { item: { bathroomProductId: { not: null } } } },
+			include: { variant: { include: { item: { include: { bathroomProduct: { include: bathroomProductInclude } } } } } },
 		}),
 		prisma.brand.findMany({ where: { userId, logoKey: { not: null } }, select: { name: true, logoKey: true } }),
 	]);
@@ -44,7 +44,7 @@ export const getOrders = cache(async (): Promise<Order[]> => {
 			listPriceCents: null,
 			currency: b.currency,
 			app: "bathroom" as const,
-			item: b.variant,
+			item: (({ item, ...variant }) => ({ ...variant, product: { ...item.bathroomProduct!, nature: item.nature } }))(b.variant),
 		})),
 	];
 
@@ -103,15 +103,19 @@ export const getOrderGaps = cache(async (): Promise<OrderGaps> => {
 		prisma.electronic.findMany({ where: { ...owned, orders: { none: {} } }, include: electronicInclude, orderBy: { order: "asc" } }),
 		prisma.gear.findMany({ where: { ...owned, orders: { none: {} } }, include: gearInclude, orderBy: { order: "asc" } }),
 		prisma.furniture.findMany({ where: { ...owned, orders: { none: {} } }, include: furnitureInclude, orderBy: { order: "asc" } }),
-		prisma.bathroomProduct.findMany({
-			where: {
-				...owned,
-				variants: { none: { batches: { some: purchasedBatch } } },
-				NOT: { nature: BathroomNature.Consumable, variants: { some: { batches: { some: {} } } } },
-			},
-			include: { ...bathroomProductInclude, variants: { orderBy: { order: "asc" } } },
-			orderBy: { order: "asc" },
-		}),
+		prisma.bathroomProduct
+			.findMany({
+				where: {
+					...owned,
+					item: {
+						variants: { none: { batches: { some: purchasedBatch } } },
+						NOT: { nature: ItemNature.Consumable, variants: { some: { batches: { some: {} } } } },
+					},
+				},
+				include: { ...bathroomProductInclude, item: { select: { nature: true, variants: { orderBy: { order: "asc" } } } } },
+				orderBy: { order: "asc" },
+			})
+			.then((products) => products.map(({ item, ...product }) => ({ ...product, nature: item!.nature, variants: item!.variants }))),
 		prisma.luggage.count({ where: owned }),
 		prisma.container.count({ where: owned }),
 		prisma.document.count({ where: owned }),

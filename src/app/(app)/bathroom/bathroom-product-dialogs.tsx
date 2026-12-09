@@ -6,7 +6,7 @@ import { ImagePlus, Loader2, Plus, Trash, X } from "lucide-react";
 import { Children, FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
+import { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
@@ -42,7 +42,8 @@ import {
 import { bathroomProductsQueryOptions, bathroomTypesQueryOptions } from "./_data/queries";
 import { StockLine } from "./_components/stock-line";
 import { NATURE } from "./_components/stock-ui";
-import { createBathroomProductSchema, editBathroomProductSchema, type EditBathroomVariantInput } from "./_data/schemas";
+import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
+import type { EditVariantInput } from "@/lib/domains/supplies/schemas";
 
 interface VariantDraft {
 	label: string;
@@ -71,7 +72,7 @@ export function CreateBathroomProductDialog({ defaultType }: { defaultType?: str
 			name: "",
 			line: "",
 			scent: "",
-			nature: null as BathroomNature | null,
+			nature: null as ItemNature | null,
 			form: null as BathroomForm | null,
 			notes: "",
 			sizeUnit: null as VolumeUnitKey | null,
@@ -198,7 +199,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 		name: product.name,
 		line: product.line ?? "",
 		scent: product.scent ?? "",
-		nature: product.nature as BathroomNature | null,
+		nature: product.nature as ItemNature | null,
 		form: product.form as BathroomForm | null,
 		notes: product.notes ?? "",
 		type: product.typeName ?? "",
@@ -260,7 +261,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 			<form onSubmit={onSubmit} className="space-y-5">
 				<DialogHeader>
 					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
-					{product.nature === "Appliance" ? <ItemPlaceLine itemId={product.id} /> : <StockLine product={product} />}
+					{product.nature === "Durable" ? <ItemPlaceLine itemId={product.id} /> : <StockLine product={product} />}
 				</DialogHeader>
 				<ProductBody form={form} disabled={isPending} archivable selfId={product.id} />
 				{!!product.accessories?.length && (
@@ -300,7 +301,7 @@ function ProductBody({
 	/** Edit only: offer "Archived" for products the user no longer has. */
 	archivable?: boolean;
 }) {
-	const nature = form.watch("nature") as BathroomNature | null;
+	const nature = form.watch("nature") as ItemNature | null;
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} scan={scan ? BATHROOM_SCAN : undefined} />
@@ -456,14 +457,14 @@ function NatureField({ form, disabled }: { form: AppForm<any>; disabled: boolean
 			render={({ field }) => (
 				<FormItem className="flex flex-col">
 					<FormLabel>Kind</FormLabel>
-					<Segmented<BathroomNature | "">
+					<Segmented<ItemNature | "">
 						label="Kind"
 						value={field.value ?? ""}
 						onValueChange={(value) => !disabled && value && field.onChange(value)}
 						className="flex w-full *:min-w-0 *:flex-1 *:justify-center max-sm:*:px-1 max-sm:[&_svg]:hidden"
-						options={Object.values(BathroomNature).map((value) => {
+						options={Object.values(ItemNature).map((value) => {
 							const Icon = NATURE[value].icon;
-							return { value, label: value, icon: <Icon /> };
+							return { value, label: NATURE[value].label, icon: <Icon /> };
 						})}
 					/>
 					<FormMessage />
@@ -822,7 +823,7 @@ function VariantManagerRow({
 	const editVariant = useEditBathroomVariant();
 	const [label, setLabel] = useState(variant.label ?? "");
 
-	const save = (input: EditBathroomVariantInput) => editVariant.mutate({ id: variant.id, input });
+	const save = (input: EditVariantInput) => editVariant.mutate({ id: variant.id, input });
 
 	const sizeFields = (
 		<>

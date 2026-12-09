@@ -11,5 +11,5 @@ export const gearInclude = itemImagesInclude satisfies Prisma.GearInclude;
 export const furnitureInclude = { ...itemImagesInclude, forPiece: named } as const satisfies Prisma.FurnitureInclude;
 export const bathroomProductInclude = { ...itemImagesInclude, ...logo, forProduct: named } as const satisfies Prisma.BathroomProductInclude;
 
-/** A bathroom batch is a purchase only when it names where it came from; the rest are stock added by hand. */
-export const purchasedBatch = { OR: [{ retailer: { not: null } }, { orderNumber: { not: null } }] } satisfies Prisma.BathroomBatchWhereInput;
+/** A batch is a purchase only when it names where it came from; the rest are stock added by hand. */
+export const purchasedBatch = { OR: [{ retailer: { not: null } }, { orderNumber: { not: null } }] } satisfies Prisma.ItemBatchWhereInput;

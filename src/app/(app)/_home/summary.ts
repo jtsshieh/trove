@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
+import { ItemNature, UnitState } from "@/generated/prisma/enums";
 import { startOfToday } from "date-fns";
 
 import { purchasedBatch } from "@/app/(app)/orders/_data/includes";
@@ -32,19 +32,19 @@ export async function getHomeSummary() {
 		// Consumable variants with nothing left on the shelf, open or sealed, as the
 		// Stock tab counts them: refills stand in for a bottle, and aren't counted
 		// on their own while the product has a bottle to refill.
-		prisma.bathroomVariant.count({
+		prisma.itemVariant.count({
 			where: {
 				isRefill: false,
-				product: {
+				item: {
 					userId,
-					nature: BathroomNature.Consumable,
-					archivedAt: null,
-					variants: { none: { isRefill: true, units: { some: { state: BathroomUnitState.InStock } } } },
+					nature: ItemNature.Consumable,
+					bathroomProduct: { archivedAt: null },
+					variants: { none: { isRefill: true, units: { some: { state: UnitState.InStock } } } },
 				},
-				units: { none: { state: { in: [BathroomUnitState.InStock, BathroomUnitState.Open] } } },
+				units: { none: { state: { in: [UnitState.InStock, UnitState.Open] } } },
 			},
 		}),
-		prisma.bathroomUnit.count({ where: { userId, state: BathroomUnitState.Dirty } }),
+		prisma.itemUnit.count({ where: { userId, state: UnitState.Dirty } }),
 		prisma.electronic.count({ where: { userId } }),
 		prisma.gear.count({ where: { userId } }),
 		// Parts (a desktop, a filter) count with their piece, as Home lists them.
@@ -93,7 +93,7 @@ async function getOrderCounts(userId: string) {
 		prisma.electronicOrder.findMany({ where: { electronic: { userId } }, select }),
 		prisma.gearOrder.findMany({ where: { gear: { userId } }, select }),
 		prisma.furnitureOrder.findMany({ where: { furniture: { userId } }, select }),
-		prisma.bathroomBatch
+		prisma.itemBatch
 			.findMany({ where: { userId, ...purchasedBatch }, select: { ...fields, acquiredAt: true } })
 			.then((batches) => batches.map(({ acquiredAt, ...b }) => ({ ...b, orderedAt: acquiredAt }))),
 	]);

@@ -12,7 +12,7 @@ import type { BoardEntry } from "@/lib/places-board";
 
 /** An item on the board as the same tile its own section shows. */
 export function entryTile(
-	entry: Pick<BoardEntry, "clothing" | "electronic" | "gear" | "furniture" | "luggage" | "container" | "document" | "bathroomProduct">,
+	entry: Pick<BoardEntry, "clothing" | "electronic" | "gear" | "furniture" | "luggage" | "container" | "document" | "bathroomProduct" | "nature" | "variants">,
 ): TileContent {
 	if (entry.clothing) return clothingTileContent(entry.clothing);
 	if (entry.electronic)
@@ -24,7 +24,7 @@ export function entryTile(
 	if (entry.furniture) return furnitureTileContent(entry.furniture);
 	if (entry.luggage) return luggageTileContent(entry.luggage);
 	if (entry.container) return containerTileContent(entry.container);
-	if (entry.bathroomProduct) return bathroomTileContent(entry.bathroomProduct);
+	if (entry.bathroomProduct) return bathroomTileContent({ ...entry.bathroomProduct, nature: entry.nature, variants: entry.variants });
 	return { title: entry.document?.name ?? "Document", subtitle: "Document", fallbackIcon: <FileText strokeWidth={1.8} /> };
 }
 

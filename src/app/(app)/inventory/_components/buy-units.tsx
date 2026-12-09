@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 import type { BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
 import { useAddBathroomBatch } from "@/app/(app)/bathroom/_data/mutations";
-import { UNPLACED } from "@/app/(app)/bathroom/_data/schemas";
+import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
 const QUICK = [1, 2, 3, 6, 12];
 const LAST_PLACE = "trove:bathroom-buy-place";

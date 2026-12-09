@@ -5,9 +5,9 @@ import { Plug, SprayCan, WashingMachine, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 
-import type { BathroomNature } from "@/generated/prisma/enums";
+import type { ItemNature } from "@/generated/prisma/enums";
 
-import type { VariantStock } from "../_data/schemas";
+import type { VariantStock } from "@/lib/domains/supplies/schemas";
 
 import { imageSrc } from "@/lib/images";
 import { INSTANT, POP } from "@/lib/motion";
@@ -16,21 +16,22 @@ import { cn } from "@/lib/utils";
 
 /** Each nature's icon and name, and the Inventory tab that keeps its state. */
 export const NATURE: Record<
-	BathroomNature,
-	{ icon: LucideIcon; plural: string; state: { label: string; href: "/inventory" | "/inventory/laundry" } }
+	ItemNature,
+	{ icon: LucideIcon; label: string; plural: string; state: { label: string; href: "/inventory" | "/inventory/laundry" } }
 > = {
 	// Consumables are started and finished on the board, under the place they're kept.
-	Consumable: { icon: SprayCan, plural: "Consumables", state: { label: "On the board", href: "/inventory" } },
-	// Appliances are placed and checked out on the board, like any other thing.
-	Appliance: { icon: Plug, plural: "Appliances", state: { label: "On the board", href: "/inventory" } },
-	Launderable: { icon: WashingMachine, plural: "Launderables", state: { label: "Laundry", href: "/inventory/laundry" } },
+	Consumable: { icon: SprayCan, label: "Consumable", plural: "Consumables", state: { label: "On the board", href: "/inventory" } },
+	// A durable bathroom thing is an appliance (a toothbrush, a razor), placed and
+	// checked out on the board like any other thing.
+	Durable: { icon: Plug, label: "Appliance", plural: "Appliances", state: { label: "On the board", href: "/inventory" } },
+	Launderable: { icon: WashingMachine, label: "Launderable", plural: "Launderables", state: { label: "Laundry", href: "/inventory/laundry" } },
 };
 
 /**
  * A product's picture: its photo when it has one, otherwise an accent-tinted tile
  * carrying the icon of its nature, so a shelf without photos still reads as color.
  */
-export function ProductGlyph({ nature, imageKey, name, className }: { nature: BathroomNature; imageKey?: string | null; name: string; className?: string }) {
+export function ProductGlyph({ nature, imageKey, name, className }: { nature: ItemNature; imageKey?: string | null; name: string; className?: string }) {
 	const Icon = NATURE[nature].icon;
 	if (imageKey) {
 		return (
@@ -142,7 +143,7 @@ export function StepperTrack({ children, className }: { children: ReactNode; cla
 }
 
 /** The empty shelf: the nature's glyph, a title, and the way to fill it. */
-export function ShelfEmpty({ nature, title, action }: { nature: BathroomNature; title: string; action?: ReactNode }) {
+export function ShelfEmpty({ nature, title, action }: { nature: ItemNature; title: string; action?: ReactNode }) {
 	const Icon = NATURE[nature].icon;
 	return (
 		<div className="animate-rise flex flex-col items-center justify-center gap-3 rounded-[18px] border border-dashed border-[color-mix(in_oklch,var(--brand)_30%,transparent)] px-6 py-16 text-center">

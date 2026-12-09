@@ -1,33 +1,31 @@
-import type { BathroomBatch, BathroomProduct, BathroomType, BathroomVariant, Prisma } from "@/generated/prisma/client";
+import type { BathroomProduct, BathroomType, ItemBatch, ItemNature, ItemUnit, ItemVariant, Trip } from "@/generated/prisma/client";
 import { api } from "@/lib/api/client";
 
+import type { BathroomScanSuggestion, CreateBathroomProductInput, CreateBathroomTypeInput, EditBathroomProductInput, EditBathroomTypeInput } from "./schemas";
 import type {
-	AddBathroomBatchInput,
-	BathroomScanSuggestion,
-	BulkMarkBathroomUnitsInput,
-	CreateBathroomProductInput,
-	CreateBathroomTypeInput,
-	CreateBathroomVariantInput,
-	EditBathroomProductInput,
-	EditBathroomTypeInput,
-	EditBathroomVariantInput,
-	FinishBathroomUnitInput,
-	MoveBathroomUnitsInput,
-	OpenBathroomUnitInput,
-	RefillBathroomUnitInput,
-	UseOneBathroomVariantInput,
+	AddBatchInput,
+	BulkMarkUnitsInput,
+	CreateVariantInput,
+	EditVariantInput,
+	FinishUnitInput,
+	MoveUnitsInput,
+	OpenUnitInput,
+	RefillUnitInput,
+	UseOneInput,
 	VariantStock,
-} from "./schemas";
+} from "@/lib/domains/supplies/schemas";
 import type { WithImages } from "@/lib/item-images";
 
 /** A variant carrying the per-variant on-hand/state breakdown the fetcher computes. */
-export type BathroomVariantWithStock = BathroomVariant & {
+export type BathroomVariantWithStock = ItemVariant & {
 	stock: VariantStock;
 };
 
 /** A catalog product with its ordered variants (each with stock). */
 export type BathroomProductWithVariants = BathroomProduct &
 	WithImages & {
+		/** How it's tracked, from its item. */
+		nature: ItemNature;
 		variants: BathroomVariantWithStock[];
 		/** What it goes with, and what goes with it. */
 		forProduct?: LinkedProduct | null;
@@ -38,9 +36,10 @@ export type BathroomProductWithVariants = BathroomProduct &
 export type LinkedProduct = Pick<BathroomProduct, "id" | "name" | "line" | "scent" | "brandName">;
 
 /** A unit with its variant + product, and the trip it's out on (for Inventory's Out tab). */
-export type BathroomUnitWithProduct = Prisma.BathroomUnitGetPayload<{
-	include: { variant: { include: { product: true } }; trip: { select: { name: true; end: true } } };
-}>;
+export type BathroomUnitWithProduct = ItemUnit & {
+	variant: ItemVariant & { product: BathroomProduct & { nature: ItemNature } };
+	trip: Pick<Trip, "name" | "end"> | null;
+};
 
 /** Client-side fetch functions for the bathroom resources. */
 
@@ -62,43 +61,39 @@ export const scanBathroomImage = (imageKey: string) => api.post<{ suggestion: Ba
 
 export const reorderBathroomProduct = (id: string, order: string) => api.patch<{ ok: true }>(`/api/bathroom-products/${id}/order`, { order });
 
-export const addBathroomVariant = (productId: string, input: CreateBathroomVariantInput) =>
-	api.post<BathroomVariant>(`/api/bathroom-products/${productId}/variants`, input);
+export const addBathroomVariant = (productId: string, input: CreateVariantInput) =>
+	api.post<ItemVariant>(`/api/bathroom-products/${productId}/variants`, input);
 
-export const editBathroomVariant = (id: string, input: EditBathroomVariantInput) => api.patch<BathroomVariant>(`/api/bathroom-variants/${id}`, input);
+export const editBathroomVariant = (id: string, input: EditVariantInput) => api.patch<ItemVariant>(`/api/variants/${id}`, input);
 
-export const deleteBathroomVariant = (id: string) => api.del<{ ok: true }>(`/api/bathroom-variants/${id}`);
+export const deleteBathroomVariant = (id: string) => api.del<{ ok: true }>(`/api/variants/${id}`);
 
-export const reorderBathroomVariant = (id: string, order: string) => api.patch<{ ok: true }>(`/api/bathroom-variants/${id}/order`, { order });
+export const reorderBathroomVariant = (id: string, order: string) => api.patch<{ ok: true }>(`/api/variants/${id}/order`, { order });
 
-export const addBathroomBatch = (variantId: string, input: AddBathroomBatchInput) =>
-	api.post<BathroomBatch>(`/api/bathroom-variants/${variantId}/batches`, input);
+export const addBathroomBatch = (variantId: string, input: AddBatchInput) => api.post<ItemBatch>(`/api/variants/${variantId}/batches`, input);
 
 /** Retire one on-hand unit of a variant ("use one"), from one place when given. */
-export const useOneBathroomVariant = (variantId: string, input: UseOneBathroomVariantInput = {}) =>
-	api.post<{ id: string }>(`/api/bathroom-variants/${variantId}/use`, input);
+export const useOneBathroomVariant = (variantId: string, input: UseOneInput = {}) => api.post<{ id: string }>(`/api/variants/${variantId}/use`, input);
 
 /** Open a sealed unit at a place, brought from another place when `fromPlaceId` is given. */
-export const openBathroomUnit = (variantId: string, input: OpenBathroomUnitInput) =>
-	api.post<{ unitId: string; sealedLeft: number }>(`/api/bathroom-variants/${variantId}/open`, input);
+export const openBathroomUnit = (variantId: string, input: OpenUnitInput) =>
+	api.post<{ unitId: string; sealedLeft: number }>(`/api/variants/${variantId}/open`, input);
 
 /** Finish the open unit at a place; the next sealed one there opens. */
-export const finishBathroomUnit = (variantId: string, input: FinishBathroomUnitInput) =>
-	api.post<{ openedNext: boolean; stillOpen: number; sealedLeft: number }>(`/api/bathroom-variants/${variantId}/finish`, input);
+export const finishBathroomUnit = (variantId: string, input: FinishUnitInput) =>
+	api.post<{ openedNext: boolean; stillOpen: number; sealedLeft: number }>(`/api/variants/${variantId}/finish`, input);
 
 /** Refill the open bottle at a place from one of the product's refills. */
-export const refillBathroomUnit = (variantId: string, input: RefillBathroomUnitInput) =>
-	api.post<{ refillsLeft: number }>(`/api/bathroom-variants/${variantId}/refill`, input);
+export const refillBathroomUnit = (variantId: string, input: RefillUnitInput) => api.post<{ refillsLeft: number }>(`/api/variants/${variantId}/refill`, input);
 
 /** Move several launderable units of a variant to a target state at once. */
-export const bulkMarkBathroomUnits = (variantId: string, input: BulkMarkBathroomUnitsInput) =>
-	api.post<{ updated: number }>(`/api/bathroom-variants/${variantId}/bulk-mark`, input);
+export const bulkMarkBathroomUnits = (variantId: string, input: BulkMarkUnitsInput) =>
+	api.post<{ updated: number }>(`/api/variants/${variantId}/bulk-mark`, input);
 
 /** Move on-hand units of a variant from one place to another. */
-export const moveBathroomUnits = (variantId: string, input: MoveBathroomUnitsInput) =>
-	api.post<{ updated: number }>(`/api/bathroom-variants/${variantId}/move`, input);
+export const moveBathroomUnits = (variantId: string, input: MoveUnitsInput) => api.post<{ updated: number }>(`/api/variants/${variantId}/move`, input);
 
-export const checkInBathroomUnit = (id: string) => api.post<{ id: string }>(`/api/bathroom-units/${id}/check-in`, {});
+export const checkInBathroomUnit = (id: string) => api.post<{ id: string }>(`/api/units/${id}/check-in`, {});
 
 export const createBathroomType = (input: CreateBathroomTypeInput) => api.post<BathroomType>("/api/bathroom-types", input);
 

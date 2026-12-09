@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Brand, BathroomType } from "@/generated/prisma/client";
-import { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
+import { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 import { AlertCircle, Check, CheckCircle2, ImageOff, Layers, Loader2, Pencil, ScanLine, Sparkles, Upload, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { removeImageBackground, uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
+import { NATURE } from "./_components/stock-ui";
 import { createBathroomProduct, scanBathroomImage } from "./_data/api";
 import { bathroomKeys, bathroomTypesQueryOptions } from "./_data/queries";
 
@@ -50,7 +51,7 @@ interface Draft {
 	/** Read from the photo, kept as scanned (edit them on the product afterward). */
 	line: string;
 	scent: string;
-	nature: BathroomNature | "";
+	nature: ItemNature | "";
 	form: BathroomForm | "";
 	type: string;
 	brand: string;
@@ -67,7 +68,7 @@ function applySuggestion(suggestion: Record<string, unknown> | null | undefined)
 		if (typeof suggestion.name === "string") d.name = suggestion.name;
 		if (typeof suggestion.line === "string") d.line = suggestion.line;
 		if (typeof suggestion.scent === "string") d.scent = suggestion.scent;
-		if (suggestion.nature === "Consumable" || suggestion.nature === "Appliance" || suggestion.nature === "Launderable") {
+		if (suggestion.nature === "Consumable" || suggestion.nature === "Durable" || suggestion.nature === "Launderable") {
 			d.nature = suggestion.nature;
 		}
 		if (
@@ -323,7 +324,7 @@ export function BulkAddBathroomDialog() {
 			// retry, mirroring the clothing batch's per-row failure semantics.
 			const results = await Promise.all(
 				prepared.map(async ({ item: i, imageKey }) => {
-					const nature = i.draft.nature as BathroomNature;
+					const nature = i.draft.nature as ItemNature;
 					try {
 						await createBathroomProduct({
 							name: i.draft.name.trim(),
@@ -766,7 +767,7 @@ function DraftRow({
 	);
 }
 
-function DraftNatureSelect({ value, disabled, onChange }: { value: BathroomNature | ""; disabled: boolean; onChange: (value: BathroomNature | "") => void }) {
+function DraftNatureSelect({ value, disabled, onChange }: { value: ItemNature | ""; disabled: boolean; onChange: (value: ItemNature | "") => void }) {
 	const id = useId();
 	return (
 		<div className="flex flex-col gap-1">
@@ -775,17 +776,17 @@ function DraftNatureSelect({ value, disabled, onChange }: { value: BathroomNatur
 			</Label>
 			<Select
 				value={value || null}
-				onValueChange={(v) => onChange((v as BathroomNature) ?? "")}
+				onValueChange={(v) => onChange((v as ItemNature) ?? "")}
 				disabled={disabled}
-				items={Object.keys(BathroomNature).map((v) => ({ value: v, label: v }))}
+				items={Object.values(ItemNature).map((v) => ({ value: v, label: NATURE[v].label }))}
 			>
 				<SelectTrigger id={id} size="sm" data-testid="bulk-nature">
 					<SelectValue placeholder="Nature" />
 				</SelectTrigger>
 				<SelectContent>
-					{Object.keys(BathroomNature).map((option) => (
+					{Object.values(ItemNature).map((option) => (
 						<SelectItem key={option} value={option}>
-							{option}
+							{NATURE[option].label}
 						</SelectItem>
 					))}
 				</SelectContent>

@@ -13,12 +13,22 @@ enum ItemDomain {
   Furniture
 }
 
+/// How an item is tracked. Durable: whole units held at places. Consumable: used
+/// up and bought again, tracked per unit (sealed, open, gone) by size and batch.
+/// Launderable: reused, each unit clean or dirty (towels).
+enum ItemNature {
+  Durable
+  Consumable
+  Launderable
+}
+
 /// One row per item in any section, so places and orders can point at any of
 /// them. Database triggers add the row whenever a section adds an item, and
 /// deleting the item deletes it.
 model Item {
   id     String     @id @default(cuid())
   domain ItemDomain
+  nature ItemNature @default(Durable)
 
   clothingId        String?          @unique @map("clothing_id")
   clothing          Clothing?        @relation(fields: [clothingId], references: [id], onDelete: Cascade)
@@ -42,6 +52,8 @@ model Item {
 
   holdings  Holding[]
   movements Movement[]
+  // Sizes, purchases and units, for consumables and launderables.
+  variants  ItemVariant[]
 
   @@index([userId])
   @@map("items")
@@ -53,7 +65,7 @@ enum HoldingState {
 }
 
 /// How many of an item are at a place, in one state: "4 stored at the Dorm".
-/// Bathroom toiletries and towels are tracked per unit instead (BathroomUnit).
+/// Consumables and launderables are tracked per unit instead (ItemUnit).
 /// An item's units not covered by any holding are unsorted.
 model Holding {
   id String @id @default(cuid())

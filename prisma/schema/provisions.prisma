@@ -78,8 +78,8 @@ model EssentialProvision {
   // (enforced by a DB CHECK + the service layer).
   kind EssentialKind
 
-  bathroomVariantId String?          @map("bathroom_variant_id")
-  bathroomVariant   BathroomVariant? @relation(fields: [bathroomVariantId], references: [id], onDelete: Cascade)
+  variantId String?      @map("variant_id")
+  variant   ItemVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   electronicId String?     @map("electronic_id")
   electronic   Electronic? @relation(fields: [electronicId], references: [id], onDelete: Cascade)
@@ -90,9 +90,9 @@ model EssentialProvision {
   gearId String? @map("gear_id")
   gear   Gear?   @relation(fields: [gearId], references: [id], onDelete: Cascade)
 
-  // The bathroom unit checked out for this trip at the packing stage (optional).
-  bathroomUnitId String?       @map("bathroom_unit_id")
-  bathroomUnit   BathroomUnit? @relation(fields: [bathroomUnitId], references: [id], onDelete: SetNull)
+  // The unit checked out for this trip at the packing stage (optional).
+  unitId String?   @map("unit_id")
+  unit   ItemUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
 
   containerProvisionId String?             @map("container_provision_id")
   containerProvision   ContainerProvision? @relation(fields: [containerProvisionId], references: [id], onDelete: Cascade)

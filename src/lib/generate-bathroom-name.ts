@@ -1,4 +1,4 @@
-import type { BathroomProduct, BathroomVariant } from "@/generated/prisma/client";
+import type { BathroomProduct, ItemVariant } from "@/generated/prisma/client";
 
 import { formatVolume, type VolumeUnitKey } from "./units";
 
@@ -13,7 +13,7 @@ export function generateBathroomName({ brandName, line, name, scent }: Named) {
 	return [brandName, line, scent, name].filter(Boolean).join(" ");
 }
 
-type Sized = Pick<BathroomVariant, "capacityMl" | "weightG" | "count">;
+type Sized = Pick<ItemVariant, "capacityMl" | "weightG" | "count">;
 
 const G_PER_OZ = 28.3495;
 const trim = (n: number, decimals: number) => parseFloat(n.toFixed(decimals)).toString();
@@ -31,7 +31,7 @@ export function variantSize({ capacityMl, weightG, count }: Sized, unit: VolumeU
 }
 
 /** "Travel · 100 mL", without repeating a size the label already spells out. */
-export function variantLabel(variant: Sized & Pick<BathroomVariant, "label">, unit: VolumeUnitKey = "Milliliters"): string | null {
+export function variantLabel(variant: Sized & Pick<ItemVariant, "label">, unit: VolumeUnitKey = "Milliliters"): string | null {
 	const size = variantSize(variant, unit);
 	const label = variant.label?.trim() || null;
 	if (!label) return size;

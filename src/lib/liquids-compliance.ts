@@ -2,7 +2,7 @@
 // appliances, launderables, non-liquid forms, and non-carry-on bags are exempt.
 // Type-only prisma imports keep this module runtime-pure (easy to unit-test).
 
-import type { BathroomForm, BathroomNature } from "@/generated/prisma/enums";
+import type { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
 import { QUART_BAG_ML, TSA_CONTAINER_LIMIT_ML, formatVolume } from "./units";
 
@@ -15,7 +15,7 @@ export function isLiquidForm(form: BathroomForm | null | undefined): boolean {
 export interface ComplianceItem {
 	id: string;
 	name: string;
-	nature: BathroomNature;
+	nature: ItemNature;
 	form: BathroomForm | null;
 	capacityMl: number | null;
 }

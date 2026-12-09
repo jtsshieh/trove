@@ -14,8 +14,8 @@ model User {
   clothingTypes ClothingType[]
 
   bathroomProducts BathroomProduct[]
-  bathroomBatches  BathroomBatch[]
-  bathroomUnits    BathroomUnit[]
+  itemBatches      ItemBatch[]
+  itemUnits        ItemUnit[]
   bathroomTypes    BathroomType[]
 
   electronics Electronic[]

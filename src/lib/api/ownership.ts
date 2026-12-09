@@ -133,10 +133,10 @@ export async function ownedEssentialItemPicks<P extends EssentialItemPick>(userI
 
 	const [variants, electronics, documents, gear] = await Promise.all([
 		byKind.Bathroom.size
-			? prisma.bathroomVariant.findMany({
+			? prisma.itemVariant.findMany({
 					where: {
 						id: { in: [...byKind.Bathroom] },
-						product: { userId },
+						item: { userId },
 					},
 					select: { id: true },
 				})

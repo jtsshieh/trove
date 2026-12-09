@@ -100,6 +100,7 @@ export function PlacesBoard() {
 	// Other tabs link straight to a place (Stock's "Home 2 stored").
 	const linked = useSearchParams().get("place");
 	const [view, setViewState] = useState<View>(() => {
+		if (linked === "unplaced") return { kind: "unplaced" };
 		const first = paths.find((p) => p.id === linked) ?? paths[0];
 		return first ? { kind: "place", placeId: first.id } : { kind: "unplaced" };
 	});

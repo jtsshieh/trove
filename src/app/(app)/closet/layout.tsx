@@ -1,4 +1,4 @@
-import { Box, Layers, Shirt } from "lucide-react";
+import { Layers, Shirt } from "lucide-react";
 import { PropsWithChildren } from "react";
 
 import { AppShell } from "@/components/app-shell/app-shell";
@@ -21,11 +21,6 @@ export default async function ClosetLayout({ children }: PropsWithChildren) {
 					name: "Outfits",
 					href: "/closet/outfits",
 					icon: <Layers className="size-4" />,
-				},
-				{
-					name: "Packing Gear",
-					href: "/closet/packing-gear",
-					icon: <Box className="size-4" />,
 				},
 			]}
 		>

@@ -1,13 +1,13 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import type { Brand, ClothingOrder, ClothingType } from "@/generated/prisma/client";
 import type { ClothingCategory } from "@/generated/prisma/enums";
 import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
-import React, { FormEvent, useEffect, useId, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -21,10 +21,11 @@ import { createClothingSchema, editClothingSchema } from "./_data/schemas";
 import { colors, swatchFor } from "./constants";
 import { ColorPicker } from "@/components/color-picker";
 import { SizePicker } from "@/components/size-picker";
-import { OrdersField, type OrderDraft } from "@/components/orders-field";
+import { orderedPieces, ItemOrders, type CountWord, type OrderDraft } from "@/components/orders-field";
 import { DEFAULT_SIZE_SYSTEM, hasOwnInseam } from "@/lib/sizes";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import type { ClothingWithImages, ItemImageInput } from "@/lib/item-images";
+import { ArchivedFormField } from "@/components/places/place-fields";
 
 /** "Scan a photo" in the create dialog: the LLM reads the piece's type, brand and color. */
 const CLOTHING_SCAN: PhotoScan = {
@@ -58,7 +59,7 @@ export function CreateClothingDialog({ brands, types, render }: CreateClothingDi
 			inseam: null as number | null,
 			notes: "" as string | null,
 			acquiredAt: null as Date | null,
-			inStorage: false as boolean | undefined,
+			archived: undefined as boolean | undefined,
 			orders: [] as OrderDraft[],
 			brandLine: undefined as string | undefined,
 			modifier: undefined as string | undefined,
@@ -148,12 +149,13 @@ export function EditClothingDialog({
 		inseam: (clothing?.inseam ?? null) as number | null,
 		notes: (clothing?.notes ?? "") as string | null,
 		acquiredAt: (clothing?.acquiredAt ?? null) as Date | null,
-		inStorage: (clothing?.inStorage ?? false) as boolean | undefined,
-		orders: (clothing?.orders ?? []).map(({ retailer, orderNumber, orderedAt, quantity, unitPriceCents, listPriceCents, currency }) => ({
+		archived: !!clothing?.archivedAt as boolean | undefined,
+		orders: (clothing?.orders ?? []).map(({ retailer, orderNumber, orderedAt, quantity, packSize, unitPriceCents, listPriceCents, currency }) => ({
 			retailer,
 			orderNumber,
 			orderedAt,
 			quantity,
+			packSize,
 			unitPriceCents,
 			listPriceCents,
 			currency,
@@ -174,7 +176,8 @@ export function EditClothingDialog({
 	const onSubmit = form.handleSubmit(async (data) => {
 		if (!clothing) return;
 		try {
-			await editClothing.mutateAsync({ id: clothing.id, input: data });
+			// Orders are managed in the Orders app; saving the item leaves them be.
+			await editClothing.mutateAsync({ id: clothing.id, input: { ...data, orders: undefined } });
 			onOpenChange(false);
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
@@ -200,8 +203,17 @@ export function EditClothingDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit piece</span>
 							<DialogTitle>{clothing ? generateClothingName(clothing) : "Edit clothing"}</DialogTitle>
+							<ItemPlaceLine itemId={clothing?.id} />
 						</DialogHeader>
 						<ClothingBody form={form} brands={brands} types={types} disabled={isPending} />
+						{clothing && (
+							<ItemOrders
+								orders={clothing.orders ?? []}
+								app="closet"
+								itemId={clothing.id}
+								unit={/sock/i.test(clothing.typeName ?? "") ? { one: "pair", many: "pairs" } : undefined}
+							/>
+						)}
 						<DialogFooter className="sm:justify-between">
 							{clothing && <DeleteClothingDialog clothing={clothing} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -243,9 +255,12 @@ function ClothingBody({
 
 /** The shared type/brand/color/brandLine/modifier/quantity fields. */
 function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>; brands: Brand[]; types: ClothingType[]; disabled: boolean }) {
-	const storageId = useId();
 	const typeNames = types.map((t) => t.name);
 	const typeName = form.watch("type") as string | null;
+	// Socks come in pairs; everything else is counted in pieces.
+	const unit: CountWord = /sock/i.test(typeName ?? "") ? { one: "pair", many: "pairs" } : { one: "piece", many: "pieces" };
+	const ordered = orderedPieces((form.watch("orders") as OrderDraft[] | undefined) ?? []);
+	const quantity = form.watch("quantity") as number | undefined;
 	const typeRow = types.find((t) => t.name === typeName);
 	const sizeSystem = typeRow?.sizeSystem ?? DEFAULT_SIZE_SYSTEM;
 	// A type typed in (not saved yet) has no row, only the category picked for it.
@@ -343,6 +358,15 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 							value={field.value ?? ""}
 							onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
 						/>
+						{ordered > 0 && ordered !== quantity && (
+							// What's on hand can differ from what was bought (pairs worn out, given away).
+							<p className="text-meta text-muted-foreground" data-testid="ordered-hint">
+								{ordered} {ordered === 1 ? unit.one : unit.many} ordered.{" "}
+								<button type="button" disabled={disabled} className="text-brand font-medium hover:underline" onClick={() => field.onChange(ordered)}>
+									Use {ordered}
+								</button>
+							</p>
+						)}
 						<FormMessage />
 					</FormItem>
 				)}
@@ -420,42 +444,7 @@ function ClothingFields({ form, brands, types, disabled }: { form: AppForm<any>;
 					</FormItem>
 				)}
 			/>
-			<FormField
-				control={form.control}
-				name="inStorage"
-				render={({ field }) => (
-					<FormItem className="col-span-2 flex flex-row items-start gap-2.5">
-						<Checkbox id={storageId} disabled={disabled} checked={!!field.value} onCheckedChange={(c) => field.onChange(c === true)} className="mt-0.5" />
-						<label htmlFor={storageId} className="flex flex-col gap-0.5">
-							<span className="text-sm font-medium">In long-term storage</span>
-							<span className="text-meta text-muted-foreground">Kept in your closet, but left out when you pack for a trip.</span>
-						</label>
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
-				name="orders"
-				render={({ field }) => (
-					<FormItem className="col-span-2 flex flex-col">
-						<FormLabel>Orders</FormLabel>
-						<OrdersField
-							disabled={disabled}
-							value={(field.value ?? []) as OrderDraft[]}
-							onChange={(orders) => {
-								field.onChange(orders);
-								// The first order dates the piece unless a date was set by hand.
-								const first = orders
-									.map((o) => o.orderedAt)
-									.filter((d): d is Date => !!d)
-									.sort((a, b) => +a - +b)[0];
-								if (first && !form.getValues().acquiredAt) form.setValue("acquiredAt", first);
-							}}
-						/>
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
+			<ArchivedFormField form={form} disabled={disabled} className="col-span-2" />
 		</div>
 	);
 }

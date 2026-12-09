@@ -8,6 +8,9 @@ import { toast } from "sonner";
 import { PieceThumb } from "@/app/(app)/closet/clothing/_components/piece-thumb";
 import type { ClothingTypeWithClothes } from "@/app/(app)/closet/clothing/_data/api";
 import { FilterChips } from "@/components/filter-chips";
+import { Tile } from "@/components/tile";
+import { TileStyle } from "@/generated/prisma/enums";
+import { clothingTileContent } from "@/lib/clothing-tile";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -241,7 +244,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 												{group.name}
 												{categoryOf.get(group.name) && <span className="text-brand-ink/70 tabular-nums">{group.pieces.length}</span>}
 											</h3>
-											<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100px,calc(33%-6px)),1fr))] gap-2">
+											<div className="flex flex-wrap gap-2">
 												{group.pieces.map((piece) => {
 													const position = selectedIds.indexOf(piece.id);
 													const on = position !== -1;
@@ -256,17 +259,15 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 															data-name={label}
 															onClick={() => toggle(piece.id)}
 															disabled={pending}
-															className={cn(
-																"group/pick relative flex flex-col overflow-hidden rounded-lg bg-card text-left outline-none select-none",
-																"shadow-(--shadow-card) transition-[box-shadow,transform] duration-(--dur-fast) ease-(--ease-out) hover-hover:hover:-translate-y-px hover-hover:hover:shadow-(--shadow-card-hover) focus-visible:shadow-[var(--shadow-card),var(--focus-ring)] active:scale-[0.97]",
-																on &&
-																	"shadow-[0_0_0_2px_var(--brand),var(--shadow-card)] hover-hover:hover:shadow-[0_0_0_2px_var(--brand),var(--shadow-card-hover)]",
-															)}
+															className="relative rounded-[0.875rem] text-left outline-none focus-visible:shadow-(--focus-ring)"
 														>
-															<PieceThumb imageKey={primaryImageKey(piece)} color={piece.color} hex={piece.colorHex} className="aspect-square w-full" />
-															<span className={cn("line-clamp-2 px-1.5 py-1.5 text-meta leading-tight", on ? "text-brand-ink" : "text-foreground")}>
-																{label}
-															</span>
+															{/* The wardrobe's own tile, so names read the same here as in Clothing; the ring marks it picked. */}
+															<Tile
+																content={clothingTileContent(piece)}
+																variant={TileStyle.Cards}
+																isDropTarget={on}
+																className="cursor-pointer active:cursor-pointer"
+															/>
 															<AnimatePresence>
 																{on && (
 																	<motion.span
@@ -275,7 +276,7 @@ export function OutfitEditorDialog({ open, onOpenChange, outfit, wardrobe, onDel
 																		animate={{ scale: 1, opacity: 1 }}
 																		exit={{ scale: 0.3, opacity: 0 }}
 																		transition={reduce ? INSTANT : POP}
-																		className="raised-accent absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full text-[11px] font-semibold text-primary-foreground tabular-nums"
+																		className="raised-accent absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full text-[11px] font-semibold text-primary-foreground tabular-nums"
 																	>
 																		{position + 1}
 																	</motion.span>

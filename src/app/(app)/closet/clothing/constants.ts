@@ -27,6 +27,9 @@ export const colors = [
 
 /** A paint chip for each color name, so a piece without a photo still shows its color. */
 const swatches: Record<string, string> = {
+	// Away's Coast: a muted blue-gray.
+	coast: "oklch(0.6 0.035 235)",
+	"coast blue": "oklch(0.6 0.035 235)",
 	black: "oklch(0.24 0.005 270)",
 	gray: "oklch(0.62 0.006 270)",
 	"light gray": "oklch(0.82 0.004 270)",

@@ -8,6 +8,7 @@ import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-image
 import { prisma } from "@/lib/db.server";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { defaultSizeSystemFor } from "@/lib/sizes";
+import { itemArchiveData } from "@/lib/domains/places/service";
 import { getObject } from "@/lib/storage.server";
 
 import { colors } from "../constants";
@@ -59,6 +60,7 @@ function orderData(o: ClothingOrderInput) {
 		orderNumber: o.orderNumber || null,
 		orderedAt: o.orderedAt ?? null,
 		quantity: o.quantity,
+		packSize: o.packSize ?? 1,
 		unitPriceCents: o.unitPriceCents ?? null,
 		listPriceCents: o.listPriceCents ?? null,
 		currency: o.currency ?? "USD",
@@ -76,9 +78,8 @@ async function nextClothingOrder(userId: string): Promise<string> {
 }
 
 /** Persists one clothing row for `userId`, upserting its brand/type. */
-function persistClothing(userId: string, input: CreateClothingInput, order: string) {
-	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, inStorage, modifier, quantity, type, typeCategory, brand, images, orders } =
-		input;
+async function persistClothing(userId: string, input: CreateClothingInput, order: string) {
+	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, modifier, quantity, type, typeCategory, brand, images, orders } = input;
 	return prisma.clothing.create({
 		data: {
 			// Denormalized display strings + the id relations (kept in sync).
@@ -92,7 +93,7 @@ function persistClothing(userId: string, input: CreateClothingInput, order: stri
 			inseam: inseam ?? null,
 			notes: notes || null,
 			acquiredAt: acquiredAt ?? null,
-			inStorage: inStorage ?? false,
+			...itemArchiveData(input),
 			modifier,
 			quantity: quantity ?? 1,
 			images: imagesCreate(images),
@@ -174,8 +175,7 @@ export async function createClothingBatch(userId: string, items: CreateClothingI
 
 export async function editClothing(userId: string, id: string, input: EditClothingInput) {
 	const clothing = await requireClothing(userId, id);
-	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, inStorage, modifier, quantity, type, typeCategory, brand, images, orders } =
-		input;
+	const { brandLine, color, colorName, colorHex, size, inseam, notes, acquiredAt, modifier, quantity, type, typeCategory, brand, images, orders } = input;
 
 	const payload = {
 		brandLine,
@@ -187,7 +187,7 @@ export async function editClothing(userId: string, id: string, input: EditClothi
 		inseam,
 		notes: notes === undefined ? undefined : notes || null,
 		acquiredAt,
-		inStorage,
+		...itemArchiveData(input, clothing),
 		modifier,
 		quantity,
 	};

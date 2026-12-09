@@ -1,14 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Shirt } from "lucide-react";
+import { Palette, Shapes, Shirt, Tag } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import type { Brand, ClothingType } from "@/generated/prisma/client";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
-import { FilterChips } from "@/components/filter-chips";
+import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { Tile, TileBadge, useTileListClass } from "@/components/tile";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +23,9 @@ import { CreateClothingDialog, EditClothingDialog } from "./clothing-dialogs";
 import { reorderClothing } from "./_data/api";
 import { wardrobeKeys } from "./_data/queries";
 import type { ClothingWithImages } from "@/lib/item-images";
+import { useLinkedItem } from "@/lib/use-linked-item";
+import { PlaceBadge } from "@/components/places/place-filter";
+import { swatchFor } from "./constants";
 
 /** A wardrobe piece: its photos and its brand's mark, for the tile. */
 type WardrobePiece = ClothingWithImages & { brand?: { logoKey: string | null } | null };
@@ -31,8 +34,6 @@ interface WardrobeListProps {
 	brands: Brand[];
 	types: (ClothingType & { clothes: ClothingWithImages[] })[];
 }
-
-const ALL_TYPES = "__all";
 
 const wardrobeZone = (typeName: string): Zone => ({
 	kind: "wardrobe",
@@ -79,34 +80,41 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		[invalidateBoard],
 	);
 
+	// Filters: type, color, brand and place, added from the Filter menu and shown
+	// as chips. Archived pieces stay hidden unless the Place filter asks for them.
+	const allClothes = useMemo(() => types.flatMap((t) => t.clothes), [types]);
+	const fields = useMemo<FilterField<ClothingWithImages>[]>(
+		() => [
+			{ key: "type", label: "Type", icon: <Shapes />, value: (c) => c.typeName, order: types.map((t) => t.name) },
+			{ key: "color", label: "Color", icon: <Palette />, value: (c) => c.color, swatch: (v) => swatchFor(v) },
+			{ key: "brand", label: "Brand", icon: <Tag />, value: (c) => c.brandName },
+		],
+		[types],
+	);
+	const { visible, control: filterControl } = useItemFilters(allClothes, fields, "-mb-4");
+	const placedTypes = useMemo(() => {
+		const shown = new Set(visible.map((c) => c.id));
+		return types.map((t) => ({ ...t, clothes: t.clothes.filter((c) => shown.has(c.id)) }));
+	}, [types, visible]);
+
 	const { groups, props } = useDragBoard<ClothingWithImages>({
-		groups: () => buildGroups(types),
-		deps: [types],
+		groups: () => buildGroups(placedTypes),
+		deps: [placedTypes],
 		onSortableDrop,
 	});
 
 	const orderedGroups = useMemo(
 		() =>
-			types
+			placedTypes
 				.filter((t) => t.clothes.length !== 0)
 				.map((t) => ({
 					name: t.name,
 					clothes: groups[encodeZone(wardrobeZone(t.name))] ?? [],
 				})),
-		[types, groups],
+		[placedTypes, groups],
 	);
 
-	// Filter to one clothing type; the chips offer only the types you have pieces of.
-	const [typeFilter, setTypeFilter] = useState(ALL_TYPES);
-	const typeChips = useMemo(
-		() => [
-			{ value: ALL_TYPES, label: "All", count: orderedGroups.reduce((n, g) => n + g.clothes.length, 0) },
-			...orderedGroups.map((g) => ({ value: g.name, label: g.name, count: g.clothes.length })),
-		],
-		[orderedGroups],
-	);
-	const activeType = typeChips.some((c) => c.value === typeFilter) ? typeFilter : ALL_TYPES;
-	const shownGroups = activeType === ALL_TYPES ? orderedGroups : orderedGroups.filter((g) => g.name === activeType);
+	const shownGroups = orderedGroups;
 
 	const tileList = useTileListClass(true);
 	const [editing, setEditing] = useState<ClothingWithImages | null>(null);
@@ -117,8 +125,10 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		setEditing(clothing);
 		setEditOpen(true);
 	}, []);
+	// Orders links here with ?item= to open one piece, archived ones too.
+	useLinkedItem(allClothes, openEditor);
 
-	if (orderedGroups.length === 0)
+	if (allClothes.length === 0)
 		return (
 			<EmptyState
 				className="flex-1"
@@ -135,9 +145,8 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		<DragBoard {...props}>
 			<DragAnnouncer />
 			<div className="flex flex-1 flex-col gap-8">
-				{orderedGroups.length > 1 && (
-					<FilterChips label="Clothing type" value={activeType} onValueChange={setTypeFilter} options={typeChips} className="-mb-4" />
-				)}
+				{filterControl}
+				{shownGroups.length === 0 && <p className="text-muted-foreground text-label py-8 text-center">Nothing matches these filters.</p>}
 				{shownGroups.map((group, groupIndex) => {
 					const zone = wardrobeZone(group.name);
 					const count = group.clothes.length;
@@ -202,6 +211,7 @@ function WardrobeCard({
 					role="button"
 					tabIndex={0}
 					data-testid="wardrobe-card"
+					data-item-id={clothing.id}
 					data-name={name}
 					aria-label={`Edit ${name}`}
 					onClick={() => onOpen(clothing)}
@@ -212,11 +222,7 @@ function WardrobeCard({
 					className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
 					badges={
 						<>
-							{clothing.inStorage && (
-								<TileBadge tone="muted" title="In long-term storage: kept, but left out of trips">
-									Stored
-								</TileBadge>
-							)}
+							<PlaceBadge itemId={clothing.id} />
 							{clothing.quantity > 1 && (
 								<TileBadge data-testid="quantity-badge" tone="brand">
 									×{clothing.quantity}

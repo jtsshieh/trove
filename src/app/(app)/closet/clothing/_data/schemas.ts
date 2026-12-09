@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ClothingCategory } from "@/generated/prisma/enums";
 
 import { itemImagesSchema } from "@/lib/item-images";
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
 
 /** One order a piece's units came from. Edits send the whole list, which replaces the old one. */
 export const clothingOrderSchema = z.object({
@@ -10,6 +11,8 @@ export const clothingOrderSchema = z.object({
 	orderNumber: z.string().trim().max(80).nullish(),
 	orderedAt: z.date().nullish(),
 	quantity: z.number().int().min(1).max(999),
+	/** Pieces in each pack: a 6-pack of socks is 6. Prices are per pack. */
+	packSize: z.number().int().min(1).max(100).optional(),
 	unitPriceCents: z.number().int().min(0).max(10_000_000).nullish(),
 	listPriceCents: z.number().int().min(0).max(10_000_000).nullish(),
 	currency: z
@@ -31,7 +34,7 @@ export const createClothingSchema = z.object({
 	inseam: z.number().min(1).max(40).nullish(),
 	notes: z.string().trim().max(2000).nullish(),
 	acquiredAt: z.date().nullish(),
-	inStorage: z.boolean().optional(),
+	...itemArchiveFields,
 	modifier: z.string().optional(),
 	quantity: z.number().int().min(1).max(999).optional(),
 
@@ -55,7 +58,7 @@ export const editClothingSchema = z.object({
 	inseam: z.number().min(1).max(40).nullish(),
 	notes: z.string().trim().max(2000).nullish(),
 	acquiredAt: z.date().nullish(),
-	inStorage: z.boolean().optional(),
+	...itemArchiveFields,
 	modifier: z.string().optional(),
 	quantity: z.number().int().min(1).max(999).optional(),
 

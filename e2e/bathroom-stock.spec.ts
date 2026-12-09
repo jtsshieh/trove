@@ -117,8 +117,9 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	await expect(dialog.getByText("Start one now at Bathroom")).toBeVisible();
 	// Where it came from, unfolded only when wanted.
 	await dialog.getByRole("button", { name: "Order details" }).click();
-	await dialog.getByRole("textbox", { name: "Store" }).fill("Target");
-	await dialog.getByRole("textbox", { name: "Order number" }).fill("T-100");
+	await dialog.getByRole("combobox", { name: "Store" }).fill("Target");
+	await expect(dialog.getByText("A new store: “Target”")).toBeVisible();
+	await dialog.getByRole("textbox", { name: "Order #" }).fill("T-100");
 	await dialog.getByRole("textbox", { name: "Price paid each" }).fill("5.99");
 	await dialog.getByRole("textbox", { name: "Original price each" }).fill("7.99");
 	await dialog.getByRole("button", { name: "Add 3" }).click();
@@ -127,9 +128,22 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	const order = orders.find((o) => o.retailer === "Target" && o.orderNumber === "T-100");
 	expect(order?.lines).toEqual([expect.objectContaining({ quantity: 3, unitPriceCents: 599, listPriceCents: 799 })]);
 
+	// Buying again, the store is suggested and its order offered to add to.
+	await line.getByRole("button", { name: "Buy Shampoo" }).click();
+	if (await sizes.isVisible()) await sizes.getByRole("button", { name: /250 mL/ }).click();
+	await dialog.getByRole("button", { name: "Order details" }).click();
+	await dialog.getByRole("combobox", { name: "Store" }).fill("tar");
+	await dialog.getByRole("option", { name: /Target/ }).click();
+	await dialog.getByRole("radio", { name: /#T-100/ }).click();
+	await expect(dialog.getByRole("textbox", { name: "Order #" })).toHaveValue("T-100");
+	await dialog.getByRole("button", { name: /^Add 1/ }).click();
+	await expect(dialog).not.toBeVisible();
+	const again = await get<{ retailer: string; orderNumber: string | null; lines: unknown[] }[]>(page, "/api/orders");
+	expect(again.find((o) => o.orderNumber === "T-100")?.lines).toHaveLength(2);
+
 	// It moves onto the shelf, its units drawn and said.
 	await expect(line).toHaveAttribute("data-status", "stocked");
-	await expect(line).toContainText("1 in use · 2 spare");
+	await expect(line).toContainText("1 in use · 3 spare");
 	await expect(line.getByRole("button", { name: "Buy Shampoo" })).toHaveAttribute("title", /spares in Toiletry Stock/);
 	await page.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/stock-stocked.png", fullPage: true });
 });

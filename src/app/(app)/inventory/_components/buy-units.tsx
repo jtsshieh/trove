@@ -1,6 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
 import { ChevronRight } from "lucide-react";
 import { type ReactElement, type ReactNode, useState, type FormEvent } from "react";
 
@@ -18,6 +17,8 @@ import { cn } from "@/lib/utils";
 import type { BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
 import { useAddBathroomBatch } from "@/app/(app)/bathroom/_data/mutations";
 import { UNPLACED } from "@/lib/domains/supplies/schemas";
+import { fromDayValue } from "@/app/(app)/orders/_components/order-dialog";
+import { StoreFields, type StoreValue } from "@/app/(app)/orders/_components/store-field";
 
 const QUICK = [1, 2, 3, 6, 12];
 const LAST_PLACE = "trove:bathroom-buy-place";
@@ -146,7 +147,7 @@ function QuantityForm({
 					refillAt: now && refillAt ? refillAt.id : null,
 					retailer: order.retailer.trim() || null,
 					orderNumber: order.orderNumber.trim() || null,
-					acquiredAt: order.date ? new Date(`${order.date}T12:00:00`) : undefined,
+					acquiredAt: fromDayValue(order.day) ?? undefined,
 					unitPriceCents: order.paid,
 					listPriceCents: order.list,
 				},
@@ -224,8 +225,8 @@ function QuantityForm({
 	);
 }
 
-type OrderDetails = { retailer: string; orderNumber: string; date: string; paid: number | null; list: number | null };
-const NO_ORDER: OrderDetails = { retailer: "", orderNumber: "", date: "", paid: null, list: null };
+type OrderDetails = StoreValue & { paid: number | null; list: number | null };
+const NO_ORDER: OrderDetails = { retailer: "", orderNumber: "", day: "", paid: null, list: null };
 
 /**
  * Where it was bought, folded away until wanted: the store, the order number,
@@ -235,7 +236,6 @@ const NO_ORDER: OrderDetails = { retailer: "", orderNumber: "", date: "", paid: 
 function OrderFields({ value, onChange, disabled }: { value: OrderDetails; onChange: (next: OrderDetails) => void; disabled?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const set = (patch: Partial<OrderDetails>) => onChange({ ...value, ...patch });
-	const [today] = useState(() => format(new Date(), "yyyy-MM-dd"));
 	const filled = [value.retailer.trim(), value.paid != null && `$${(value.paid / 100).toFixed(2)} each`].filter(Boolean).join(" · ");
 	return (
 		<div className="flex flex-col gap-2">
@@ -251,9 +251,9 @@ function OrderFields({ value, onChange, disabled }: { value: OrderDetails; onCha
 			</button>
 			{open && (
 				<fieldset disabled={disabled} className="animate-rise grid grid-cols-2 gap-2">
-					<Input aria-label="Store" placeholder="Store" value={value.retailer} onChange={(e) => set({ retailer: e.target.value })} className="col-span-2" />
-					<Input aria-label="Order number" placeholder="Order #" value={value.orderNumber} onChange={(e) => set({ orderNumber: e.target.value })} />
-					<Input aria-label="Date bought" type="date" max={today} value={value.date || today} onChange={(e) => set({ date: e.target.value })} />
+					<div className="col-span-2">
+						<StoreFields idPrefix="buy" value={value} onChange={(next) => onChange({ ...value, ...next })} />
+					</div>
 					<PriceInput label="Price paid each" placeholder="Paid each" cents={value.paid} onChange={(paid) => set({ paid })} />
 					<PriceInput label="Original price each" placeholder="Was" cents={value.list} onChange={(list) => set({ list })} />
 				</fieldset>

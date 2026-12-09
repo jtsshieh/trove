@@ -10,9 +10,7 @@ import { AppChip } from "@/components/app-chip";
 import { PriceInput } from "@/components/price-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
 import { useVolumeUnit } from "@/components/volume-unit";
 import { getApp } from "@/lib/apps";
 import { orderHref, orderKey } from "@/lib/orders";
@@ -24,34 +22,24 @@ import { ItemPicker, itemKey } from "./item-picker";
 import { lineTile } from "./lines";
 import { Thumb } from "./marks";
 import { fromDayValue } from "./order-dialog";
+import { StoreFields } from "./store-field";
 
 /**
  * A new order, started with its first item: where it was bought, its number and
  * day, and that item's count and price. More items join from the order itself.
  * `initialItem` ("closet:abc") comes from an item's own "Add an order".
  */
-export function NewOrderDialog({
-	open,
-	onOpenChange,
-	retailers,
-	initialItem,
-}: {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	/** Retailers already used, suggested as you type. */
-	retailers: string[];
-	initialItem?: string | null;
-}) {
+export function NewOrderDialog({ open, onOpenChange, initialItem }: { open: boolean; onOpenChange: (open: boolean) => void; initialItem?: string | null }) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-h-[88vh] overflow-x-hidden overflow-y-auto sm:max-w-lg" data-testid="new-order-dialog">
-				{open && <NewOrderForm retailers={retailers} initialItem={initialItem ?? null} onDone={() => onOpenChange(false)} />}
+				{open && <NewOrderForm initialItem={initialItem ?? null} onDone={() => onOpenChange(false)} />}
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function NewOrderForm({ retailers, initialItem, onDone }: { retailers: string[]; initialItem: string | null; onDone: () => void }) {
+function NewOrderForm({ initialItem, onDone }: { initialItem: string | null; onDone: () => void }) {
 	const router = useRouter();
 	const unit = useVolumeUnit();
 	const add = useAddOrderLine();
@@ -98,31 +86,16 @@ function NewOrderForm({ retailers, initialItem, onDone }: { retailers: string[];
 				<DialogDescription>Start it with one item; add the rest from the order.</DialogDescription>
 			</DialogHeader>
 
-			<div className="grid grid-cols-2 gap-2">
-				<div className="col-span-2 flex flex-col gap-1">
-					<Label htmlFor="new-order-retailer" className="text-meta text-muted-foreground">
-						Retailer
-					</Label>
-					<Input id="new-order-retailer" list="known-retailers" value={retailer} onChange={(e) => setRetailer(e.target.value)} autoFocus />
-					<datalist id="known-retailers">
-						{retailers.map((r) => (
-							<option key={r} value={r} />
-						))}
-					</datalist>
-				</div>
-				<div className="flex min-w-0 flex-col gap-1">
-					<Label htmlFor="new-order-number" className="text-meta text-muted-foreground">
-						Order #
-					</Label>
-					<Input id="new-order-number" className="font-mono" spellCheck={false} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
-				</div>
-				<div className="flex min-w-0 flex-col gap-1">
-					<Label htmlFor="new-order-date" className="text-meta text-muted-foreground">
-						Date
-					</Label>
-					<Input id="new-order-date" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-				</div>
-			</div>
+			<StoreFields
+				idPrefix="new-order"
+				focusFirst
+				value={{ retailer, orderNumber, day }}
+				onChange={(next) => {
+					setRetailer(next.retailer);
+					setOrderNumber(next.orderNumber);
+					setDay(next.day);
+				}}
+			/>
 
 			<div className="flex flex-col gap-1.5">
 				<span className="text-meta text-muted-foreground">Item</span>

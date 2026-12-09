@@ -54,6 +54,8 @@ function useInvalidateStock() {
 		void queryClient.invalidateQueries({ queryKey: bathroomKeys.products });
 		void queryClient.invalidateQueries({ queryKey: boardKeys.board });
 		void queryClient.invalidateQueries({ queryKey: boardKeys.logs });
+		// A purchase is an order line too.
+		void queryClient.invalidateQueries({ queryKey: ["orders"] });
 	};
 }
 

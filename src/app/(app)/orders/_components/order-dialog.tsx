@@ -12,9 +12,7 @@ import { percentOff, packLabel } from "@/components/orders-field";
 import { PriceInput } from "@/components/price-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
 import { useVolumeUnit } from "@/components/volume-unit";
 import { getApp } from "@/lib/apps";
 import { orderKey } from "@/lib/orders";
@@ -24,6 +22,7 @@ import { useAddOrderLine, useEditOrderHeader, useEditOrderLine, useRemoveOrderLi
 import { ItemPicker } from "./item-picker";
 import { formatAmounts, formatDay, itemHref, lineTile, lineVariant, money, orderTotals } from "./lines";
 import { RetailerMark, Thumb } from "./marks";
+import { StoreFields } from "./store-field";
 
 /**
  * One order, and where it's managed: its retailer, number and date (shared by
@@ -149,26 +148,17 @@ function HeaderForm({ order, onRekey, onDone }: { order: Order; onRekey: (from: 
 	return (
 		<form onSubmit={submit} className="flex flex-col gap-3 p-4 pr-12">
 			<DialogTitle className="text-heading">Edit order</DialogTitle>
-			<div className="grid grid-cols-2 gap-2">
-				<div className="col-span-2 flex flex-col gap-1">
-					<Label htmlFor="order-retailer" className="text-meta text-muted-foreground">
-						Retailer
-					</Label>
-					<Input id="order-retailer" value={retailer} onChange={(e) => setRetailer(e.target.value)} autoFocus />
-				</div>
-				<div className="flex min-w-0 flex-col gap-1">
-					<Label htmlFor="order-number" className="text-meta text-muted-foreground">
-						Order #
-					</Label>
-					<Input id="order-number" className="font-mono" spellCheck={false} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
-				</div>
-				<div className="flex min-w-0 flex-col gap-1">
-					<Label htmlFor="order-date" className="text-meta text-muted-foreground">
-						Date
-					</Label>
-					<Input id="order-date" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-				</div>
-			</div>
+			<StoreFields
+				idPrefix="order"
+				focusFirst
+				offerOrders={false}
+				value={{ retailer, orderNumber, day }}
+				onChange={(next) => {
+					setRetailer(next.retailer);
+					setOrderNumber(next.orderNumber);
+					setDay(next.day);
+				}}
+			/>
 			<div className="flex justify-end gap-2">
 				<Button type="button" variant="ghost" size="sm" onClick={onDone}>
 					Cancel

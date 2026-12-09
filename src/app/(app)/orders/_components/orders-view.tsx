@@ -62,7 +62,6 @@ function OrdersView({ orders }: { orders: Order[] }) {
 	// An item's own "Add an order" lands here with it: "closet:abc".
 	const addItem = params.get("add");
 	const [creating, setCreating] = useState(false);
-	const retailers = useMemo(() => [...new Set(orders.map((o) => o.retailer))].sort((a, b) => a.localeCompare(b)), [orders]);
 	const [query, setQuery] = useState("");
 	const [filters, setFilters] = useState<FilterState>({});
 	// The year the summary counts as "this year"; orders are dated by UTC day (see orderDay).
@@ -155,7 +154,6 @@ function OrdersView({ orders }: { orders: Order[] }) {
 			<NewOrderDialog
 				open={creating || !!addItem}
 				initialItem={addItem}
-				retailers={retailers}
 				onOpenChange={(next) => {
 					setCreating(next);
 					if (!next && addItem) router.replace(pathname as Route, { scroll: false });

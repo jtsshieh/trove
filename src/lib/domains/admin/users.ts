@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db.server";
 import { UserRole } from "@/generated/prisma/enums";
 
 import type { CreateUserInput } from "./schemas";
+import { defaultPlacesCreate } from "@/lib/domains/places/service";
 
 export interface AdminUserDTO {
 	id: string;
@@ -30,6 +31,7 @@ export async function adminCreateUser(input: CreateUserInput): Promise<AdminUser
 			username: input.username,
 			password: await hashPassword(input.password),
 			role: input.role,
+			places: defaultPlacesCreate(),
 		},
 		select: { id: true, username: true, role: true },
 	});

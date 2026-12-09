@@ -5,8 +5,10 @@ import { startOfDay } from "date-fns";
 import { LexoRank } from "lexorank";
 
 import { essentialItemFk } from "../src/app/(app)/trips/[tripId]/_data/essential-item";
+import { defaultPlacesCreate } from "../src/lib/domains/places/defaults";
 import { createPrismaClient } from "../src/lib/sqlite";
 import {
+	BathroomCategory,
 	BathroomForm,
 	BathroomNature,
 	BathroomUnitState,
@@ -71,9 +73,13 @@ export async function runSeed() {
 	const user = await prisma.user.upsert({
 		where: { username: "jtsshieh" },
 		update: { password, role: UserRole.ADMIN },
-		create: { username: "jtsshieh", password, role: UserRole.ADMIN },
+		create: { username: "jtsshieh", password, role: UserRole.ADMIN, places: defaultPlacesCreate() },
 	});
 	console.log("seeded dev user (jtsshieh)");
+	// Places are per-user too; an e2e reset wipes them while keeping the user.
+	if ((await prisma.place.count({ where: { userId: user.id } })) === 0) {
+		await prisma.user.update({ where: { id: user.id }, data: { places: defaultPlacesCreate() } });
+	}
 
 	// Brands + clothing types are now per-user — create them owned by the dev user.
 	for (const type of clothingTypes) {
@@ -181,6 +187,7 @@ export async function runSeed() {
 		form?: (typeof BathroomForm)[keyof typeof BathroomForm];
 		brandName?: string;
 		type?: string;
+		category?: (typeof BathroomCategory)[keyof typeof BathroomCategory];
 	}) {
 		const found = await prisma.bathroomProduct.findFirst({
 			where: { userId: user.id, name: p.name, brandName: p.brandName ?? null },
@@ -196,7 +203,7 @@ export async function runSeed() {
 			const type = await prisma.bathroomType.upsert({
 				where: { userId_name: { userId: user.id, name: p.type } },
 				update: {},
-				create: { name: p.type, userId: user.id },
+				create: { name: p.type, category: p.category, userId: user.id },
 			});
 			typeConnect = { typeName: p.type, typeId: type.id };
 		}
@@ -237,6 +244,7 @@ export async function runSeed() {
 		form: BathroomForm.Liquid,
 		brandName: "Aesop",
 		type: "Hair Care",
+		category: BathroomCategory.HairBody,
 	});
 	let shampooVariantRank = LexoRank.middle();
 	const shampooFull = await ensureBathroomVariant({
@@ -274,6 +282,7 @@ export async function runSeed() {
 		name: "Toothbrush",
 		nature: BathroomNature.Appliance,
 		type: "Oral Care",
+		category: BathroomCategory.OralCare,
 	});
 	let toothbrushVariantRank = LexoRank.middle();
 	await ensureBathroomVariant({
@@ -402,6 +411,33 @@ export async function runSeed() {
 		color: "White",
 		quantity: 12,
 	});
+	// Everything durable starts stored at Home. Holdings say where things are;
+	// bathroom consumables and towels are placed per unit instead.
+	const home = await prisma.place.findFirstOrThrow({ where: { userId: user.id }, orderBy: { order: "asc" } });
+	const unplaced = await prisma.item.findMany({
+		where: {
+			userId: user.id,
+			holdings: { none: {} },
+			OR: [{ bathroomProductId: null }, { bathroomProduct: { nature: BathroomNature.Appliance } }],
+		},
+		select: {
+			id: true,
+			clothing: { select: { quantity: true } },
+			electronic: { select: { quantity: true } },
+			gear: { select: { quantity: true } },
+			furniture: { select: { quantity: true } },
+			luggage: { select: { quantity: true } },
+			container: { select: { quantity: true } },
+		},
+	});
+	await prisma.holding.createMany({
+		data: unplaced.map((item) => ({
+			itemId: item.id,
+			placeId: home.id,
+			quantity: (item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container)?.quantity ?? 1,
+		})),
+	});
+	await prisma.bathroomUnit.updateMany({ where: { userId: user.id, placeId: null }, data: { placeId: home.id } });
 	console.log("seeded catalog");
 
 	// Reset display prefs to defaults on every (re)seed so e2e runs are deterministic

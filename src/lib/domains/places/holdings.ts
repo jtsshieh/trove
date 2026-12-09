@@ -1,0 +1,368 @@
+import { ApiError } from "@/lib/api/errors";
+import { prisma } from "@/lib/db.server";
+import { itemImagesInclude } from "@/lib/item-images";
+import { BathroomNature, HoldingState, MovementKind, type ItemDomain } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+
+import type { TransitionInput } from "./holding-schemas";
+
+/**
+ * Inventory as the state manager: where each item's units are (holdings), what
+ * state they're in, and the log of every change (movements). An item's own
+ * record only says what it is; this says where it is.
+ *
+ * Bathroom consumables and towels are tracked per unit (BathroomUnit) and keep
+ * their own flow; the board shows their counts but doesn't move them.
+ */
+
+type Tx = Prisma.TransactionClient;
+
+/** Everything needed to draw an item's tile, per section. */
+export const tileInclude = {
+	clothing: { include: { ...itemImagesInclude, brand: { select: { logoKey: true } } } },
+	electronic: {
+		include: {
+			...itemImagesInclude,
+			brand: { select: { logoKey: true } },
+			asAccessory: { select: { device: { select: { name: true, line: true } } } },
+		},
+	},
+	gear: { include: itemImagesInclude },
+	furniture: {
+		include: {
+			...itemImagesInclude,
+			forPiece: { select: { name: true, line: true } },
+			accessories: { select: { name: true, line: true, item: { select: { id: true } } }, orderBy: { order: "asc" } },
+		},
+	},
+	luggage: { include: itemImagesInclude },
+	container: { include: itemImagesInclude },
+	document: true,
+	bathroomProduct: {
+		include: {
+			...itemImagesInclude,
+			brand: { select: { logoKey: true } },
+			variants: { select: { label: true, capacityMl: true, weightG: true, count: true, imageKey: true }, orderBy: { order: "asc" } },
+			forProduct: { select: { name: true, line: true } },
+		},
+	},
+} as const satisfies Prisma.ItemInclude;
+
+/** The board's items: their tiles and where their units are. */
+const itemInclude = { ...tileInclude, holdings: { orderBy: { since: "asc" } } } as const satisfies Prisma.ItemInclude;
+
+export type BoardItem = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
+
+/** The section record behind an item, whichever section it's in. */
+function sourceOf(item: BoardItem) {
+	return item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container ?? item.document ?? item.bathroomProduct;
+}
+
+/**
+ * How many units an item has in all. Sections that count copies (two pairs of
+ * the same socks) say so; a document or a bathroom appliance is one thing.
+ */
+function totalUnits(item: BoardItem): number {
+	const source = sourceOf(item);
+	return source && "quantity" in source && typeof source.quantity === "number" ? source.quantity : 1;
+}
+
+/** Bathroom consumables and towels count their units elsewhere, so they stay off the holdings board. */
+function tracksHoldings(item: BoardItem): boolean {
+	return !item.bathroomProduct || item.bathroomProduct.nature === BathroomNature.Appliance;
+}
+
+/** The section table and its key column, for changing an item's own unit count. */
+const SECTION: Record<ItemDomain, { key: keyof BoardItem; table: string } | null> = {
+	Clothing: { key: "clothingId", table: "clothing" },
+	Electronic: { key: "electronicId", table: "electronic" },
+	Gear: { key: "gearId", table: "gear" },
+	Furniture: { key: "furnitureId", table: "furniture" },
+	Luggage: { key: "luggageId", table: "luggage" },
+	Container: { key: "containerId", table: "container" },
+	Document: { key: "documentId", table: "document" },
+	BathroomProduct: { key: "bathroomProductId", table: "bathroomProduct" },
+};
+
+/**
+ * The Inventory board: every place, and every durable item with where its units
+ * are and how many aren't placed yet. Archived items are left off. Consumables
+ * and towels are counted per unit, so the board reads them from Bathroom's stock.
+ */
+export async function getBoard(userId: string) {
+	const [places, items] = await Promise.all([
+		prisma.place.findMany({ where: { userId }, orderBy: { order: "asc" } }),
+		prisma.item.findMany({ where: { userId }, include: itemInclude }),
+	]);
+
+	const entries = items
+		.filter((item) => {
+			const source = sourceOf(item);
+			// A part (a desktop, a cable tray) shows and moves with the piece it's part of.
+			return source && !source.archivedAt && tracksHoldings(item) && !item.furniture?.forId;
+		})
+		.map((item) => {
+			const total = totalUnits(item);
+			const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
+			return { ...item, total, unsorted: Math.max(0, total - placed) };
+		});
+
+	return { places, entries };
+}
+
+/**
+ * Where each of a user's items is kept, by its own record's id (a clothing,
+ * gear or bathroom product id): the one place holding all of its units that
+ * aren't checked out. Items split across places, partly unsorted or not placed
+ * yet are left out. Item apps badge and filter by this, since holdings are the
+ * only record of where things are.
+ */
+export async function getItemPlaces(userId: string): Promise<Record<string, string>> {
+	const items = await prisma.item.findMany({
+		where: { userId, holdings: { some: {} } },
+		select: {
+			clothingId: true,
+			electronicId: true,
+			gearId: true,
+			furnitureId: true,
+			luggageId: true,
+			containerId: true,
+			documentId: true,
+			bathroomProductId: true,
+			// Sections that count copies; the rest are one thing each.
+			clothing: { select: { quantity: true } },
+			electronic: { select: { quantity: true } },
+			gear: { select: { quantity: true } },
+			furniture: { select: { quantity: true } },
+			luggage: { select: { quantity: true } },
+			container: { select: { quantity: true } },
+			holdings: { select: { placeId: true, state: true, quantity: true } },
+		},
+	});
+
+	const places: Record<string, string> = {};
+	for (const item of items) {
+		const id =
+			item.clothingId ??
+			item.electronicId ??
+			item.gearId ??
+			item.furnitureId ??
+			item.luggageId ??
+			item.containerId ??
+			item.documentId ??
+			item.bathroomProductId;
+		const total = (item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container)?.quantity ?? 1;
+		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
+		const kept = new Set(item.holdings.filter((h) => h.state !== HoldingState.Out).map((h) => h.placeId));
+		if (id && placed >= total && kept.size === 1) places[id] = [...kept][0];
+	}
+	return places;
+}
+
+/** An item's log, newest first. */
+export async function getItemHistory(userId: string, itemId: string) {
+	await requireItem(prisma, userId, itemId);
+	return prisma.movement.findMany({ where: { userId, itemId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 200 });
+}
+
+async function requireItem(tx: Tx | typeof prisma, userId: string, itemId: string) {
+	const item = await tx.item.findUnique({ where: { id: itemId }, include: itemInclude });
+	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
+	if (!tracksHoldings(item)) throw new ApiError(400, "Bathroom stock moves on the Stock and Laundry tabs");
+	return item;
+}
+
+async function requirePlaceName(tx: Tx, userId: string, placeId: string) {
+	const place = await tx.place.findUnique({ where: { id: placeId }, select: { userId: true, name: true } });
+	if (place?.userId !== userId) throw new ApiError(404, "Place not found");
+	return place.name;
+}
+
+/**
+ * Take `quantity` units off a holding, or off the item's unsorted units when
+ * `holdingId` is null. Returns what they were (place and state) for the log.
+ */
+async function takeUnits(tx: Tx, item: BoardItem, holdingId: string | null, quantity: number) {
+	if (holdingId === null) {
+		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
+		if (totalUnits(item) - placed < quantity) throw new ApiError(400, "There aren't that many unsorted");
+		return { placeId: null, placeName: null, state: null, outTo: null };
+	}
+	const holding = item.holdings.find((h) => h.id === holdingId);
+	if (!holding) throw new ApiError(404, "That holding is gone; reload and try again");
+	if (holding.quantity < quantity) throw new ApiError(400, `Only ${holding.quantity} there`);
+	if (holding.quantity === quantity) await tx.holding.delete({ where: { id: holding.id } });
+	else await tx.holding.update({ where: { id: holding.id }, data: { quantity: { decrement: quantity } } });
+	const place = await tx.place.findUnique({ where: { id: holding.placeId }, select: { name: true } });
+	return { placeId: holding.placeId, placeName: place?.name ?? null, state: holding.state, outTo: holding.outTo };
+}
+
+/** Add units to a place in a state, joining a holding that already matches. */
+async function putUnits(tx: Tx, itemId: string, placeId: string, state: HoldingState, quantity: number, out?: { outTo: string; dueAt: Date | null }) {
+	const match = await tx.holding.findFirst({ where: { itemId, placeId, state, outTo: out?.outTo ?? null } });
+	if (match) await tx.holding.update({ where: { id: match.id }, data: { quantity: { increment: quantity }, dueAt: out ? out.dueAt : undefined } });
+	else await tx.holding.create({ data: { itemId, placeId, state, quantity, outTo: out?.outTo ?? null, dueAt: out?.dueAt ?? null } });
+}
+
+/** Change the item's own unit count, for sections that keep one. */
+async function adjustTotal(tx: Tx, item: BoardItem, delta: number) {
+	const section = SECTION[item.domain];
+	const id = section ? (item[section.key] as string | null) : null;
+	const source = sourceOf(item);
+	if (!section || !id || !source || !("quantity" in source)) return;
+	// Each section's delegate has the same update shape for its quantity.
+	const delegate = (tx as unknown as Record<string, { update: (args: unknown) => Promise<unknown> }>)[section.table];
+	await delegate.update({ where: { id }, data: { quantity: Math.max(0, source.quantity + delta) } });
+}
+
+/**
+ * An assembled piece takes its parts along: when the desk moves, its desktop and
+ * cable tray go to the same place, each logged with the reason "With its …".
+ */
+async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: string, toState: HoldingState) {
+	const parts = item.furniture?.accessories ?? [];
+	if (!parts.length) return;
+	const toLabel = await requirePlaceName(tx, userId, toPlaceId);
+	const reason = `With its ${(item.furniture?.line || item.furniture?.name || "piece").toLowerCase()}`;
+	for (const part of parts) {
+		const partId = part.item?.id;
+		if (!partId) continue;
+		const holdings = await tx.holding.findMany({ where: { itemId: partId } });
+		const quantity = holdings.reduce((n, h) => n + h.quantity, 0);
+		if (!quantity || holdings.every((h) => h.placeId === toPlaceId && h.state === toState)) continue;
+		const from = holdings[0];
+		const fromPlace = await tx.place.findUnique({ where: { id: from.placeId }, select: { name: true } });
+		await tx.holding.deleteMany({ where: { itemId: partId } });
+		await tx.holding.create({ data: { itemId: partId, placeId: toPlaceId, state: toState, quantity } });
+		await tx.movement.create({
+			data: {
+				kind: from.placeId === toPlaceId ? MovementKind.StateChange : MovementKind.Move,
+				itemId: partId,
+				userId,
+				quantity,
+				reason,
+				fromPlaceId: from.placeId,
+				fromLabel: fromPlace?.name,
+				fromState: from.state,
+				toPlaceId,
+				toLabel,
+				toState,
+			},
+		});
+	}
+}
+
+/** Make one change from the board, and log it. */
+export async function transition(userId: string, input: TransitionInput) {
+	return prisma.$transaction(async (tx) => {
+		await applyTransition(tx, userId, input);
+		return { ok: true as const };
+	});
+}
+
+/**
+ * Make many changes at once (move everything selected to the dorm, check a
+ * trip's things back in): all of them or none, each logged as its own movement.
+ */
+export async function bulkTransition(userId: string, changes: TransitionInput[]) {
+	return prisma.$transaction(
+		async (tx) => {
+			for (const change of changes) await applyTransition(tx, userId, change);
+			return { ok: true as const, count: changes.length };
+		},
+		{ timeout: 30_000 },
+	);
+}
+
+/** One change, inside the caller's transaction. */
+async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
+	const item = await requireItem(tx, userId, input.itemId);
+	const log = { itemId: item.id, userId, quantity: input.quantity, reason: input.reason || null };
+
+	switch (input.action) {
+		case "move": {
+			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
+			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
+			await putUnits(tx, item.id, input.toPlaceId, input.toState, input.quantity);
+			const samePlace = from.placeId === input.toPlaceId;
+			await tx.movement.create({
+				data: {
+					...log,
+					kind: from.placeId === null ? MovementKind.Initial : samePlace ? MovementKind.StateChange : MovementKind.Move,
+					fromPlaceId: from.placeId,
+					fromLabel: from.placeName,
+					fromState: from.state,
+					toPlaceId: input.toPlaceId,
+					toLabel,
+					toState: input.toState,
+				},
+			});
+			break;
+		}
+		case "checkOut": {
+			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
+			if (from.state === HoldingState.Out) throw new ApiError(400, "That's already checked out");
+			// Checked-out units remember where they go back to.
+			const home = from.placeId ?? item.holdings[0]?.placeId;
+			if (!home) throw new ApiError(400, "Place it first, so it has somewhere to come back to");
+			await putUnits(tx, item.id, home, HoldingState.Out, input.quantity, { outTo: input.outTo, dueAt: input.dueAt ?? null });
+			await tx.movement.create({
+				data: {
+					...log,
+					kind: MovementKind.CheckOut,
+					fromPlaceId: from.placeId ?? home,
+					fromLabel: from.placeName ?? (await requirePlaceName(tx, userId, home)),
+					fromState: from.state,
+					toState: HoldingState.Out,
+					toLabel: input.outTo,
+				},
+			});
+			break;
+		}
+		case "checkIn": {
+			const holding = item.holdings.find((h) => h.id === input.holdingId);
+			if (holding?.state !== HoldingState.Out) throw new ApiError(400, "That isn't checked out");
+			await takeUnits(tx, item, holding.id, input.quantity);
+			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
+			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
+			await tx.movement.create({
+				data: {
+					...log,
+					kind: MovementKind.CheckIn,
+					fromState: HoldingState.Out,
+					fromLabel: holding.outTo,
+					toPlaceId: input.toPlaceId,
+					toLabel,
+					toState: HoldingState.Stored,
+				},
+			});
+			break;
+		}
+		case "usedUp":
+		case "missing": {
+			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
+			// Gone from the count: what's on hand drops with it.
+			await adjustTotal(tx, item, -input.quantity);
+			await tx.movement.create({
+				data: {
+					...log,
+					kind: input.action === "usedUp" ? MovementKind.UsedUp : MovementKind.Missing,
+					fromPlaceId: from.placeId,
+					fromLabel: from.placeName,
+					fromState: from.state,
+				},
+			});
+			break;
+		}
+		case "found": {
+			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
+			await putUnits(tx, item.id, input.toPlaceId, input.toState, input.quantity);
+			await adjustTotal(tx, item, input.quantity);
+			await tx.movement.create({ data: { ...log, kind: MovementKind.Found, toPlaceId: input.toPlaceId, toLabel, toState: input.toState } });
+			break;
+		}
+	}
+
+	if (input.action === "move" || input.action === "checkIn")
+		await moveParts(tx, userId, item, input.toPlaceId, input.action === "move" ? input.toState : HoldingState.Stored);
+}

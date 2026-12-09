@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db.server";
 import { UserRole } from "@/generated/prisma/enums";
 
 import { hashPassword, signIn } from "./sign-in";
+import { defaultPlacesCreate } from "@/lib/domains/places/service";
 
 /**
  * First-run setup: create the very first user as ADMIN and sign them in. Guarded by
@@ -17,7 +18,7 @@ export async function createFirstAdmin(username: string, password: string) {
 		const count = await tx.user.count();
 		if (count > 0) throw new ApiError(403, "Setup already completed");
 		return tx.user.create({
-			data: { username, password: password_hash, role: UserRole.ADMIN },
+			data: { username, password: password_hash, role: UserRole.ADMIN, places: defaultPlacesCreate() },
 		});
 	});
 	await signIn(user.id);

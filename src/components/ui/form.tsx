@@ -46,6 +46,8 @@ export interface AppForm<TValues, TOut = TValues> {
 	watch: <K extends keyof TValues>(name: K) => TValues[K];
 	getValues: () => TValues;
 	setValue: <K extends keyof TValues>(name: K, value: TValues[K]) => void;
+	/** The values the form was last given as defaults: what's saved, for an edit form. */
+	readonly defaultValues: TValues;
 }
 
 export function useAppForm<TSchema extends z.ZodType<unknown, Record<string, unknown>>, TValues extends Record<string, unknown> = z.input<TSchema>>(opts: {
@@ -91,6 +93,9 @@ export function useAppForm<TSchema extends z.ZodType<unknown, Record<string, unk
 			getValues: () => tanstack.state.values as TValues,
 			setValue: (name, value) => {
 				tanstack.setFieldValue(name as never, value as never);
+			},
+			get defaultValues() {
+				return defaultsRef.current;
 			},
 		}),
 		[tanstack],

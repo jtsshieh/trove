@@ -92,6 +92,9 @@ export function PlaceRail({
 	// The dragged place's spots dim rather than fold away: nothing in the list may
 	// reflow mid-drag, or the dragged row (moved by a transform from where it sat)
 	// jumps away from the cursor.
+	// A new spot's field opens where Enter will put it: after the place's last spot
+	// showing (a new spot sorts last), so nothing shifts when it's saved.
+	const addingAfter = adding?.parentId ? shown.findLast((p) => p.chain.includes(adding.parentId!))?.id : undefined;
 	const movingWith = (p: PlacePath) => !!draggingPlace && p.chain.slice(1).includes(draggingPlace);
 	const edit = useEditPlace();
 
@@ -147,7 +150,9 @@ export function PlaceRail({
 								remove: () => setDeleting(p),
 							}}
 						/>
-						{adding?.parentId === p.id && <NewPlaceInput parentId={p.id} depth={p.depth + 1} onDone={() => setAdding(null)} />}
+						{adding?.parentId && addingAfter === p.id && (
+							<NewPlaceInput parentId={adding.parentId} depth={(paths.find((x) => x.id === adding.parentId)?.depth ?? 0) + 1} onDone={() => setAdding(null)} />
+						)}
 					</div>
 				);
 			})}

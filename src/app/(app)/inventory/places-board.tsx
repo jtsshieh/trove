@@ -43,6 +43,7 @@ import {
 	type SupplyRow,
 	type View,
 } from "./board-model";
+import { PlaceIcon } from "@/lib/place-icons";
 import type { PlacePath } from "@/lib/place-paths";
 import { BulkBar } from "./bulk-actions";
 import { ItemPlacesDialog } from "./item-places-dialog";
@@ -487,7 +488,7 @@ function ViewHeading({
 	const spots = place ? paths.filter((p) => p.chain[1] === place.id).length : 0;
 
 	const title = place?.name ?? "Not placed";
-	const icon = view.kind === "unplaced" ? <CircleDashed /> : <MapPin />;
+	const icon = place ? <PlaceIcon place={place} hasChildren={spots > 0} /> : <CircleDashed />;
 	const summary =
 		view.kind === "place"
 			? [

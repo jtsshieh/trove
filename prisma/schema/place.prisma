@@ -14,6 +14,9 @@ model Place {
   parent   Place?  @relation("PlaceTree", fields: [parentId], references: [id], onDelete: Cascade)
   children Place[] @relation("PlaceTree")
 
+  // Its own icon, a key from the app's set (src/lib/place-icons.tsx). Null uses the default.
+  icon String?
+
   // Where its supplies' spares are kept when that's elsewhere: the Bathroom
   // restocks from the Storage cabinet. A spot without one uses its parent's.
   restockFromId String? @map("restock_from_id")

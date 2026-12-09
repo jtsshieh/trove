@@ -5,11 +5,9 @@ import {
 	ArrowUp,
 	ChevronRight,
 	CircleDashed,
-	CornerDownRight,
 	CornerLeftUp,
-	Folder,
 	FolderPlus,
-	MapPin,
+	Smile,
 	MoreHorizontal,
 	PackageOpen,
 	Pencil,
@@ -31,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Place } from "@/generated/prisma/client";
 import { rankAfter, rankForNeighbors } from "@/lib/dnd/lexorank";
 import type { ItemType, Zone } from "@/lib/dnd/zone";
+import { PLACE_ICONS, PlaceIcon } from "@/lib/place-icons";
 import { useCreatePlace, useDeletePlace, useEditPlace } from "@/lib/places";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +85,7 @@ export function PlaceRail({
 	const [adding, setAdding] = useState<{ parentId: string | null } | null>(null);
 	const [deleting, setDeleting] = useState<PlacePath | null>(null);
 	const [restocking, setRestocking] = useState<PlacePath | null>(null);
+	const [iconFor, setIconFor] = useState<PlacePath | null>(null);
 
 	const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
 	const hasKids = useMemo(() => new Set(places.map((p) => p.parentId).filter(Boolean)), [places]);
@@ -150,6 +150,7 @@ export function PlaceRail({
 								down: index >= 0 && index < list.length - 1 ? () => shift(p.id, 1) : undefined,
 								toTop: p.depth > 0 ? () => edit.mutate({ id: p.id, input: { parentId: null, order: rankAfter(siblings(null).at(-1)?.order) } }) : undefined,
 								restock: () => setRestocking(p),
+								icon: () => setIconFor(p),
 								remove: () => setDeleting(p),
 							}}
 						/>
@@ -192,6 +193,7 @@ export function PlaceRail({
 				count={counts.unplaced}
 				attention={counts.unplaced > 0}
 			/>
+			<IconDialog place={iconFor} onClose={() => setIconFor(null)} />
 			<RestockDialog place={restocking} places={places} paths={paths} onClose={() => setRestocking(null)} />
 			<DeletePlaceDialog
 				place={deleting}
@@ -211,6 +213,7 @@ interface NodeMenu {
 	down?: () => void;
 	toTop?: () => void;
 	restock: () => void;
+	icon: () => void;
 	remove: () => void;
 }
 
@@ -281,7 +284,7 @@ function PlaceNode({
 							ref={handleRef}
 							current={current}
 							onClick={onOpen}
-							icon={path.depth === 0 ? <MapPin /> : folder ? <Folder /> : <CornerDownRight />}
+							icon={<PlaceIcon place={path} hasChildren={!!folder} />}
 							label={path.name}
 							count={count}
 							indent={path.depth}
@@ -341,6 +344,9 @@ function NodeActions({ name, menu }: { name: string; menu: NodeMenu }) {
 				<DropdownMenuItem onClick={menu.addInside}>
 					<FolderPlus /> New spot inside
 				</DropdownMenuItem>
+				<DropdownMenuItem onClick={menu.icon}>
+					<Smile /> Icon…
+				</DropdownMenuItem>
 				<DropdownMenuItem onClick={menu.restock}>
 					<PackageOpen /> Restocks from…
 				</DropdownMenuItem>
@@ -370,6 +376,47 @@ function NodeActions({ name, menu }: { name: string; menu: NodeMenu }) {
 }
 
 /** Typing a place's new name in the tree itself; Enter or leaving saves, Escape cancels. */
+/** Choosing a place's icon: picking one saves it. */
+function IconDialog({ place, onClose }: { place: PlacePath | null; onClose: () => void }) {
+	const edit = useEditPlace();
+	function choose(icon: string | null) {
+		if (!place) return;
+		edit.mutate({ id: place.id, input: { icon } }, { onSuccess: onClose });
+	}
+	return (
+		<Dialog open={!!place} onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="sm:max-w-md" data-testid="place-icon">
+				<DialogHeader>
+					<DialogTitle>Icon for {place?.name}</DialogTitle>
+				</DialogHeader>
+				<div className="grid grid-cols-8 gap-1.5">
+					{Object.entries(PLACE_ICONS).map(([key, { icon: Icon, label }]) => (
+						<button
+							key={key}
+							type="button"
+							aria-label={label}
+							title={label}
+							aria-pressed={place?.icon === key}
+							onClick={() => choose(key)}
+							className={cn(
+								"text-muted-foreground hover:bg-accent hover:text-foreground grid aspect-square place-items-center rounded-[10px] outline-none focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-5",
+								place?.icon === key && "bg-brand/12 text-brand",
+							)}
+						>
+							<Icon />
+						</button>
+					))}
+				</div>
+				<DialogFooter>
+					<Button variant="ghost" onClick={() => choose(null)} disabled={!place?.icon}>
+						Use the default
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 function RenameInput({ path, onDone }: { path: PlacePath; onDone: () => void }) {
 	const edit = useEditPlace();
 	const [name, setName] = useState(path.name);

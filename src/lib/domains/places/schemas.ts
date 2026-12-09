@@ -13,6 +13,8 @@ export const editPlaceSchema = z.object({
 	order: z.string().optional(),
 	/** Where its supplies' spares are kept, or null for nowhere else. */
 	restockFromId: z.string().nullish(),
+	/** Its icon, a key from the app's set, or null for the default. */
+	icon: z.string().max(40).nullish(),
 });
 
 /**

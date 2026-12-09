@@ -110,3 +110,20 @@ test("inventory out — what's checked out lists by who has it and checks back i
 	await expect(lines.first()).toContainText("Checked in");
 	await expect(lines.nth(1)).toContainText("Checked out to Sam");
 });
+
+test("places — a place wears the icon chosen for it", async ({ page }) => {
+	await page.goto("/inventory");
+	await page.waitForLoadState("networkidle");
+	const tree = page.getByRole("navigation", { name: "Places" });
+	await tree.getByRole("button", { name: "Dorm actions" }).click();
+	await page.getByRole("menuitem", { name: "Icon…" }).click();
+	const dialog = page.getByTestId("place-icon");
+	await dialog.getByRole("button", { name: "School", exact: true }).click();
+	await expect(dialog).not.toBeVisible();
+
+	await tree.getByRole("button", { name: "Dorm actions" }).click();
+	await page.getByRole("menuitem", { name: "Icon…" }).click();
+	await expect(dialog.getByRole("button", { name: "School", exact: true })).toHaveAttribute("aria-pressed", "true");
+	await dialog.getByRole("button", { name: "Use the default" }).click();
+	await expect(dialog).not.toBeVisible();
+});

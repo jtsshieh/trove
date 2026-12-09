@@ -7,6 +7,8 @@ export interface PlacePath {
 	path: string;
 	/** The place itself, then each place it sits in, out to the top ("Top drawer", "Bedroom", "Home"). */
 	chain: string[];
+	/** Its own icon key, or null for the default (see place-icons). */
+	icon: string | null;
 	topId: string;
 	depth: number;
 }
@@ -20,7 +22,7 @@ export function placePaths(places: readonly Place[]): PlacePath[] {
 		for (const place of children.get(parentId) ?? []) {
 			const path = prefix ? `${prefix} › ${place.name}` : place.name;
 			const own = [place.id, ...chain];
-			out.push({ id: place.id, name: place.name, path, chain: own, topId: own[own.length - 1], depth: chain.length });
+			out.push({ id: place.id, name: place.name, icon: place.icon ?? null, path, chain: own, topId: own[own.length - 1], depth: chain.length });
 			walk(place.id, path, own);
 		}
 	};

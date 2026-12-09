@@ -1,0 +1,126 @@
+import {
+	Archive,
+	Armchair,
+	Backpack,
+	Bath,
+	Bed,
+	BedDouble,
+	Bike,
+	BookOpen,
+	Box,
+	Briefcase,
+	Building2,
+	Camera,
+	Car,
+	CookingPot,
+	CornerDownRight,
+	DoorClosed,
+	Dumbbell,
+	Folder,
+	Gamepad2,
+	GraduationCap,
+	Heart,
+	Hotel,
+	House,
+	KeyRound,
+	Lamp,
+	Laptop,
+	Layers,
+	Library,
+	Luggage,
+	MapPin,
+	Monitor,
+	Mountain,
+	Package,
+	Pill,
+	Plane,
+	Refrigerator,
+	School,
+	Shirt,
+	ShowerHead,
+	Sofa,
+	Sparkles,
+	Star,
+	Tent,
+	TreePine,
+	Umbrella,
+	Utensils,
+	Wallet,
+	Warehouse,
+	WashingMachine,
+	Wrench,
+	type LucideIcon,
+} from "lucide-react";
+import { createElement, type SVGProps } from "react";
+
+/**
+ * The icons a place can wear, keyed by the name stored on it. Locations (Home,
+ * the Dorm) lead, then rooms, then furniture and containers, then the rest.
+ */
+export const PLACE_ICONS = {
+	house: { icon: House, label: "House" },
+	school: { icon: School, label: "School" },
+	graduation: { icon: GraduationCap, label: "Campus" },
+	building: { icon: Building2, label: "Building" },
+	hotel: { icon: Hotel, label: "Hotel" },
+	warehouse: { icon: Warehouse, label: "Storage unit" },
+	backpack: { icon: Backpack, label: "Backpack" },
+	wallet: { icon: Wallet, label: "Wallet" },
+	briefcase: { icon: Briefcase, label: "Briefcase" },
+	luggage: { icon: Luggage, label: "Luggage" },
+	car: { icon: Car, label: "Car" },
+	plane: { icon: Plane, label: "Travel" },
+	tent: { icon: Tent, label: "Camp" },
+	mountain: { icon: Mountain, label: "Outdoors" },
+	bath: { icon: Bath, label: "Bathroom" },
+	shower: { icon: ShowerHead, label: "Shower" },
+	bed: { icon: Bed, label: "Bed" },
+	bedroom: { icon: BedDouble, label: "Bedroom" },
+	kitchen: { icon: CookingPot, label: "Kitchen" },
+	fridge: { icon: Refrigerator, label: "Fridge" },
+	dining: { icon: Utensils, label: "Dining" },
+	living: { icon: Sofa, label: "Living room" },
+	laundry: { icon: WashingMachine, label: "Laundry" },
+	closet: { icon: DoorClosed, label: "Closet" },
+	clothes: { icon: Shirt, label: "Clothes" },
+	desk: { icon: Monitor, label: "Desk" },
+	laptop: { icon: Laptop, label: "Laptop" },
+	lamp: { icon: Lamp, label: "Nightstand" },
+	chair: { icon: Armchair, label: "Chair" },
+	shelf: { icon: Library, label: "Shelf" },
+	books: { icon: BookOpen, label: "Books" },
+	drawers: { icon: Layers, label: "Drawers" },
+	box: { icon: Box, label: "Box" },
+	stock: { icon: Package, label: "Stock" },
+	archive: { icon: Archive, label: "Archive" },
+	medicine: { icon: Pill, label: "Medicine" },
+	tools: { icon: Wrench, label: "Tools" },
+	gym: { icon: Dumbbell, label: "Gym" },
+	bike: { icon: Bike, label: "Bike" },
+	games: { icon: Gamepad2, label: "Games" },
+	camera: { icon: Camera, label: "Camera" },
+	keys: { icon: KeyRound, label: "Keys" },
+	umbrella: { icon: Umbrella, label: "Umbrella" },
+	garden: { icon: TreePine, label: "Garden" },
+	sparkles: { icon: Sparkles, label: "Special" },
+	heart: { icon: Heart, label: "Favorite" },
+	star: { icon: Star, label: "Star" },
+	pin: { icon: MapPin, label: "Pin" },
+} satisfies Record<string, { icon: LucideIcon; label: string }>;
+
+export type PlaceIconKey = keyof typeof PLACE_ICONS;
+
+/** A place's icon: its own, else a pin for a location, a folder for a place with spots, an arrow for a spot. */
+export function placeIcon(place: { icon?: string | null; depth: number }, hasChildren = false): LucideIcon {
+	const own = place.icon && place.icon in PLACE_ICONS ? PLACE_ICONS[place.icon as PlaceIconKey].icon : null;
+	return own ?? (place.depth === 0 ? MapPin : hasChildren ? Folder : CornerDownRight);
+}
+
+/** A place's icon as an element. */
+export function PlaceIcon({
+	place,
+	hasChildren,
+	...props
+}: { place: { icon?: string | null; depth: number }; hasChildren?: boolean } & SVGProps<SVGSVGElement>) {
+	return createElement(placeIcon(place, hasChildren), props);
+}

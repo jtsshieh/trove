@@ -95,7 +95,9 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 										<Checkbox
 											id={`spares-${location.id}`}
 											checked={home.stockPlaceId !== null}
-											onCheckedChange={(on) => set({ ...home, stockPlaceId: on ? (home.stockPlaceId ?? restockSource(home.placeId, places)?.from ?? location.id) : null })}
+											onCheckedChange={(on) =>
+												set({ ...home, stockPlaceId: on ? (home.stockPlaceId ?? restockSource(home.placeId, places)?.from ?? location.id) : null })
+											}
 											aria-label={`Spares kept elsewhere in ${location.name}`}
 										/>
 										{inherited(home) ? "Keep its spares somewhere else" : "Spares are kept somewhere else"}

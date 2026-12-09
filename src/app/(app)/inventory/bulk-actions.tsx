@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowRightLeft, CornerDownRight, LogOut, MapPin, X } from "lucide-react";
+import { ArrowRightLeft, LogOut, X } from "lucide-react";
+
+import { PlaceIcon } from "@/lib/place-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -168,7 +170,7 @@ function MoveDialog({
 										chosen ? "pill text-brand-ink font-semibold [&_svg]:text-brand" : "hover:bg-white/60 [&_svg]:text-muted-foreground",
 									)}
 								>
-									{p.depth === 0 ? <MapPin /> : <CornerDownRight />}
+									<PlaceIcon place={p} />
 									<span className="min-w-0 flex-1 truncate">{p.name}</span>
 									{p.id === here ? (
 										<span className="text-meta text-muted-foreground font-normal">Here</span>

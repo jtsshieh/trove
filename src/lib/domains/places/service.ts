@@ -57,7 +57,7 @@ export async function editPlace(userId: string, id: string, input: EditPlaceInpu
 	}
 	return prisma.place.update({
 		where: { id: place.id },
-		data: { name: input.name, order: input.order, parentId: input.parentId, restockFromId: input.restockFromId },
+		data: { name: input.name, order: input.order, parentId: input.parentId, restockFromId: input.restockFromId, icon: input.icon },
 	});
 }
 

@@ -106,7 +106,9 @@ export const supplyDragId = (variantId: string) => `supply:${variantId}`;
 type Selection = { selected: boolean; dragCount: number; onToggle: () => void };
 
 function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; index: number; pick: Selection; children: ReactNode; counts: ReactNode }) {
-	const content = bathroomTileContent(row.product);
+	// A size with its own photo (a refill pouch) shows it, not the product's bottle.
+	const base = bathroomTileContent(row.product);
+	const content = row.variant.imageKey ? { ...base, imageKey: row.variant.imageKey, flipImageKey: null } : base;
 	const detail = [row.detail, row.forHome && `for ${row.forHome}`].filter(Boolean).join(" · ");
 	const title = supplyTitle(row.product);
 	return (

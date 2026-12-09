@@ -175,12 +175,13 @@ function BrandMark({ content, small }: { content: TileContent; small?: boolean }
 		<span
 			title={content.brandName ?? undefined}
 			className={cn(
-				"bg-card absolute grid place-items-center shadow-[0_0_0_0.5px_rgb(0_0_0/0.14),0_1px_2px_rgb(0_0_0/0.08)]",
+				// Brandmarks are drawn for a light ground, so the chip stays white in dark mode too.
+				"absolute grid place-items-center overflow-hidden bg-white shadow-[0_0_0_0.5px_rgb(0_0_0/0.14),0_1px_2px_rgb(0_0_0/0.08)]",
 				small ? "-top-1 -left-1 size-4.5 rounded-[5px] p-0.5" : "top-1.5 left-1.5 size-6 rounded-[7px] p-[3px]",
 			)}
 		>
 			{/* eslint-disable-next-line @next/next/no-img-element */}
-			<img src={content.brandLogo} alt={content.brandName ?? ""} draggable={false} className="size-full object-contain" />
+			<img src={content.brandLogo} alt={content.brandName ?? ""} draggable={false} className="size-full min-h-0 min-w-0 object-contain" />
 		</span>
 	);
 }

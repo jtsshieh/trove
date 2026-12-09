@@ -4,7 +4,7 @@ import { itemImagesSchema } from "@/lib/item-images";
 import { variantInputSchema } from "@/lib/domains/supplies/schemas";
 import { itemArchiveFields } from "@/lib/domains/places/schemas";
 
-import { BathroomCategory, BathroomForm, ItemNature, UnitState } from "@/generated/prisma/enums";
+import { BathroomCategory, BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
 export const createBathroomProductSchema = z.object({
 	name: z.string().min(1),

@@ -1,35 +1,22 @@
 import { LexoRank } from "lexorank";
 
-import type { Prisma } from "@/generated/prisma/client";
-
 import { scanBathroom } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
-import { itemArchiveData, requirePlace } from "@/lib/domains/places/service";
+import { itemArchiveData } from "@/lib/domains/places/service";
 import { imagesCreate, imagesReplace } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 import { addVariant } from "@/lib/domains/supplies/service";
 
 import type { BathroomScanSuggestion, CreateBathroomProductInput, CreateBathroomTypeInput, EditBathroomProductInput, EditBathroomTypeInput } from "./schemas";
-import type {
-	AddBatchInput,
-	CreateVariantInput,
-	EditVariantInput,
-	FinishUnitInput,
-	MoveUnitsInput,
-	OpenUnitInput,
-	RefillUnitInput,
-	UseOneInput,
-} from "@/lib/domains/supplies/schemas";
-import { shelfState } from "@/lib/domains/supplies/schemas";
+import type { CreateVariantInput } from "@/lib/domains/supplies/schemas";
 
 /**
  * Server-side write logic for the bathroom domain. Ownership is enforced here
  * (every mutating function takes the caller's `userId` and 404s on a row it doesn't
- * own), mirroring the essentials/clothing services. Unit lifecycle transitions and
- * batch acquisition run inside `prisma.$transaction` so the unit ledger stays
- * consistent.
+ * own), mirroring the essentials/clothing services. Sizes, batches and units are
+ * shared supplies (src/lib/domains/supplies); this keeps the bathroom catalog.
  */
 
 /** Sequential lexoranks for a list of items, starting from the middle. */

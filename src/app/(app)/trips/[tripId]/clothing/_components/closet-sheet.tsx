@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Layers, LifeBuoy, Search, Shirt } from "lucide-react"
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { FilterChips } from "@/components/filter-chips";
+import { PlaceBadge } from "@/components/places/place-filter";
 import { Tile, TileList, type TileContent } from "@/components/tile";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -240,6 +241,7 @@ function PiecesStep({
 									<PickTile
 										key={item.id}
 										content={clothingTileContent(item)}
+										itemId={item.id}
 										selected={pieces.has(item.id)}
 										onToggle={() => toggle(pieces, item.id, setPieces)}
 									/>
@@ -265,7 +267,7 @@ function Group({ heading, count, children }: { heading: string; count: number; c
 }
 
 /** A tile you tap to choose: a check in the corner and a brand ring when chosen. */
-function PickTile({ content, selected, onToggle }: { content: TileContent; selected: boolean; onToggle: () => void }) {
+function PickTile({ content, itemId, selected, onToggle }: { content: TileContent; itemId?: string; selected: boolean; onToggle: () => void }) {
 	function onKeyDown(event: KeyboardEvent) {
 		if (event.key === " " || event.key === "Enter") {
 			event.preventDefault();
@@ -288,15 +290,18 @@ function PickTile({ content, selected, onToggle }: { content: TileContent; selec
 				selected && "shadow-[var(--shadow-raised),0_0_0_2px_var(--brand)]",
 			)}
 			badges={
-				<span
-					aria-hidden
-					className={cn(
-						"grid size-5 place-items-center rounded-full transition-colors duration-(--dur-fast)",
-						selected ? "bg-brand text-brand-foreground" : "bg-card/90 shadow-[0_0_0_1px_rgb(0_0_0/0.18)]",
-					)}
-				>
-					{selected && <Check className="size-3 stroke-3" />}
-				</span>
+				<>
+					{itemId && <PlaceBadge itemId={itemId} />}
+					<span
+						aria-hidden
+						className={cn(
+							"grid size-5 place-items-center rounded-full transition-colors duration-(--dur-fast)",
+							selected ? "bg-brand text-brand-foreground" : "bg-card/90 shadow-[0_0_0_1px_rgb(0_0_0/0.18)]",
+						)}
+					>
+						{selected && <Check className="size-3 stroke-3" />}
+					</span>
+				</>
 			}
 		/>
 	);

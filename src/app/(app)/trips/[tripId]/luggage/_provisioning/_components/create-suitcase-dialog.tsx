@@ -15,6 +15,9 @@ import { useCreateLuggageProvision } from "../_data/mutations";
 import { createLuggageProvisionSchema } from "../_data/schemas";
 import { primaryImageKey, type LuggageWithImages } from "@/lib/item-images";
 
+import { usePlaceLabel } from "../../../_components/place-label";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
+
 /** A catalog suitcase with how many units are still free to add to this trip. */
 type AvailableLuggage = LuggageWithImages & { remaining: number };
 
@@ -31,6 +34,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 	const [count, setCount] = useState(1);
 	const createProvision = useCreateLuggageProvision(tripId);
 	const isPending = createProvision.isPending;
+	const placeLabel = usePlaceLabel();
 
 	const form = useAppForm({
 		schema: createLuggageProvisionSchema,
@@ -93,7 +97,11 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 												aria-controls={comboListId}
 												className={cn("h-auto justify-between py-1.5", !field.value && "text-muted-foreground")}
 											>
-												{selected ? <ItemDisplay name={selected.name} imageKey={primaryImageKey(selected)} /> : "Select a suitcase to add"}
+												{selected ? (
+													<ItemDisplay name={placeLabel(generatePackingGearName(selected), selected.id)} imageKey={primaryImageKey(selected)} />
+												) : (
+													"Select a suitcase to add"
+												)}
 												<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 											</Button>
 										</PopoverTrigger>
@@ -104,7 +112,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 													<CommandEmpty>No suitcases found.</CommandEmpty>
 													{luggage.map((lug) => (
 														<CommandItem
-															value={lug.name}
+															value={placeLabel(generatePackingGearName(lug), lug.id)}
 															key={lug.id}
 															onSelect={() => {
 																form.setValue("luggageId", lug.id);
@@ -112,7 +120,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 																setComboOpen(false);
 															}}
 														>
-															<ItemDisplay name={lug.name} imageKey={primaryImageKey(lug)} />
+															<ItemDisplay name={placeLabel(generatePackingGearName(lug), lug.id)} imageKey={primaryImageKey(lug)} />
 														</CommandItem>
 													))}
 												</CommandList>
@@ -124,7 +132,7 @@ export function CreateSuitcaseDialog({ tripId, luggage }: { tripId: string; lugg
 							)}
 						/>
 						{selected && remaining > 1 && (
-							<div className="flex items-center gap-2 text-sm" data-testid="suitcase-qty" data-name={selected.name}>
+							<div className="flex items-center gap-2 text-sm" data-testid="suitcase-qty" data-name={generatePackingGearName(selected)}>
 								<span className="min-w-0 flex-1 truncate">How many?</span>
 								<span className="text-muted-foreground text-xs">{remaining} owned free</span>
 								<div className="flex items-center gap-1">

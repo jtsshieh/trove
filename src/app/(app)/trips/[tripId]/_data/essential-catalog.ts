@@ -21,6 +21,8 @@ export interface EssentialItemPickOption {
 	itemId: string;
 	name: string;
 	imageKey: string | null;
+	/** Whose place pickers name, when it isn't the first: the item itself, or a bathroom size's product. */
+	placedItemId: string;
 }
 
 /** The flattened pick-lists, one per app. */
@@ -44,45 +46,58 @@ export function pickKey(kind: EssentialKind, itemId: string): string {
 /**
  * Flatten the app reads into pick-lists. Bathroom offers each VARIANT (the
  * provisionable unit), labeled "Product · Variant"; electronics, documents and gear offer
- * the row itself.
+ * the row itself. Archived items (no longer owned) aren't offered; ones already on
+ * a trip stay there.
  */
 export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: Electronics, documents: Documents, gear: GearItems): EssentialItemCatalog {
 	const bathroomPicks: EssentialItemPickOption[] = [];
 	for (const product of bathroom) {
+		if (product.archivedAt) continue;
 		for (const variant of product.variants) {
 			bathroomPicks.push({
 				key: pickKey("Bathroom", variant.id),
 				kind: "Bathroom",
 				itemId: variant.id,
-				name: [generateBathroomName(product), variantLabel(variant)].filter(Boolean).join(" · "),
-				imageKey: primaryImageKey(product),
+				name: [generateBathroomName(product), variantLabel(variant, product.sizeUnit ?? undefined)].filter(Boolean).join(" · "),
+				// A size with its own photo (the refill pouch) shows that one.
+				imageKey: variant.imageKey ?? primaryImageKey(product),
+				placedItemId: product.id,
 			});
 		}
 	}
 
-	const electronicPicks: EssentialItemPickOption[] = electronics.map((e) => ({
-		key: pickKey("Electronic", e.id),
-		kind: "Electronic",
-		itemId: e.id,
-		name: e.name,
-		imageKey: primaryImageKey(e),
-	}));
+	const electronicPicks: EssentialItemPickOption[] = electronics
+		.filter((e) => !e.archivedAt)
+		.map((e) => ({
+			key: pickKey("Electronic", e.id),
+			kind: "Electronic",
+			itemId: e.id,
+			name: e.name,
+			imageKey: primaryImageKey(e),
+			placedItemId: e.id,
+		}));
 
-	const documentPicks: EssentialItemPickOption[] = documents.map((d) => ({
-		key: pickKey("Document", d.id),
-		kind: "Document",
-		itemId: d.id,
-		name: d.name,
-		imageKey: null,
-	}));
+	const documentPicks: EssentialItemPickOption[] = documents
+		.filter((d) => !d.archivedAt)
+		.map((d) => ({
+			key: pickKey("Document", d.id),
+			kind: "Document",
+			itemId: d.id,
+			name: d.name,
+			imageKey: null,
+			placedItemId: d.id,
+		}));
 
-	const gearPicks: EssentialItemPickOption[] = gear.map((g) => ({
-		key: pickKey("Gear", g.id),
-		kind: "Gear",
-		itemId: g.id,
-		name: generateGearName(g),
-		imageKey: primaryImageKey(g),
-	}));
+	const gearPicks: EssentialItemPickOption[] = gear
+		.filter((g) => !g.archivedAt)
+		.map((g) => ({
+			key: pickKey("Gear", g.id),
+			kind: "Gear",
+			itemId: g.id,
+			name: generateGearName(g),
+			imageKey: primaryImageKey(g),
+			placedItemId: g.id,
+		}));
 
 	return {
 		bathroom: bathroomPicks,

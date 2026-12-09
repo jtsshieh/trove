@@ -13,6 +13,8 @@ import { generateClothingName } from "@/lib/generate-clothing-name";
 import { cn } from "@/lib/utils";
 import { firstPieceImageKey, primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
 
+import { usePlaceLabel } from "../../_components/place-label";
+
 type ClosetClothing = ClothingWithImages & { type: { name: string; category: string } };
 
 /** Where an add lands: a day, or one of the day-agnostic lanes. */
@@ -47,6 +49,7 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [pending, setPending] = useState(false);
+	const placeLabel = usePlaceLabel();
 
 	const groups = useMemo<MultiSelectGroup<Option>[]>(() => {
 		if (!ctx) return [];
@@ -56,7 +59,11 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([heading, items]) => ({
 				heading,
-				items: sortByRank(items, (i) => i.order).map((c) => ({ key: `c:${c.id}`, name: generateClothingName(c), imageKey: primaryImageKey(c) })),
+				items: sortByRank(items, (i) => i.order).map((c) => ({
+					key: `c:${c.id}`,
+					name: placeLabel(generateClothingName(c), c.id),
+					imageKey: primaryImageKey(c),
+				})),
 			}));
 		if (target.section !== ProvisionSection.Day || ctx.outfits.length === 0) return clothes;
 		const outfits = {
@@ -68,7 +75,7 @@ export function AddPieces({ target, label, trigger }: { target: AddTarget; label
 			})),
 		};
 		return [outfits, ...clothes];
-	}, [ctx, target.section]);
+	}, [ctx, target.section, placeLabel]);
 
 	if (!ctx) return null;
 

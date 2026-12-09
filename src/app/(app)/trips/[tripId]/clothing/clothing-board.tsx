@@ -336,8 +336,9 @@ export function ClothingBoard({
 		},
 		[persist, trip.id],
 	);
-	// Pieces in long-term storage stay in the closet but aren't offered for packing.
-	const packable = useMemo(() => closet.filter((c) => !c.inStorage), [closet]);
+	// Archived pieces (no longer owned) aren't offered for packing. Pieces kept
+	// elsewhere still are, badged with their place; ones already on the trip stay.
+	const packable = useMemo(() => closet.filter((c) => !c.archivedAt), [closet]);
 	const addValue = useMemo(() => ({ closet: packable, outfits, add: addPieces }), [packable, outfits, addPieces]);
 
 	const { groups, write, props } = useDragBoard<BoardEntry>({

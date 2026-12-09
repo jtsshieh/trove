@@ -52,7 +52,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 			containerProvisions: {
 				orderBy: { container: { order: "asc" } },
 				include: {
-					container: { select: { name: true, type: true, ...itemImagesInclude } },
+					container: { select: { name: true, brandName: true, line: true, type: true, ...itemImagesInclude } },
 					clothingProvisions: { select: { packed: true } },
 					essentialProvisions: { select: { packed: true } },
 				},
@@ -60,7 +60,7 @@ export const getTripOverview = cache(async (tripId: string) => {
 			luggageProvisions: {
 				orderBy: { luggage: { order: "asc" } },
 				include: {
-					luggage: { select: { name: true, ...itemImagesInclude } },
+					luggage: { select: { name: true, brandName: true, line: true, ...itemImagesInclude } },
 					containerProvisions: { select: { packed: true } },
 				},
 			},

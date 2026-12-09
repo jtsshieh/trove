@@ -13,6 +13,7 @@ import { resolveEssentialItem } from "../../_data/essential-item";
 import type { ContainerPackingBoard } from "./_data/fetchers";
 import { ClothingPackItem, EssentialPackItem } from "./pack-items";
 import { primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 interface ContainerProvisionListProps {
 	tripId: string;
@@ -73,7 +74,7 @@ function ContainerPackCard({
 	return (
 		<PackCard
 			index={index}
-			name={containerProvision.container.name}
+			name={generatePackingGearName(containerProvision.container)}
 			imageKey={primaryImageKey(containerProvision.container)}
 			icon={<Box />}
 			meta={containerProvision.container.type}

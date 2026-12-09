@@ -19,9 +19,13 @@ export function LuggageProvisioningActions({ tripId }: { tripId: string }) {
 
 	// Offer a suitcase while the user still has units of it free (owned quantity
 	// minus how many are already on this trip). Each unit becomes its own card.
+	// Archived suitcases (no longer owned) aren't offered; ones on the trip stay.
 	const onTrip = new Map<string, number>();
 	for (const lp of board.luggageProvisions) onTrip.set(lp.luggageId, (onTrip.get(lp.luggageId) ?? 0) + 1);
-	const available = luggage.map((l) => ({ ...l, remaining: l.quantity - (onTrip.get(l.id) ?? 0) })).filter((l) => l.remaining > 0);
+	const available = luggage
+		.filter((l) => !l.archivedAt)
+		.map((l) => ({ ...l, remaining: l.quantity - (onTrip.get(l.id) ?? 0) }))
+		.filter((l) => l.remaining > 0);
 
 	return (
 		<>

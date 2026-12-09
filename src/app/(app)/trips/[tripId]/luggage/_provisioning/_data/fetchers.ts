@@ -4,7 +4,7 @@ import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
 import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
 
-import { getAllLuggage } from "@/app/(app)/closet/packing-gear/luggage/_data/fetchers";
+import { getAllLuggage } from "@/app/(app)/gear/(packing)/luggage/_data/fetchers";
 
 import { essentialItemInclude } from "../../../_data/essential-item";
 

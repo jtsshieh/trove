@@ -18,6 +18,7 @@ import { TripPageHeader } from "./_components/trip-page-header";
 import { getCarryOnCompliance } from "./_data/compliance";
 import { getTripOverview, type TripOverview } from "./_data/fetchers";
 import { primaryImageKey } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 export default async function TripPage(props: { params: Promise<{ tripId: string }> }) {
 	const { tripId } = await props.params;
@@ -339,7 +340,7 @@ function Boards({ trip, facts: f }: { trip: TripOverview; facts: Facts }) {
 			icon: <Luggage />,
 			href: f.href("/luggage"),
 			count: plural(bags.length, "bag"),
-			caption: bags.length === 0 ? "None yet" : bags.map((b) => b.luggage.name).join(", "),
+			caption: bags.length === 0 ? "None yet" : bags.map((b) => generatePackingGearName(b.luggage)).join(", "),
 			show: trip.mode !== TripMode.Audit,
 		},
 	];

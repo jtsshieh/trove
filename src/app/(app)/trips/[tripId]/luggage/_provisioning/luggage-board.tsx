@@ -25,6 +25,7 @@ import { DeleteSuitcaseDialog } from "./_components/delete-suitcase-dialog";
 import { LuggageKindPicker } from "./_components/luggage-kind-picker";
 import { ProvisionTile } from "../../containers/_provisioning/_components/provision-tile";
 import { primaryImageKey } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 type Suitcase = LuggageBoard["luggageProvisions"][number];
 type ItemKind = Extract<ItemType, "clothing" | "essential">;
@@ -523,20 +524,20 @@ function SuitcaseCard({
 		<section
 			ref={dragRef}
 			data-testid="suitcase-card"
-			data-name={suitcase.luggage.name}
+			data-name={generatePackingGearName(suitcase.luggage)}
 			className={cn("card-surface flex h-full flex-col gap-2.5 rounded-2xl p-3 transition-opacity duration-(--dur-fast)", isDragging && "drag-lift")}
 		>
 			<header className="flex items-center gap-2">
 				<span
 					ref={handleRef}
 					data-testid="suitcase-grip"
-					aria-label={`Reorder ${suitcase.luggage.name}`}
+					aria-label={`Reorder ${generatePackingGearName(suitcase.luggage)}`}
 					className="text-muted-foreground/60 hover-hover:hover:text-muted-foreground -ml-0.5 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md"
 				>
 					<GripVertical className="size-4" />
 				</span>
 				<GearHeading
-					name={suitcase.luggage.name}
+					name={generatePackingGearName(suitcase.luggage)}
 					imageKey={primaryImageKey(suitcase.luggage)}
 					fallbackIcon={<Briefcase />}
 					meta={
@@ -545,7 +546,7 @@ function SuitcaseCard({
 							: `${containerCount} ${containerCount === 1 ? "container" : "containers"} · ${itemTotal} ${itemTotal === 1 ? "item" : "items"}`
 					}
 				/>
-				<DeleteSuitcaseDialog tripId={tripId} luggageProvisionId={suitcase.id} name={suitcase.luggage.name} />
+				<DeleteSuitcaseDialog tripId={tripId} luggageProvisionId={suitcase.id} name={generatePackingGearName(suitcase.luggage)} />
 			</header>
 			<div className="recessed flex items-center justify-between gap-2 rounded-xl py-1 pr-1 pl-3">
 				<span className="text-meta text-muted-foreground">Checked in as</span>

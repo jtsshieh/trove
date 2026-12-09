@@ -11,6 +11,7 @@ import type { LuggagePackingBoard } from "./_data/api";
 import { ContainerPackItem } from "./container-item";
 import { DirectPackItem } from "./direct-item";
 import { primaryImageKey } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 interface LuggagePackListProps {
 	tripId: string;
@@ -56,7 +57,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 					<PackCard
 						key={luggageProvision.id}
 						index={index}
-						name={luggageProvision.luggage.name}
+						name={generatePackingGearName(luggageProvision.luggage)}
 						imageKey={primaryImageKey(luggageProvision.luggage)}
 						icon={<Luggage />}
 						meta={`${toPack} ${toPack === 1 ? "thing" : "things"} to pack`}
@@ -69,7 +70,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 								key={id}
 								tripId={tripId}
 								containerProvisionId={id}
-								containerName={container.name}
+								containerName={generatePackingGearName(container)}
 								imageKey={primaryImageKey(container)}
 								packed={packed}
 							/>

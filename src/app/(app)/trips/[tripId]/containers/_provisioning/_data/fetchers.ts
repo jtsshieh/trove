@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 import { getCurrentUserSafe } from "@/app/(app)/account/_data/fetchers";
-import { getAllContainers } from "@/app/(app)/closet/packing-gear/containers/_data/fetchers";
+import { getAllContainers } from "@/app/(app)/gear/(packing)/containers/_data/fetchers";
 import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
 
@@ -62,10 +62,14 @@ export const getContainerBoardData = cache(async (tripId: string) => {
 
 	// Offer a container as long as the user still has units of it free (owned quantity
 	// minus how many are already on this trip). Each unit becomes its own card, so a
-	// 3-of-a-kind container can be added up to three times.
+	// 3-of-a-kind container can be added up to three times. Archived containers (no
+	// longer owned) aren't offered; ones already on the trip stay.
 	const onTrip = new Map<string, number>();
 	for (const cp of board.containerProvisions) onTrip.set(cp.containerId, (onTrip.get(cp.containerId) ?? 0) + 1);
-	const available = containers.map((c) => ({ ...c, remaining: c.quantity - (onTrip.get(c.id) ?? 0) })).filter((c) => c.remaining > 0);
+	const available = containers
+		.filter((c) => !c.archivedAt)
+		.map((c) => ({ ...c, remaining: c.quantity - (onTrip.get(c.id) ?? 0) }))
+		.filter((c) => c.remaining > 0);
 
 	return { board, available };
 });

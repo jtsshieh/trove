@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { DragSource } from "@/components/dnd";
 import { FilterChips } from "@/components/filter-chips";
+import { PlaceBadge } from "@/components/places/place-filter";
 import { Tile, TileBadge, TileList } from "@/components/tile";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -347,16 +348,19 @@ function ClosetPiece({
 						data-used={fullyUsed || undefined}
 						aria-label={`Drag ${name} onto the board`}
 						badges={
-							multiQty && (
-								<TileBadge
-									tone={fullyUsed ? "muted" : "plain"}
-									data-testid="closet-left"
-									className={fullyUsed ? undefined : "text-brand-ink"}
-									title={`${placedCount} of ${value} placed${fullyUsed ? "" : ` · ${left} still to place`}`}
-								>
-									{fullyUsed ? "used" : `${left} left`}
-								</TileBadge>
-							)
+							<>
+								<PlaceBadge itemId={item.id} />
+								{multiQty && (
+									<TileBadge
+										tone={fullyUsed ? "muted" : "plain"}
+										data-testid="closet-left"
+										className={fullyUsed ? undefined : "text-brand-ink"}
+										title={`${placedCount} of ${value} placed${fullyUsed ? "" : ` · ${left} still to place`}`}
+									>
+										{fullyUsed ? "used" : `${left} left`}
+									</TileBadge>
+								)}
+							</>
 						}
 						actions={
 							<Button

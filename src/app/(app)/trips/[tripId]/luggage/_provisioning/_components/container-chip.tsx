@@ -6,6 +6,7 @@ import { Tile } from "@/components/tile";
 
 import type { LuggageBoard } from "../_data/fetchers";
 import { primaryImageKey } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 /** A container provision row as it appears on the suitcases board. */
 export type BoardContainer = LuggageBoard["containerProvisions"][number];
@@ -38,19 +39,19 @@ export function ContainerChip({
 		<Tile
 			ref={dragRef}
 			content={{
-				title: cp.container.name,
+				title: generatePackingGearName(cp.container),
 				subtitle: count === 1 ? "1 item" : `${count} items`,
 				imageKey: primaryImageKey(cp.container),
 				fallbackIcon: <Package />,
 			}}
 			isDragging={isDragging}
-			aria-label={`Drag ${cp.container.name}`}
+			aria-label={`Drag ${generatePackingGearName(cp.container)}`}
 			actions={
 				onRemove && (
 					<button
 						type="button"
 						onClick={onRemove}
-						aria-label={`Remove ${cp.container.name} from suitcase`}
+						aria-label={`Remove ${generatePackingGearName(cp.container)} from suitcase`}
 						className="bg-card/85 text-muted-foreground hover-hover:hover:text-foreground focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md shadow-sm backdrop-blur-sm outline-none transition-colors duration-(--dur-fast) focus-visible:ring-2"
 					>
 						<X className="size-4" />

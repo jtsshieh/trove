@@ -4,6 +4,7 @@ import { generateBathroomName } from "@/lib/generate-bathroom-name";
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
 import { type ComplianceItem, evaluateTripCarryOn } from "@/lib/liquids-compliance";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 const variantInclude = {
 	bathroomVariant: { include: { product: true } },
@@ -22,7 +23,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 	const bags = await prisma.luggageProvision.findMany({
 		where: { tripId, kind: "CarryOn" },
 		include: {
-			luggage: { select: { name: true } },
+			luggage: { select: { name: true, brandName: true, line: true } },
 			essentialProvisions: { where: { kind: "Bathroom" }, include: variantInclude },
 			containerProvisions: {
 				include: {
@@ -50,7 +51,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 				}));
 			return {
 				luggageProvisionId: bag.id,
-				luggageName: bag.luggage.name,
+				luggageName: generatePackingGearName(bag.luggage),
 				items,
 			};
 		}),

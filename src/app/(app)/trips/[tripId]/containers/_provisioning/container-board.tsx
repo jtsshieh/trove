@@ -38,6 +38,7 @@ import { containerBoardKeys } from "./_data/queries";
 import { ProvisionTile, type BoardItem } from "./_components/provision-tile";
 import type { ContainersBoard } from "./_data/fetchers";
 import { primaryImageKey } from "@/lib/item-images";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
 
 type ItemKind = Extract<ItemType, "clothing" | "essential">;
 
@@ -386,7 +387,7 @@ export function ContainerBoard({ tripId, board }: { tripId: string; board: Conta
 												handleRef={handleRef}
 												isDragging={isDragging}
 												tripId={tripId}
-												name={cp.container.name}
+												name={generatePackingGearName(cp.container)}
 												imageKey={primaryImageKey(cp.container)}
 												type={cp.container.type}
 												containerProvisionId={cp.id}

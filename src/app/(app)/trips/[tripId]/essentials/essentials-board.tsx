@@ -22,6 +22,7 @@ import { cn, focusOnMount } from "@/lib/utils";
 
 import { essentialTileContent, resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
 import type { EssentialItemPickOption } from "../_data/essential-catalog";
+import { usePlaceLabel } from "../_components/place-label";
 import { changeEssentialProvisionDayOrder, moveEssentialProvision } from "./_data/api";
 import {
 	useCreateEssentialProvisions,
@@ -570,6 +571,7 @@ function NewGroupButton({ tripId, kind, free, catalog }: { tripId: string; kind:
 	const [selected, setSelected] = React.useState<string[]>([]);
 	const createGroup = useCreateTripEssentialGroup(tripId);
 	const label = APP_LABELS[kind];
+	const placeLabel = usePlaceLabel();
 
 	type Option = { key: string; name: string; imageKey: string | null };
 	const onTrip: Option[] = free.map((s) => {
@@ -578,7 +580,7 @@ function NewGroupButton({ tripId, kind, free, catalog }: { tripId: string; kind:
 	});
 	const groups: MultiSelectGroup<Option>[] = [
 		{ heading: "On this trip", items: onTrip },
-		{ heading: `Add from ${label}`, items: catalog.map((o) => ({ key: o.key, name: o.name, imageKey: o.imageKey })) },
+		{ heading: `Add from ${label}`, items: catalog.map((o) => ({ key: o.key, name: placeLabel(o.name, o.placedItemId), imageKey: o.imageKey })) },
 	];
 
 	function onOpenChange(next: boolean) {
@@ -647,6 +649,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 	const [selected, setSelected] = React.useState<string[]>([]);
 	const createProvisions = useCreateEssentialProvisions(tripId);
 	const isPending = createProvisions.isPending;
+	const placeLabel = usePlaceLabel();
 
 	// One flat lookup so a selected key resolves back to its (kind, itemId) pick.
 	const byKey = React.useMemo(() => {
@@ -709,7 +712,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 						<MultiSelectCommand
 							groups={groups}
 							getKey={(o) => o.key}
-							getLabel={(o) => o.name}
+							getLabel={(o) => placeLabel(o.name, o.placedItemId)}
 							getImageKey={(o) => o.imageKey}
 							value={selected}
 							onValueChange={setSelected}

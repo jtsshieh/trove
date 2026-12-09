@@ -13,6 +13,9 @@ import { MultiSelectCommand } from "@/components/ui/multi-select-command";
 import { useCreateContainerProvision } from "../_data/mutations";
 import { primaryImageKey, type ContainerWithImages } from "@/lib/item-images";
 
+import { usePlaceLabel } from "../../../_components/place-label";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
+
 /** A catalog container with how many units are still free to add to this trip. */
 type AvailableContainer = ContainerWithImages & { remaining: number };
 
@@ -27,6 +30,7 @@ export function AddContainerDialog({ tripId, containers }: { tripId: string; con
 	// Per-container chosen count (defaults to 1 when first selected).
 	const [counts, setCounts] = useState<Record<string, number>>({});
 	const create = useCreateContainerProvision(tripId);
+	const placeLabel = usePlaceLabel();
 
 	const byId = new Map(containers.map((c) => [c.id, c]));
 
@@ -91,7 +95,7 @@ export function AddContainerDialog({ tripId, containers }: { tripId: string; con
 						},
 					]}
 					getKey={(c) => c.id}
-					getLabel={(c) => c.name}
+					getLabel={(c) => placeLabel(generatePackingGearName(c), c.id)}
 					getImageKey={(c) => primaryImageKey(c)}
 					value={selected}
 					onValueChange={onValueChange}
@@ -105,15 +109,15 @@ export function AddContainerDialog({ tripId, containers }: { tripId: string; con
 							.map((id) => byId.get(id))
 							.filter((c): c is AvailableContainer => !!c && c.remaining > 1)
 							.map((c) => (
-								<div key={c.id} data-testid="container-qty" data-name={c.name} className="flex items-center gap-2 text-sm">
-									<span className="min-w-0 flex-1 truncate">{c.name}</span>
+								<div key={c.id} data-testid="container-qty" data-name={generatePackingGearName(c)} className="flex items-center gap-2 text-sm">
+									<span className="min-w-0 flex-1 truncate">{generatePackingGearName(c)}</span>
 									<span className="text-muted-foreground text-xs">{c.remaining} owned free</span>
 									<div className="flex items-center gap-1">
 										<Button
 											type="button"
 											size="icon-xs"
 											variant="ghost"
-											aria-label={`Add one fewer ${c.name}`}
+											aria-label={`Add one fewer ${generatePackingGearName(c)}`}
 											disabled={(counts[c.id] ?? 1) <= 1}
 											onClick={() => setCount(c.id, -1)}
 										>
@@ -126,7 +130,7 @@ export function AddContainerDialog({ tripId, containers }: { tripId: string; con
 											type="button"
 											size="icon-xs"
 											variant="ghost"
-											aria-label={`Add one more ${c.name}`}
+											aria-label={`Add one more ${generatePackingGearName(c)}`}
 											disabled={(counts[c.id] ?? 1) >= c.remaining}
 											onClick={() => setCount(c.id, 1)}
 										>

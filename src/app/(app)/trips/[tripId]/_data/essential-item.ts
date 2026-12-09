@@ -3,6 +3,7 @@
 // matching its `kind`. These helpers centralise the include shape, display
 // resolution, and the create-data FK so every trips consumer agrees.
 
+import type { VolumeUnitKey } from "@/lib/units";
 import type { ReactNode } from "react";
 
 import type { TileContent } from "@/components/tile";
@@ -40,11 +41,13 @@ export interface PolymorphicItemRow {
 	bathroomVariant: {
 		id: string;
 		label: string | null;
+		imageKey?: string | null;
 		capacityMl?: number | null;
 		weightG?: number | null;
 		count?: number | null;
 		product: {
 			name: string;
+			sizeUnit?: VolumeUnitKey | null;
 			line?: string | null;
 			scent?: string | null;
 			images: readonly { key: string }[];
@@ -78,12 +81,16 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 		const v = row.bathroomVariant;
 		const { line, name, scent } = v.product;
 		const fullName = generateBathroomName({ brandName: v.product.brandName ?? null, line: line ?? null, name, scent: scent ?? null });
-		const size = variantLabel({ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null });
+		const size = variantLabel(
+			{ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null },
+			v.product.sizeUnit ?? undefined,
+		);
 		return {
 			kind: "Bathroom",
 			itemId: v.id,
 			name: size ? `${fullName} · ${size}` : fullName,
-			imageKey: primaryImageKey(v.product),
+			// A size with its own photo (the refill pouch) shows that one.
+			imageKey: v.imageKey ?? primaryImageKey(v.product),
 			// Like the catalog tile: the line or what it is, then the rest.
 			title: line || name,
 			subtitle: [line ? name : null, scent, size].filter(Boolean).join(" · ") || v.product.typeName || null,

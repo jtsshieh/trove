@@ -13,7 +13,7 @@ import { POP } from "@/lib/motion";
 import { useBulkTransition } from "@/lib/places-board";
 import { cn } from "@/lib/utils";
 
-import { checkOutChanges, moveChanges, type Counts, type Row, type View } from "./board-model";
+import { checkOutChanges, moveChanges, type Counts, type Row, type SupplyRow, type View } from "./board-model";
 import type { PlacePath } from "@/lib/place-paths";
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
@@ -23,7 +23,24 @@ const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
  * selected, and the changes that make sense here. In a place: move it or check
  * it out. Not placed: place it.
  */
-export function BulkBar({ view, rows, paths, counts, onClear }: { view: View; rows: Row[]; paths: PlacePath[]; counts: Counts; onClear: () => void }) {
+export function BulkBar({
+	view,
+	rows,
+	supplies,
+	paths,
+	counts,
+	onClear,
+	onMoveTo,
+}: {
+	view: View;
+	rows: Row[];
+	/** Selected supplies: they move by the board, which may ask which units go. */
+	supplies: SupplyRow[];
+	paths: PlacePath[];
+	counts: Counts;
+	onClear: () => void;
+	onMoveTo: (to: PlacePath) => void;
+}) {
 	const reduce = useReducedMotion();
 	const [dialog, setDialog] = useState<"move" | "checkOut" | null>(null);
 	const units = rows.reduce((n, r) => n + r.quantity, 0);
@@ -31,7 +48,7 @@ export function BulkBar({ view, rows, paths, counts, onClear }: { view: View; ro
 	return (
 		<>
 			<AnimatePresence>
-				{rows.length > 0 && (
+				{rows.length + supplies.length > 0 && (
 					<motion.div
 						key="bar"
 						role="toolbar"
@@ -47,10 +64,10 @@ export function BulkBar({ view, rows, paths, counts, onClear }: { view: View; ro
 							<X />
 						</Button>
 						<p className="text-label min-w-0 flex-1 truncate">
-							<span className="font-semibold tabular-nums">{rows.length}</span> selected
+							<span className="font-semibold tabular-nums">{rows.length + supplies.length}</span> selected
 							{units !== rows.length && <span className="text-muted-foreground tabular-nums"> · {units} units</span>}
 						</p>
-						{view.kind === "place" && (
+						{view.kind === "place" && supplies.length === 0 && (
 							<Button type="button" variant="outline" size="sm" onClick={() => setDialog("checkOut")}>
 								<LogOut /> Check out
 							</Button>
@@ -66,10 +83,11 @@ export function BulkBar({ view, rows, paths, counts, onClear }: { view: View; ro
 				onOpenChange={(open) => setDialog(open ? "move" : null)}
 				view={view}
 				rows={rows}
-				units={units}
+				units={units + supplies.length}
 				paths={paths}
 				counts={counts}
 				onDone={onClear}
+				onMoveTo={supplies.length ? onMoveTo : undefined}
 			/>
 			<CheckOutDialog open={dialog === "checkOut"} onOpenChange={(open) => setDialog(open ? "checkOut" : null)} rows={rows} units={units} onDone={onClear} />
 		</>
@@ -85,6 +103,7 @@ function MoveDialog({
 	paths,
 	counts,
 	onDone,
+	onMoveTo,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -94,6 +113,8 @@ function MoveDialog({
 	paths: PlacePath[];
 	counts: Counts;
 	onDone: () => void;
+	/** With supplies selected, the board takes the move from here. */
+	onMoveTo?: (to: PlacePath) => void;
 }) {
 	const here = view.kind === "place" ? view.placeId : null;
 	const [toPlaceId, setToPlaceId] = useState<string | null>(null);
@@ -104,6 +125,11 @@ function MoveDialog({
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (target && onMoveTo) {
+			onOpenChange(false);
+			setToPlaceId(null);
+			return onMoveTo(target);
+		}
 		if (!target || changes.length === 0) return;
 		try {
 			await bulk.mutateAsync({ changes });
@@ -155,9 +181,9 @@ function MoveDialog({
 					</div>
 					<Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (optional), e.g. Moving in for the semester" aria-label="Reason" />
 					<DialogFooter>
-						<Button type="submit" disabled={!target || changes.length === 0} loading={bulk.isPending}>
+						<Button type="submit" disabled={!target || (changes.length === 0 && !onMoveTo)} loading={bulk.isPending}>
 							{target
-								? changes.length === 0
+								? changes.length === 0 && !onMoveTo
 									? `Already at ${target.name}`
 									: `${view.kind === "unplaced" ? "Place" : "Move"} to ${target.name}`
 								: "Pick a place"}

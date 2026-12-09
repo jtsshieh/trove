@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { DragSource } from "@/components/dnd";
 import { PlaceSelect } from "@/components/places/place-fields";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,7 +30,7 @@ import {
 } from "@/app/(app)/bathroom/_data/mutations";
 
 import { BuyForm } from "./_components/buy-units";
-import { supplyTitle, type SupplyRow } from "./board-model";
+import { supplyTitle, type SupplyMove, type SupplyRow } from "./board-model";
 import { SpotTag, Thumb } from "./place-row";
 
 /**
@@ -38,11 +39,30 @@ import { SpotTag, Thumb } from "./place-row";
  * everyday step sits on the row (Finished, which brings the next stored one into
  * use; Refill, when a pouch is at hand; Start one, when none is in use), and the
  * rest (bring one over, buy, move, remove) sits behind ⋯. Drag a row onto a place
- * to move its stored units there; the one in use stays put.
+ * to move it there (see `supplyMoves`), or tick several and move them together.
  */
-export function SuppliesGroup({ rows, placeId, paths }: { rows: SupplyRow[]; placeId: string | null; paths: PlacePath[] }) {
+export function SuppliesGroup({
+	rows,
+	placeId,
+	paths,
+	selected,
+	dragCount,
+	onToggle,
+	onToggleAll,
+}: {
+	rows: SupplyRow[];
+	placeId: string | null;
+	paths: PlacePath[];
+	/** The board's selection, by drag id: items and supplies move together. */
+	selected: Set<string>;
+	/** How many things a drag of a selected row carries. */
+	dragCount: number;
+	onToggle: (key: string) => void;
+	onToggleAll: () => void;
+}) {
 	const app = getApp("bathroom")!;
 	const units = rows.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
+	const all = rows.every((r) => selected.has(supplyDragId(r.variant.id)));
 	return (
 		<section aria-labelledby="places-group-supplies">
 			<div className="mb-2 flex min-h-7 items-center gap-2 px-1">
@@ -51,22 +71,24 @@ export function SuppliesGroup({ rows, placeId, paths }: { rows: SupplyRow[]; pla
 					Supplies
 				</h3>
 				<span className="text-meta text-muted-foreground tabular-nums">{units}</span>
-				<Link
-					href="/inventory/stock"
-					className="text-meta text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-0.5 rounded-sm px-1"
-				>
+				<Button type="button" variant="ghost" size="xs" className="text-muted-foreground ml-auto" onClick={onToggleAll}>
+					{all ? "Deselect" : "Select all"}
+				</Button>
+				<Link href="/inventory/stock" className="text-meta text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 rounded-sm px-1">
 					Restock <ChevronRight className="size-3" />
 				</Link>
 			</div>
 			{/* Wider than item rows: a supply carries its actions on the row. */}
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] gap-2">
-				{rows.map((row, i) =>
-					row.product.nature === "Launderable" ? (
-						<TowelRow key={row.key} row={row} index={i} />
+				{rows.map((row, i) => {
+					const key = supplyDragId(row.variant.id);
+					const pick: Pick = { selected: selected.has(key), dragCount: selected.has(key) ? dragCount : 1, onToggle: () => onToggle(key) };
+					return row.product.nature === "Launderable" ? (
+						<TowelRow key={row.key} row={row} index={i} pick={pick} />
 					) : (
-						<ConsumableRow key={row.key} row={row} index={i} placeId={placeId} paths={paths} />
-					),
-				)}
+						<ConsumableRow key={row.key} row={row} index={i} placeId={placeId} paths={paths} pick={pick} />
+					);
+				})}
 			</div>
 		</section>
 	);
@@ -75,31 +97,46 @@ export function SuppliesGroup({ rows, placeId, paths }: { rows: SupplyRow[]; pla
 /** Supply rows drag out to places; nothing drops back into the list. */
 const SUPPLY_ZONE: Zone = { kind: "place", ownerId: "" };
 
-/** A supply row's drag id; the board reads the variant back from it on drop. */
+/** A supply row's drag id, which is also its key in the board's selection. */
 export const supplyDragId = (variantId: string) => `supply:${variantId}`;
-export const supplyOfDragId = (id: string) => (id.startsWith("supply:") ? id.slice("supply:".length) : null);
 
-function RowShell({ row, index, children, counts }: { row: SupplyRow; index: number; children: ReactNode; counts: ReactNode }) {
+/** A row's place in the board's selection. */
+type Pick = { selected: boolean; dragCount: number; onToggle: () => void };
+
+function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; index: number; pick: Pick; children: ReactNode; counts: ReactNode }) {
 	const content = bathroomTileContent(row.product);
 	const detail = row.detail;
+	const title = supplyTitle(row.product);
 	return (
 		<DragSource id={supplyDragId(row.variant.id)} type="placeRow" zone={SUPPLY_ZONE}>
 			{({ ref, isDragging }) => (
 				<div
 					ref={ref}
 					data-testid="supply-row"
+					data-selected={pick.selected || undefined}
 					data-dragging={isDragging || undefined}
 					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}
 					className={cn(
-						"raised animate-rise relative flex min-h-16 min-w-0 cursor-grab items-center gap-2.5 rounded-xl py-2 pr-1.5 pl-2.5",
+						"raised animate-rise relative flex min-h-16 min-w-0 cursor-grab items-center gap-2.5 rounded-xl py-2 pr-1.5 pl-1",
+						// As variants, so they win over `raised`'s own shadow and fill.
+						"data-selected:bg-accent data-selected:bg-none data-selected:shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 						"data-dragging:z-50 data-dragging:cursor-grabbing data-dragging:shadow-[var(--shadow-card-hover)]",
 					)}
 				>
+					{isDragging && pick.dragCount > 1 && (
+						<span className="raised-accent text-eyebrow text-primary-foreground absolute -top-2 -right-2 z-20 grid h-5 min-w-5 place-items-center rounded-full px-1.5 tabular-nums">
+							{pick.dragCount}
+						</span>
+					)}
+					{/* The box stays a click: pressing it never starts a drag. */}
+					<span className="grid size-9 shrink-0 place-items-center" onPointerDown={(e) => e.stopPropagation()}>
+						<Checkbox checked={pick.selected} onCheckedChange={pick.onToggle} aria-label={`Select ${[title, detail].filter(Boolean).join(" · ")}`} />
+					</span>
 					<Thumb content={content} />
 					{/* Three lines: what it is, which one (same-named supplies tell apart here), and how many. */}
 					<span className="flex min-w-0 flex-1 flex-col">
 						<span className="text-label truncate font-semibold" title={content.label}>
-							{supplyTitle(row.product)}
+							{title}
 						</span>
 						{detail && <span className="text-meta text-muted-foreground truncate">{detail}</span>}
 						<span className="text-meta text-foreground/75 truncate tabular-nums">{counts}</span>
@@ -141,8 +178,24 @@ function bestElsewhere(variants: BathroomVariantWithStock[], placeId: string, pa
 	return best ? { placeId: best[0], name: paths.find((p) => p.id === best[0])!.path, count: best[1] } : null;
 }
 
-/** Moving a row's stored units to a place, from each spot they sit in, the one in use left where it is. */
-export function useMoveStored() {
+/** Running supply moves (see `supplyParts`), one after another. Resolves to how many units moved. */
+export function useMoveSupplies() {
+	const move = useMoveBathroomUnits();
+	return {
+		isPending: move.isPending,
+		run: async (moves: SupplyMove[], toPlaceId: string) => {
+			let moved = 0;
+			for (const { variantId, fromPlaceId, count, states } of moves) {
+				const { updated } = await move.mutateAsync({ variantId, input: { fromPlaceId, toPlaceId, count, states } });
+				moved += updated;
+			}
+			return moved;
+		},
+	};
+}
+
+/** Moving some of a row's stored units to a place, from each spot they sit in, the one in use left where it is. */
+function useMoveStored() {
 	const move = useMoveBathroomUnits();
 	return {
 		isPending: move.isPending,
@@ -167,7 +220,19 @@ export function useMoveStored() {
  * One consumable size at a place. Not placed yet (`placeId` null), it can only be
  * moved to a place or removed: it's used where it's kept.
  */
-function ConsumableRow({ row, index, placeId: viewId, paths }: { row: SupplyRow; index: number; placeId: string | null; paths: PlacePath[] }) {
+function ConsumableRow({
+	row,
+	index,
+	placeId: viewId,
+	paths,
+	pick,
+}: {
+	row: SupplyRow;
+	index: number;
+	placeId: string | null;
+	paths: PlacePath[];
+	pick: Pick;
+}) {
 	const placed = viewId !== null;
 	const placeId = viewId ?? "";
 	const router = useRouter();
@@ -294,7 +359,7 @@ function ConsumableRow({ row, index, placeId: viewId, paths }: { row: SupplyRow;
 
 	return (
 		<>
-			<RowShell row={row} index={index} counts={counts}>
+			<RowShell row={row} index={index} pick={pick} counts={counts}>
 				{secondary && (
 					<Button size="sm" variant="outline" className="max-sm:hidden" loading={ACTIONS[secondary].pending} disabled={busy} onClick={ACTIONS[secondary].run}>
 						<SecondaryIcon icon={ACTIONS[secondary].icon} pending={ACTIONS[secondary].pending} />
@@ -422,9 +487,9 @@ function MoveStoredForm({ row, name, onDone }: { row: SupplyRow; name: string; o
 }
 
 /** A towel's place on the board: its counts, washed and used on the Laundry tab. */
-function TowelRow({ row, index }: { row: SupplyRow; index: number }) {
+function TowelRow({ row, index, pick }: { row: SupplyRow; index: number; pick: Pick }) {
 	return (
-		<RowShell row={row} index={index} counts={<Counts inUse={row.inUse} rest={[`${row.stored} clean`, row.away > 0 && `${row.away} to wash`]} />}>
+		<RowShell row={row} index={index} pick={pick} counts={<Counts inUse={row.inUse} rest={[`${row.stored} clean`, row.away > 0 && `${row.away} to wash`]} />}>
 			<Link href="/inventory/laundry" className={buttonVariants({ size: "sm", variant: "ghost" })}>
 				<WashingMachine /> Laundry
 			</Link>

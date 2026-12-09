@@ -1,5 +1,5 @@
 import type { Holding } from "@/generated/prisma/client";
-import { HoldingState } from "@/generated/prisma/enums";
+import { HoldingState, UnitState } from "@/generated/prisma/enums";
 import type { TransitionInput } from "@/lib/domains/places/holding-schemas";
 import type { BoardEntry } from "@/lib/places-board";
 import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
@@ -250,6 +250,8 @@ export interface SupplyRow {
 	inUseAt: string[];
 	storedAt: { placeId: string; count: number }[];
 	refillsAt: string[];
+	/** Every place in the scope holding any of this size. */
+	at: string[];
 	/** Spots inside the viewed place holding any of it ("Storage"). */
 	spots: string[];
 	haystack: string;
@@ -312,6 +314,7 @@ export function suppliesFor(
 				inUseAt: here.filter(([, s]) => (consumable ? s.open : s.inUse) > 0).map(([id]) => id),
 				storedAt: here.filter(([, s]) => s.inStock > 0).map(([id, s]) => ({ placeId: id, count: s.inStock })),
 				refillsAt: refills.map(([id]) => id),
+				at: here.map(([id]) => id),
 				spots,
 				haystack: [product.name, product.line, product.scent, product.brandName, product.typeName, label, ...spots].filter(Boolean).join(" ").toLowerCase(),
 			});
@@ -331,6 +334,100 @@ export const supplyTitle = (product: Pick<BathroomProductWithVariants, "line" | 
  */
 export function supplyDetail(product: Pick<BathroomProductWithVariants, "line" | "name" | "typeName">, label: string, volume: string | null) {
 	return [product.line ? product.name : product.typeName, label === "Standard" ? null : label, volume].filter(Boolean).join(" · ");
+}
+
+/** The top-level place a place sits in: Dorm, for Dorm › Bathroom. */
+const topOf = (paths: PlacePath[], id: string) => paths.find((p) => p.id === id)?.topId ?? id;
+
+/** One kind of a supply's units at the board's place: the ones in use, the stored ones… */
+export interface SupplyPart {
+	kind: "inUse" | "stored" | "toWash" | "refills";
+	/** "In use", "Stored", "Clean", "To wash", "Refill pouches". */
+	label: string;
+	count: number;
+	/** Where they sit, so a move takes them from each place in turn. */
+	sources: { variantId: string; placeId: string; count: number }[];
+	states: UnitState[];
+	/**
+	 * Whether a move takes them without asking. The one in use comes along only
+	 * within its own top-level place (Dorm into Dorm › Bathroom: tidying up); to
+	 * another place, a move is a restock, and it stays where it's used.
+	 */
+	byDefault: boolean;
+}
+
+/** A supply's units at the board's place, by kind, for moving them to `toPlaceId`. */
+export function supplyParts(row: SupplyRow, toPlaceId: string, paths: PlacePath[]): SupplyPart[] {
+	const towel = row.product.nature === "Launderable";
+	const from = row.at.filter((id) => id !== toPlaceId);
+	const stockAt = (id: string) => row.variant.stock.byPlace[id];
+	const sourcesOf = (variantId: string, count: (id: string) => number) =>
+		from.map((placeId) => ({ variantId, placeId, count: count(placeId) })).filter((s) => s.count > 0);
+	const inUse = sourcesOf(row.variant.id, (id) => (towel ? stockAt(id)?.inUse : stockAt(id)?.open) ?? 0);
+	const refillVariants = row.product.variants.filter((v) => v.isRefill && v.id !== row.variant.id);
+	const refillWord = refillVariants[0]?.label?.trim() || "Refill";
+	const parts: SupplyPart[] = [
+		{
+			kind: "inUse",
+			label: "In use",
+			states: [towel ? UnitState.InUse : UnitState.Open],
+			sources: inUse,
+			count: 0,
+			byDefault: inUse.every((s) => s.placeId !== UNPLACED && topOf(paths, s.placeId) === topOf(paths, toPlaceId)),
+		},
+		{
+			kind: "stored",
+			label: towel ? "Clean" : row.variant.isRefill ? row.variant.label?.trim() || "Refill" : "Stored",
+			states: [UnitState.InStock],
+			sources: sourcesOf(row.variant.id, (id) => stockAt(id)?.inStock ?? 0),
+			count: 0,
+			byDefault: true,
+		},
+		{
+			kind: "toWash",
+			label: "To wash",
+			states: [UnitState.Dirty],
+			sources: towel ? sourcesOf(row.variant.id, (id) => (stockAt(id) ? stockAt(id).onHand - stockAt(id).inStock - stockAt(id).inUse : 0)) : [],
+			count: 0,
+			byDefault: true,
+		},
+		{
+			kind: "refills",
+			label: refillWord,
+			states: [UnitState.InStock],
+			sources: refillVariants
+				.flatMap((v) =>
+					row.refillsAt.filter((id) => id !== toPlaceId).map((placeId) => ({ variantId: v.id, placeId, count: v.stock.byPlace[placeId]?.inStock ?? 0 })),
+				)
+				.filter((s) => s.count > 0),
+			count: 0,
+			byDefault: true,
+		},
+	];
+	return parts.map((p) => ({ ...p, count: p.sources.reduce((n, s) => n + s.count, 0) })).filter((p) => p.count > 0);
+}
+
+/** Whether a drop needs asking: more than one kind would move, or only some of one. */
+export const supplyDropIsClear = (parts: SupplyPart[]) => parts.length <= 1 && parts.every((p) => p.byDefault);
+
+export interface SupplyMove {
+	variantId: string;
+	fromPlaceId: string | null;
+	count: number;
+	states: UnitState[];
+}
+
+/** The moves that take `count` of a part, place by place. */
+export function partMoves(part: SupplyPart, count = part.count): SupplyMove[] {
+	const moves: SupplyMove[] = [];
+	let left = count;
+	for (const s of part.sources) {
+		if (left <= 0) break;
+		const n = Math.min(s.count, left, 999);
+		moves.push({ variantId: s.variantId, fromPlaceId: s.placeId === UNPLACED ? null : s.placeId, count: n, states: part.states });
+		left -= n;
+	}
+	return moves;
 }
 
 /** Moving everything selected: each holding goes whole, and not-placed units get placed. */

@@ -2,6 +2,8 @@ import { execSync } from "node:child_process";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { dndDrag } from "./helpers/dnd";
+
 // Bathroom's catalog only defines products + variants. Inventory keeps their
 // state: consumables sit on the board under their place (in use, stored), Stock
 // is what to buy, Laundry washes towels, and appliances are placed like anything.
@@ -216,4 +218,54 @@ test("catalog is add-only and the dialog adapts to the chosen nature", async ({ 
 	await dialog.getByRole("radio", { name: "Appliance" }).click();
 	await expect(dialog.getByLabel("Form")).toHaveCount(0);
 	await expect(dialog.getByPlaceholder("Size", { exact: true })).toHaveCount(0);
+});
+
+test("board — a drop with more than one kind of unit asks which ones move", async ({ page }) => {
+	const products = await get<{ id: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const shampoo = products.find((p) => p.name === "Shampoo")!;
+	const home = await placeId(page, "Home");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: home });
+	const pouch = await post<{ id: string }>(page, `/api/bathroom-products/${shampoo.id}/variants`, { label: "Refill pouch", capacityMl: 500, isRefill: true });
+	await post(page, `/api/variants/${pouch.id}/batches`, { quantity: 2, placeId: home });
+
+	await page.goto(`/inventory?place=${home}`);
+	const row = supply(page, "250 mL");
+	await row.getByRole("button", { name: "Start one" }).click();
+	await expect(row).toContainText("1 in use · 2 stored · 2 refills");
+	const node = (name: string) => page.getByRole("navigation", { name: "Places" }).locator(`[data-testid="place-node"][data-name="${name}"]`).first();
+
+	// Into a spot of the same place: everything comes along, the one in use too.
+	await dndDrag(page, row.getByText("Shampoo").first(), node("Bathroom"));
+	const dialog = page.getByTestId("move-supplies");
+	await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+	for (const box of await dialog.getByRole("checkbox").all()) await expect(box).toBeChecked();
+	await dialog.getByRole("button", { name: "Move 5" }).click();
+	await expect(dialog).not.toBeVisible();
+	await page.goto(`/inventory?place=${bathroom.id}`);
+	await expect(supply(page, "250 mL")).toContainText("1 in use · 2 stored · 2 refills");
+
+	// To another place: a restock, so the one in use stays unless ticked.
+	await dndDrag(page, supply(page, "250 mL").getByText("Shampoo").first(), node("Dorm"));
+	await expect(dialog.getByText("Stays where it's used unless ticked")).toBeVisible();
+	await dialog.getByLabel("How many stored").fill("1");
+	await dialog.getByRole("button", { name: "Move 3" }).click();
+	await expect(dialog).not.toBeVisible();
+	await expect(supply(page, "250 mL")).toContainText("1 in use · 1 stored");
+	await page.goto(`/inventory?place=${await placeId(page, "Dorm")}`);
+	await expect(supply(page, "250 mL")).toContainText("None in use · 1 stored · 2 refills");
+});
+
+test("board — supplies select alongside things and move together", async ({ page }) => {
+	const home = await placeId(page, "Home");
+	await page.goto(`/inventory?place=${home}`);
+	await page.getByRole("button", { name: "Select all" }).last().click();
+	await expect(page.getByTestId("bulk-bar")).toContainText("selected");
+	await page.getByTestId("bulk-bar").getByRole("button", { name: "Move" }).click();
+	await page.getByRole("radio", { name: /Dorm/ }).click();
+	await page.getByTestId("bulk-move").getByRole("button", { name: "Move to Dorm" }).click();
+	// Only stored Shampoo here, so nothing to ask: it just moves.
+	await expect(page.getByTestId("move-supplies")).toHaveCount(0);
+	await expect(page.getByText(/Moved .* to Dorm/)).toBeVisible();
+	await page.goto(`/inventory?place=${await placeId(page, "Dorm")}`);
+	await expect(supply(page, "250 mL")).toContainText("None in use · 3 stored");
 });

@@ -24,13 +24,31 @@ import { variantName } from "@/app/(app)/bathroom/_components/stock-ui";
 import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
-import { countBoard, dropChanges, groupRows, rowsFor, suppliesFor, viewKey, type Group, type Row, type SizeName, type View } from "./board-model";
+import {
+	countBoard,
+	dropChanges,
+	groupRows,
+	partMoves,
+	rowsFor,
+	suppliesFor,
+	supplyDropIsClear,
+	supplyParts,
+	supplyTitle,
+	viewKey,
+	type Group,
+	type Row,
+	type SizeName,
+	type SupplyRow,
+	type View,
+} from "./board-model";
+import type { PlacePath } from "@/lib/place-paths";
 import { BulkBar } from "./bulk-actions";
 import { ItemPlacesDialog } from "./item-places-dialog";
 import { beforeOfGap, PlaceChips, PlaceRail, placeOfDragId, TOP_LEVEL } from "./place-nav";
 import { placePaths } from "@/lib/place-paths";
 import { PlaceRow } from "./place-row";
-import { SuppliesGroup, supplyOfDragId, useMoveStored } from "./supplies";
+import { SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
+import { MoveSuppliesDialog, type PendingMove } from "./move-supplies-dialog";
 
 const ALL = "all";
 /** The filter chip for consumables and towels, which aren't a section's items but its stock. */
@@ -121,10 +139,29 @@ export function PlacesBoard() {
 	const searchedSupplies = allSupplies.filter((r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)));
 	const supplies = section === ALL || section === SUPPLIES ? searchedSupplies : [];
 	const supplyUnits = (list: typeof allSupplies) => list.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
-	const moveStored = useMoveStored();
+	const moveSupplies = useMoveSupplies();
+	// A drop that needs asking what it means: which of a supply's units go.
+	const [pending, setPending] = useState<PendingMove | null>(null);
 
 	// What's selected stays selected through a search, so two searches can build one move.
+	// Supplies sit in the same selection, by their drag id.
 	const chosen = useMemo(() => rows.filter((r) => selected.has(r.key)), [rows, selected]);
+	const chosenSupplies = useMemo(() => allSupplies.filter((r) => selected.has(supplyDragId(r.variant.id))), [allSupplies, selected]);
+	const toggleKey = (key: string) => {
+		const next = new Set(selected);
+		if (!next.delete(key)) next.add(key);
+		setSelected(next);
+	};
+	const toggleSupplies = () => {
+		const next = new Set(selected);
+		const keys = supplies.map((r) => supplyDragId(r.variant.id));
+		const all = keys.every((k) => next.has(k));
+		for (const k of keys) {
+			if (all) next.delete(k);
+			else next.add(k);
+		}
+		setSelected(next);
+	};
 	const clear = useCallback(() => {
 		setSelected(new Set());
 		setAnchor(null);
@@ -213,40 +250,39 @@ export function PlacesBoard() {
 			const { source, target } = event.operation;
 			if (event.canceled || !source || !target || !isZoneData(target.data) || target.data.zone.kind !== "place") return;
 			if (isItemData(source.data) && source.data.type === "place") return dropPlace(placeOfDragId(String(source.id)), target.data.zone.ownerId);
-			// A supply brings its stored units; the one in use stays where it's used.
-			const supplyId = supplyOfDragId(String(source.id));
-			if (supplyId) {
-				const supply = allSupplies.find((r) => r.variant.id === supplyId);
-				const to = paths.find((p) => p.id === target.data.zone.ownerId);
-				if (!supply || !to) return;
-				if (supply.stored === 0) return void toast(`Nothing stored to move · the one in use stays`);
-				try {
-					const moved = await moveStored.run(supply, to.id);
-					if (moved === 0) toast(`Already at ${to.name}`);
-					else toast.success(`Moved ${moved} stored ${supply.product.line || supply.product.name} to ${to.path}`);
-				} catch {
-					// The mutation already showed a toast.
-				}
-				return;
-			}
-			const row = rows.find((r) => r.key === String(source.id));
-			const place = paths.find((p) => p.id === target.data.zone.ownerId);
-			if (!row || !place) return;
-			const moving = selected.has(row.key) ? chosen : [row];
-			const changes = dropChanges(moving, place.id);
-			if (changes.length === 0) return void toast(`Already at ${place.name}`);
-			const units = moving.reduce((n, r) => n + r.quantity, 0);
-			try {
-				await bulk.mutateAsync({ changes });
-				toast.success(`Moved ${moving.length === 1 ? row.title : things(units)} to ${place.path}`);
-				if (moving !== chosen || chosen.length) clear();
-			} catch {
-				// The mutation already showed a toast.
-			}
+			const to = paths.find((p) => p.id === target.data.zone.ownerId);
+			if (!to) return;
+			// A selected row brings the whole selection, supplies and things alike.
+			const id = String(source.id);
+			const supply = allSupplies.find((r) => supplyDragId(r.variant.id) === id);
+			const row = rows.find((r) => r.key === id);
+			if (!supply && !row) return;
+			const inSelection = selected.has(id);
+			await moveTo(inSelection ? chosen : row ? [row] : [], inSelection ? chosenSupplies : supply ? [supply] : [], to, inSelection);
 		},
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[rows, paths, places, selected, chosen, bulk, clear, allSupplies, moveStored],
+		[rows, paths, places, selected, chosen, chosenSupplies, bulk, clear, allSupplies, moveSupplies],
 	);
+
+	/** Moving things and supplies to a place, asking first when a supply's part is unclear. */
+	async function moveTo(movingRows: Row[], movingSupplies: SupplyRow[], to: PlacePath, fromSelection: boolean) {
+		const parts = movingSupplies.map((s) => supplyParts(s, to.id, paths));
+		// Something unclear (the one in use, or more than one kind of a supply): ask.
+		if (parts.some((p) => !supplyDropIsClear(p))) return void setPending({ rows: movingRows, supplies: movingSupplies, to });
+		const changes = dropChanges(movingRows, to.id);
+		const moves = parts.flat().flatMap((p) => partMoves(p));
+		if (changes.length === 0 && moves.length === 0) return void toast(`Already at ${to.name}`);
+		const units = movingRows.reduce((n, r) => n + r.quantity, 0) + moves.reduce((n, m) => n + m.count, 0);
+		try {
+			if (changes.length) await bulk.mutateAsync({ changes });
+			if (moves.length) await moveSupplies.run(moves, to.id);
+			const one = movingRows.length + movingSupplies.length === 1;
+			toast.success(`Moved ${one ? (movingRows[0]?.title ?? supplyTitle(movingSupplies[0].product)) : things(units)} to ${to.path}`);
+			if (fromSelection) clear();
+		} catch {
+			// The mutation already showed a toast.
+		}
+	}
 
 	const openEntry = entries.find((e) => e.id === openId) ?? null;
 	const sections = [
@@ -387,7 +423,7 @@ export function PlacesBoard() {
 											index={i}
 											selected={selected.has(row.key)}
 											selecting={selected.size > 0}
-											dragCount={selected.has(row.key) ? chosen.length : 1}
+											dragCount={selected.has(row.key) ? chosen.length + chosenSupplies.length : 1}
 											onToggle={(e) => toggle(row, e.shiftKey)}
 											onOpen={() => {
 												setOpenId(row.entry.id);
@@ -397,12 +433,31 @@ export function PlacesBoard() {
 									))}
 								</RowGroup>
 							))}
-							{supplies.length > 0 && <SuppliesGroup rows={supplies} placeId={view.kind === "place" ? view.placeId : null} paths={paths} />}
+							{supplies.length > 0 && (
+								<SuppliesGroup
+									rows={supplies}
+									placeId={view.kind === "place" ? view.placeId : null}
+									paths={paths}
+									selected={selected}
+									dragCount={chosen.length + chosenSupplies.length}
+									onToggle={toggleKey}
+									onToggleAll={toggleSupplies}
+								/>
+							)}
 						</div>
 					)}
 				</section>
 
-				<BulkBar view={view} rows={chosen} paths={paths} counts={counts} onClear={clear} />
+				<BulkBar
+					view={view}
+					rows={chosen}
+					supplies={chosenSupplies}
+					paths={paths}
+					counts={counts}
+					onClear={clear}
+					onMoveTo={(to) => moveTo(chosen, chosenSupplies, to, true)}
+				/>
+				<MoveSuppliesDialog pending={pending} paths={paths} onClose={() => setPending(null)} onMoved={clear} />
 			</div>
 		</DragBoard>
 	);

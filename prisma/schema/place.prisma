@@ -1,0 +1,27 @@
+// Where things are kept: the user's own places (Home, Storage, Dorm…), each
+// with spots nested inside (Home › Bedroom › Closet).
+// Durable items are placed through holdings (inventory.prisma); consumables are
+// placed per unit, so their stock can be counted at each place.
+model Place {
+  id String @id @default(cuid())
+
+  name  String
+  // Manual ordering (lexorank) among its siblings.
+  order String
+
+  // A spot inside another place: Home › Bedroom › Top drawer. Null at the top.
+  parentId String? @map("parent_id")
+  parent   Place?  @relation("PlaceTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Place[] @relation("PlaceTree")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  bathroomUnits BathroomUnit[]
+  holdings      Holding[]
+  movesOut      Movement[]     @relation("MovementFrom")
+  movesIn       Movement[]     @relation("MovementTo")
+
+  @@unique([userId, parentId, name])
+  @@map("places")
+}

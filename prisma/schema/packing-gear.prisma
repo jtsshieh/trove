@@ -1,14 +1,26 @@
 model Container {
   id String @id @default(cuid())
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   order String
 
-  name String
-  type ContainerType
+  // What it is ("Packing Cube"); `line` is the maker's product line, which
+  // names the item on its tile when set. The brand's logo is looked up by name.
+  name      String
+  line      String?
+  brandName String?       @map("brand_name")
+  color     String?
+  type      ContainerType
 
   quantity Int @default(1)
 
   images ItemImage[] // ordered photos; the first is the primary
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -21,13 +33,26 @@ model Container {
 model Luggage {
   id String @id @default(cuid())
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   order String
 
-  name String
+  // What it is ("Carry-On"); `line` is the maker's product line ("Bigger
+  // Carry-On Flex"), which names the piece on its tile when set. The brand's
+  // logo is looked up by name.
+  name      String
+  line      String?
+  brandName String? @map("brand_name")
+  color     String?
 
   quantity Int @default(1)
 
   images ItemImage[] // ordered photos; the first is the primary
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -1,0 +1,103 @@
+// Furniture = everything a home is furnished and kept with: furniture itself
+// (desks, chairs, shelves, beds, lamps), kitchenware, household appliances,
+// linens and decor, tools and cleaning things. The Home app edits it; the model
+// keeps its first name. Flat items with a `kind`, a brand, a size, the orders
+// they came from and photos, like gear. A part or add-on (a desktop, a purifier's
+// filter) points at the piece it goes with, which lists it, the way a toothbrush
+// lists its case.
+
+enum FurnitureKind {
+  Desk
+  Seating // chairs, stools, sofas
+  Table
+  Storage // shelves, dressers, drawers, cabinets
+  Bed // frames, mattresses
+  Lighting
+  // Parts and add-ons, of any kind of thing: desktops, cable trays, filters,
+  // drapery motors. Usually linked to their piece by `forId`.
+  Accessory
+  Other
+  // Kitchen
+  Cookware // pots, pans, bakeware
+  Utensil // knives, spatulas, measuring cups
+  Tableware // plates, bowls, glasses, mugs
+  KitchenAppliance // kettles, blenders, rice cookers
+  // Household appliances
+  HomeAppliance // air purifiers, fans, vacuums, humidifiers
+  // Linens and decor
+  Bedding // sheets, duvets, pillows
+  Curtain // curtains, drapery, blinds
+  Rug
+  Decor // frames, plants, vases
+  // Tools and cleaning
+  Tool
+  Cleaning // mops, brooms, cleaning supplies
+}
+
+model Furniture {
+  id String @id @default(cuid())
+
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
+  // What it is, without the brand ("Standing Desk Frame"); `line` is the maker's
+  // product line ("E7"), which names the item on its tile when set.
+  name String
+  line String?
+  kind FurnitureKind @default(Other)
+
+  // The brand as typed; its logo is looked up by name.
+  brandName String? @map("brand_name")
+
+  model String?
+  color String?
+  // Free-form, since furniture is sized many ways: "48 × 30 in", "Queen".
+  size  String?
+
+  // When it was bought or received: from a receipt where there is one.
+  acquiredAt DateTime? @map("acquired_at")
+
+  orders FurnitureOrder[]
+
+  images   ItemImage[] // ordered photos; the first is the primary
+  quantity Int         @default(1)
+  notes    String?
+
+  order String @default("")
+
+  // The piece this goes with: a desktop or cable tray points at its desk frame.
+  forId       String?     @map("for_id")
+  forPiece    Furniture?  @relation("FurnitureParts", fields: [forId], references: [id], onDelete: SetNull)
+  accessories Furniture[] @relation("FurnitureParts")
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists.
+  archivedAt DateTime? @map("archived_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("furniture")
+}
+
+// One order an item's units came from. Mirrors GearOrder.
+model FurnitureOrder {
+  id String @id @default(cuid())
+
+  furnitureId String    @map("furniture_id")
+  furniture   Furniture @relation(fields: [furnitureId], references: [id], onDelete: Cascade)
+
+  retailer       String
+  orderNumber    String?   @map("order_number")
+  orderedAt      DateTime? @map("ordered_at")
+  quantity       Int       @default(1)
+  // What one unit cost, in cents of `currency`, after discounts.
+  unitPriceCents Int?      @map("unit_price_cents")
+  // The same unit's price before any sale or discount, when the receipt shows it.
+  listPriceCents Int?      @map("list_price_cents")
+  currency       String    @default("USD")
+
+  @@index([furnitureId])
+  @@map("furniture_orders")
+}

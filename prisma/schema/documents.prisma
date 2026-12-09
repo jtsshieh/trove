@@ -3,8 +3,15 @@
 model Document {
   id String @id @default(cuid())
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   name  String
   order String @default("")
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -18,6 +18,9 @@ enum ClothingCategory {
 model Clothing {
   id String @id @default(cuid()) @map("id")
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   // Denormalized display strings kept alongside the id relations so the ~50
   // display/trip code spots that read `clothing.brandName`/`clothing.typeName`
   // keep working unchanged.
@@ -43,9 +46,6 @@ model Clothing {
   notes      String?
   // When the piece was bought or received: from a receipt where there is one.
   acquiredAt DateTime? @map("acquired_at")
-  // Kept but not worn (long-term storage): still in the closet, left out of
-  // trip packing.
-  inStorage  Boolean   @default(false) @map("in_storage")
 
   modifier String?
 
@@ -68,6 +68,10 @@ model Clothing {
   // Manual wardrobe ordering (lexorank). One ordered scope per user; the wardrobe
   // grid sorts by it and drag-to-reorder rewrites a single piece's rank.
   order String @default("")
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -151,6 +155,8 @@ model ClothingOrder {
   orderNumber    String?   @map("order_number")
   orderedAt      DateTime? @map("ordered_at")
   quantity       Int       @default(1)
+  // Pieces in each pack ("2 × 6-pack" is quantity 2, packSize 6: 12 pairs). Prices are per pack.
+  packSize       Int       @default(1) @map("pack_size")
   // What one unit cost, in cents of `currency`, after discounts.
   unitPriceCents Int?      @map("unit_price_cents")
   // The same unit's price before any sale or discount, when the receipt shows it.

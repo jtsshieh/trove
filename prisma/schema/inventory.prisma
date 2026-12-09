@@ -1,0 +1,127 @@
+// Where things are and how they got there. An item's own record holds what it
+// is (its details); these tables hold its state: how many sit at each place,
+// whether they are stored, in use or checked out, and every move between.
+
+enum ItemDomain {
+  Clothing
+  Electronic
+  Gear
+  Luggage
+  Container
+  Document
+  BathroomProduct
+  Furniture
+}
+
+/// One row per item in any section, so places and orders can point at any of
+/// them. Database triggers add the row whenever a section adds an item, and
+/// deleting the item deletes it.
+model Item {
+  id     String     @id @default(cuid())
+  domain ItemDomain
+
+  clothingId        String?          @unique @map("clothing_id")
+  clothing          Clothing?        @relation(fields: [clothingId], references: [id], onDelete: Cascade)
+  electronicId      String?          @unique @map("electronic_id")
+  electronic        Electronic?      @relation(fields: [electronicId], references: [id], onDelete: Cascade)
+  gearId            String?          @unique @map("gear_id")
+  gear              Gear?            @relation(fields: [gearId], references: [id], onDelete: Cascade)
+  luggageId         String?          @unique @map("luggage_id")
+  luggage           Luggage?         @relation(fields: [luggageId], references: [id], onDelete: Cascade)
+  containerId       String?          @unique @map("container_id")
+  container         Container?       @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  documentId        String?          @unique @map("document_id")
+  document          Document?        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  bathroomProductId String?          @unique @map("bathroom_product_id")
+  bathroomProduct   BathroomProduct? @relation(fields: [bathroomProductId], references: [id], onDelete: Cascade)
+  furnitureId       String?          @unique @map("furniture_id")
+  furniture         Furniture?       @relation(fields: [furnitureId], references: [id], onDelete: Cascade)
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  holdings  Holding[]
+  movements Movement[]
+
+  @@index([userId])
+  @@map("items")
+}
+
+enum HoldingState {
+  Stored
+  InUse
+  Out
+}
+
+/// How many of an item are at a place, in one state: "4 stored at the Dorm".
+/// Bathroom toiletries and towels are tracked per unit instead (BathroomUnit).
+/// An item's units not covered by any holding are unsorted.
+model Holding {
+  id String @id @default(cuid())
+
+  itemId String @map("item_id")
+  item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  // Where it is kept; for checked-out units, where it goes back to.
+  placeId String @map("place_id")
+  place   Place  @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  state    HoldingState @default(Stored)
+  quantity Int          @default(1)
+
+  // Checked out: who or what has it ("Trip to Tokyo", "Lent to Sam") and when it's due back.
+  outTo String?   @map("out_to")
+  dueAt DateTime? @map("due_at")
+
+  since DateTime @default(now())
+
+  @@index([itemId])
+  @@index([placeId])
+  @@map("holdings")
+}
+
+enum MovementKind {
+  Move
+  CheckOut
+  CheckIn
+  StateChange
+  Found
+  Missing
+  // A consumable finished: a screen protector that broke, a filter worn out.
+  UsedUp
+  Initial
+}
+
+/// The audit log: one row per change of where something is or what state it's in.
+model Movement {
+  id String   @id @default(cuid())
+  at DateTime @default(now())
+
+  kind     MovementKind
+  quantity Int          @default(1)
+
+  itemId       String  @map("item_id")
+  item         Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  // For bathroom units: which size ("Travel size"), as text so the log survives edits.
+  variantLabel String? @map("variant_label")
+
+  fromPlaceId String?       @map("from_place_id")
+  fromPlace   Place?        @relation("MovementFrom", fields: [fromPlaceId], references: [id], onDelete: SetNull)
+  toPlaceId   String?       @map("to_place_id")
+  toPlace     Place?        @relation("MovementTo", fields: [toPlaceId], references: [id], onDelete: SetNull)
+  fromState   HoldingState? @map("from_state")
+  toState     HoldingState? @map("to_state")
+
+  // Place names at the time, so the log reads right after a place is renamed or deleted.
+  fromLabel String? @map("from_label")
+  toLabel   String? @map("to_label")
+
+  reason String?
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, at])
+  @@index([userId, at])
+  @@map("movements")
+}

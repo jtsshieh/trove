@@ -8,11 +8,19 @@ enum GearKind {
   Eyewear // sunglasses, glasses cases
   Travel // locks, neck pillows, packing aids
   Outdoor // umbrellas, headlamps, trekking poles
+  Carry // everyday carry: pen cases, wallets, key organizers
+  // Snow: the ride (board, bindings, boots) and what protects you (helmet, goggles).
+  Snowboard
+  SnowProtection
+  Consumable // used up caring for gear: waterproofing sprays, wax, cleaners
   Other
 }
 
 model Gear {
   id String @id @default(cuid())
+
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
 
   // What it is, without the brand ("Wide Mouth Water Bottle"); `line` is the
   // maker's product line ("Flex Lid"), which names the item on its tile when set.
@@ -30,8 +38,6 @@ model Gear {
 
   // When it was bought or received: from a receipt where there is one.
   acquiredAt DateTime? @map("acquired_at")
-  // Kept but not used day to day (long-term storage).
-  inStorage  Boolean   @default(false) @map("in_storage")
 
   orders GearOrder[]
 
@@ -40,6 +46,10 @@ model Gear {
   notes    String?
 
   order String @default("")
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -24,6 +24,8 @@ model ItemImage {
   bathroomProduct   BathroomProduct? @relation(fields: [bathroomProductId], references: [id], onDelete: Cascade)
   gearId            String?          @map("gear_id")
   gear              Gear?            @relation(fields: [gearId], references: [id], onDelete: Cascade)
+  furnitureId       String?          @map("furniture_id")
+  furniture         Furniture?       @relation(fields: [furnitureId], references: [id], onDelete: Cascade)
 
   @@index([clothingId, position])
   @@index([luggageId, position])
@@ -31,5 +33,6 @@ model ItemImage {
   @@index([electronicId, position])
   @@index([bathroomProductId, position])
   @@index([gearId, position])
+  @@index([furnitureId, position])
   @@map("item_images")
 }

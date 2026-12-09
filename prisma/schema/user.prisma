@@ -20,10 +20,15 @@ model User {
 
   electronics Electronic[]
   gear        Gear[]
+  furniture   Furniture[]
   documents   Document[]
 
   luggage    Luggage[]
   containers Container[]
+
+  places    Place[]
+  items     Item[]
+  movements Movement[]
 
   trips Trip[]
 

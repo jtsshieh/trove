@@ -10,44 +10,104 @@ enum ElectronicKind {
   Cable
   PowerBank
   SmartHome // bulbs, purifiers, sensors
+  Network // routers, mesh points, switches, NAS
+  // Installed in or used up by its device (NAS drives, purifier filters, a drapery
+  // motor): shown inside that device, never on its own.
+  Part
   Accessory
+  // Protection for a device, linked to the device it fits; kept on their own tab.
+  Case
+  ScreenProtector
+}
+
+// What a Device or SmartHome item is, which picks the specs its form asks for.
+// One enum for both kinds; the form offers each kind only its own types.
+enum DeviceType {
+  // Devices
+  Phone
+  Tablet
+  Laptop
+  Desktop
+  Watch
+  Headphones // earbuds and headphones
+  Streaming // Apple TV, Chromecast…
+  Printer
+  // Smart home
+  Light
+  Hub // bridges, home hubs and displays
+  Speaker
+  Sensor
+  Lock
+  Thermostat
+  Purifier
+  Shades // blinds, drapery and their motors
+  // Network
+  Router // routers and mesh points
+  Switch
+  Storage // NAS and network storage
+  Other
+}
+
+enum PrinterTech {
+  Inkjet
+  Laser
 }
 
 model Electronic {
   id String @id @default(cuid())
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   // What it is, without the brand ("Dual USB-C Charger", "iPad Pro 11-inch");
   // `line` is the maker's product line or series ("PowerIQ 3.0", "MagSafe"),
   // which names the item on its tile when set, like a clothing brand line.
-  name String
-  line String?
-  kind ElectronicKind @default(Accessory)
+  name       String
+  line       String?
+  kind       ElectronicKind @default(Accessory)
+  // For a Device or SmartHome item: phone, laptop, printer, light, lock…
+  deviceType DeviceType?    @map("device_type")
 
   // Shared Brand table, tagged with domain=Electronics.
   brandName String? @map("brand_name")
   brandId   String? @map("brand_id")
   brand     Brand?  @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
-  // The maker's model number ("A2732"), its finish, and its serial number.
-  model        String?
-  color        String?
-  serialNumber String?   @map("serial_number")
+  // The maker's model number ("A2732") and its finish. Serial numbers are per
+  // unit, in `serials`: two of the same purifier each have their own.
+  model      String?
+  color      String?
   // When it was bought or received: from a receipt where there is one.
-  acquiredAt   DateTime? @map("acquired_at")
-  // Kept but not used day to day (long-term storage): left out of trip packing.
-  inStorage    Boolean   @default(false) @map("in_storage")
+  acquiredAt DateTime? @map("acquired_at")
 
   // Specs, each filled in for the kinds it applies to. `wattage` is a charger's
   // or power bank's total output, or a cable's rated power; a cable runs from
   // `connectorA` to `connectorB`.
   wattage     Float?
-  capacityMah Int?             @map("capacity_mah")
-  capacityWh  Float?           @map("capacity_wh")
-  connectorA  String?          @map("connector_a")
-  connectorB  String?          @map("connector_b")
-  lengthM     Float?           @map("length_m")
-  storageGb   Int?             @map("storage_gb")
+  capacityMah Int?               @map("capacity_mah")
+  capacityWh  Float?             @map("capacity_wh")
+  connectorA  String?            @map("connector_a")
+  connectorB  String?            @map("connector_b")
+  lengthM     Float?             @map("length_m")
+  storageGb   Int?               @map("storage_gb")
   ports       ElectronicPort[]
+  serials     ElectronicSerial[]
+
+  // Device specs, each filled in for the device types it applies to: the chip
+  // ("A18 Pro", "M2 Pro"), memory, screen diagonal, the year the model came
+  // out, a watch's case size, and whether a watch or tablet has cellular.
+  chip      String?
+  ramGb     Int?         @map("ram_gb")
+  screenIn  Float?       @map("screen_in")
+  year      Int?
+  caseMm    Int?         @map("case_mm")
+  cellular  Boolean?
+  // A printer's technology and the cartridges it takes ("HP 923 / 923e").
+  printTech PrinterTech? @map("print_tech")
+  ink       String?
+  // Anything else worth knowing, as text: "10-core CPU, 16-core GPU",
+  // "Print, copy, scan, fax · auto duplex".
+  features  String?
 
   // The orders the units came from, with what was paid.
   orders ElectronicOrder[]
@@ -57,6 +117,10 @@ model Electronic {
   notes    String?
 
   order String @default("")
+
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -123,4 +187,19 @@ model ElectronicOrder {
 
   @@index([electronicId])
   @@map("electronic_orders")
+}
+
+/// One unit's serial number, for items you have more than one of.
+model ElectronicSerial {
+  id String @id @default(cuid())
+
+  electronicId String     @map("electronic_id")
+  electronic   Electronic @relation(fields: [electronicId], references: [id], onDelete: Cascade)
+
+  // Which unit (0-based), so serials keep their order.
+  position Int
+  serial   String
+
+  @@index([electronicId])
+  @@map("electronic_serials")
 }

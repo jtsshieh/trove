@@ -19,10 +19,12 @@ enum BathroomForm {
   Powder
 }
 
-// Per-physical-unit lifecycle. Consumable/Appliance: InStock → InUse → Gone.
-// Launderable: InStock(clean) → InUse → Dirty → (wash) → InStock.
+// Per-physical-unit lifecycle. Consumable: InStock (sealed) → Open → Gone, and
+// InUse while checked out for a trip. Launderable: InStock (clean) → InUse →
+// Dirty → (wash) → InStock.
 enum BathroomUnitState {
   InStock
+  Open
   InUse
   Dirty
   Gone
@@ -31,15 +33,21 @@ enum BathroomUnitState {
 model BathroomProduct {
   id String @id @default(cuid())
 
+  // Its row in the shared item registry (where it is, its history, its orders).
+  item Item?
+
   // What it is, without the brand ("Face Moisturizer", "Body Wash"); `line` is
   // the maker's product line ("Toleriane Double Repair", "Ultra Sheer"), which
   // names the product on its tile when set, like a clothing brand line; `scent`
   // is its scent, flavor or formula ("Sea Salt & Cedar", "Fragrance-Free").
-  name   String
-  line   String?
-  scent  String?
-  nature BathroomNature @default(Consumable)
-  form   BathroomForm? // consumable liquids only
+  name     String
+  line     String?
+  scent    String?
+  nature   BathroomNature @default(Consumable)
+  form     BathroomForm? // consumable liquids only
+  // The unit its sizes read in, when the label on the bottle differs from the
+  // user's own setting (a US product sold as "16 fl oz"); null follows the setting.
+  sizeUnit VolumeUnit?    @map("size_unit")
 
   notes  String?
   images ItemImage[] // ordered photos; the first is the primary
@@ -58,10 +66,20 @@ model BathroomProduct {
   brandId   String? @map("brand_id")
   brand     Brand?  @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
+  // Set once the user no longer has it (sold, given away, lost): kept for the
+  // record, but hidden from lists and left out of trips.
+  archivedAt DateTime? @map("archived_at")
+
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   variants BathroomVariant[]
+
+  // What this goes with: a toothbrush's travel case and charging dock point at
+  // the toothbrush, which lists them as its accessories.
+  forId       String?           @map("for_id")
+  forProduct  BathroomProduct?  @relation("ProductAccessories", fields: [forId], references: [id], onDelete: SetNull)
+  accessories BathroomProduct[] @relation("ProductAccessories")
 
   @@unique([userId, brandName, line, name, scent])
   @@map("bathroom_products")
@@ -76,6 +94,9 @@ model BathroomVariant {
   weightG    Float?  @map("weight_g") // net weight, for what's sold by weight (a stick, a tube of paste)
   count      Int? // pieces in the pack (96 tablets, 2 brushes)
   imageKey   String? @map("image_key") // per-variant photo (carousel on the catalog card)
+  // A refill for the product's bottles (a pouch): never opened itself, it's
+  // used up refilling an open bottle, which stays open.
+  isRefill   Boolean @default(false) @map("is_refill")
 
   order String @default("")
 
@@ -125,6 +146,7 @@ model BathroomUnit {
 
   state        BathroomUnitState @default(InStock)
   checkedOutAt DateTime?         @map("checked_out_at")
+  openedAt     DateTime?         @map("opened_at") // kept through a trip, so it comes back open
   endedAt      DateTime?         @map("ended_at") // consumed / retired / discarded
 
   variantId String          @map("variant_id")
@@ -132,6 +154,11 @@ model BathroomUnit {
 
   batchId String?        @map("batch_id")
   batch   BathroomBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  // Where this unit is kept (Home, Dorm…), so stock can be counted per place:
+  // two moisturizers at home and one at the dorm.
+  placeId String? @map("place_id")
+  place   Place?  @relation(fields: [placeId], references: [id], onDelete: SetNull)
 
   // Set when checked out for a trip (links the unit to that trip's duration).
   tripId String? @map("trip_id")
@@ -147,10 +174,22 @@ model BathroomUnit {
   @@map("bathroom_units")
 }
 
+// The catalog tab a type's products show on. A type the user hasn't sorted yet
+// sits under Other.
+enum BathroomCategory {
+  Skincare
+  OralCare
+  HairBody
+  Shaving
+  EyeCare
+  Other
+}
+
 // Per-user free-form product type lookup.
 model BathroomType {
-  id   String @id @default(cuid())
-  name String
+  id       String           @id @default(cuid())
+  name     String
+  category BathroomCategory @default(Other)
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

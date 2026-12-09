@@ -3,9 +3,8 @@
 import { CircleCheck } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import type { Route } from "next";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDeferredValue, useState } from "react";
 
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -62,11 +61,14 @@ export function StockList({ products }: { products: BathroomProductWithVariants[
  * chosen one's stock below, sliding in from the side it was picked toward.
  */
 function LocationSwitch({ locations, paths }: { locations: LocationStock[]; paths: PlacePath[] }) {
-	const router = useRouter();
-	const pathname = usePathname();
 	const params = useSearchParams();
 	const reduce = useReducedMotion();
-	const chosen = locations.find((l) => l.location.id === params.get("at")) ?? locations[0];
+	// Picking is local and instant (the URL follows without a navigation), and the
+	// panel renders a beat behind it, so the tab pill moves at once.
+	const [picked, setPicked] = useState(params.get("at"));
+	const tab = locations.find((l) => l.location.id === picked) ?? locations[0];
+	const shownId = useDeferredValue(tab.location.id);
+	const chosen = locations.find((l) => l.location.id === shownId) ?? tab;
 	const index = locations.indexOf(chosen);
 	// Which way the pick moved, so the next location slides in from that side.
 	const [shown, setShown] = useState({ index, direction: 0 });
@@ -74,16 +76,17 @@ function LocationSwitch({ locations, paths }: { locations: LocationStock[]; path
 	const direction = shown.index !== index ? (index > shown.index ? 1 : -1) : shown.direction;
 
 	function choose(id: string) {
-		const next = new URLSearchParams(params);
+		setPicked(id);
+		const next = new URLSearchParams(window.location.search);
 		next.set("at", id);
-		router.replace(`${pathname}?${next}` as Route, { scroll: false });
+		window.history.replaceState(null, "", `?${next}`);
 	}
 
 	return (
 		<LayoutGroup>
 			<div role="tablist" aria-label="Location" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 py-1">
 				{locations.map(({ location, counts }) => {
-					const current = location.id === chosen.location.id;
+					const current = location.id === tab.location.id;
 					const needs = counts.out + counts.last;
 					return (
 						<button

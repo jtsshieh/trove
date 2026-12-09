@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import type { Brand, ClothingOrder, ClothingType } from "@/generated/prisma/client";
 import type { ClothingCategory } from "@/generated/prisma/enums";
 import { format } from "date-fns";
@@ -203,7 +202,6 @@ export function EditClothingDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit piece</span>
 							<DialogTitle>{clothing ? generateClothingName(clothing) : "Edit clothing"}</DialogTitle>
-							<ItemPlaceLine itemId={clothing?.id} />
 						</DialogHeader>
 						<ClothingBody form={form} brands={brands} types={types} disabled={isPending} />
 						{clothing && (

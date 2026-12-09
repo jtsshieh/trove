@@ -1,6 +1,6 @@
 "use client";
 
-import { ListFilter, MapPin, X } from "lucide-react";
+import { Archive, ListFilter, MapPin, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -180,9 +180,15 @@ const ARCHIVED = "archived";
  * A list's filters: the given fields plus Place (each of your places, and
  * Archived). Options only list values some item has, with counts. Archived items
  * stay hidden unless Place asks for them. Returns the visible items and the
- * filter row to render above them.
+ * filter row to render above them. A list that doesn't show where things are
+ * (Closet: that's Inventory's job) passes `places: false` and gets Archived alone.
  */
-export function useItemFilters<T extends Placed>(items: readonly T[], fields: FilterField<T>[], className?: string) {
+export function useItemFilters<T extends Placed>(
+	items: readonly T[],
+	fields: FilterField<T>[],
+	className?: string,
+	{ places: byPlaceToo = true }: { places?: boolean } = {},
+) {
 	const places = usePlaces();
 	const placeOf = useItemPlace();
 	const [state, setState] = useState<FilterState>({});
@@ -211,16 +217,21 @@ export function useItemFilters<T extends Placed>(items: readonly T[], fields: Fi
 				options: values.map((v) => ({ value: v, label: f.optionLabel?.(v) ?? v, count: counts.get(v), swatch: f.swatch?.(v) })),
 			};
 		});
-		const byPlace = tally((i) => placeOf(i.id));
 		const archived = items.length - kept.length;
+		const archivedOption: FilterOption[] = archived > 0 ? [{ value: ARCHIVED, label: "Archived", count: archived }] : [];
+		if (!byPlaceToo) {
+			if (archived > 0) dims.push({ key: "place", label: "Archived", icon: <Archive />, options: archivedOption });
+			return dims;
+		}
+		const byPlace = tally((i) => placeOf(i.id));
 		const placeOptions: FilterOption[] = [
 			...(places ?? []).filter((p) => byPlace.has(p.id)).map((p) => ({ value: p.id, label: p.name, count: byPlace.get(p.id) })),
-			...(archived > 0 ? [{ value: ARCHIVED, label: "Archived", count: archived }] : []),
+			...archivedOption,
 		];
 		// Place is only worth offering once things are in more than one place, or archived.
 		if (placeOptions.length > 1) dims.push({ key: "place", label: "Place", icon: <MapPin />, options: placeOptions });
 		return dims;
-	}, [items, fields, places, placeOf]);
+	}, [items, fields, places, placeOf, byPlaceToo]);
 
 	const visible = useMemo(() => {
 		const chosenPlaces = state.place ?? [];

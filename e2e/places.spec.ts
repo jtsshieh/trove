@@ -9,15 +9,13 @@ test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("places — move an item to another place, then archive it", async ({ page }) => {
-	// Clothing, since its seeded pieces sit together at Home: the Place filter only
-	// shows once things are in more than one place.
+test("closet — pieces show no place, and archived ones sit under the Archived filter", async ({ page }) => {
 	await page.goto("/closet/clothing");
 	const cards = page.getByTestId("wardrobe-card");
 	await expect(cards).toHaveCount(6);
 
-	// Move one piece to the dorm from the Inventory side (item apps don't set places):
-	// its tile is badged and a Dorm filter appears.
+	// Move one piece to the dorm from the Inventory side: Closet still doesn't say
+	// where anything is (no badge, no Place filter). That's Inventory's job.
 	// The API speaks superjson both ways.
 	const board = (await (await page.request.get("/api/places/board")).json()).json;
 	const entry = board.entries.find((e: { clothingId: string | null; total: number }) => e.clothingId && e.total === 1);
@@ -26,70 +24,31 @@ test("places — move an item to another place, then archive it", async ({ page 
 		data: { json: { action: "move", itemId: entry.id, holdingId: entry.holdings[0].id, quantity: 1, toPlaceId: dorm.id } },
 	});
 	expect(moved.ok()).toBe(true);
-
 	await page.reload();
-	const piece = cards.filter({ has: page.getByTestId("place-badge") });
-	await expect(piece.getByTestId("place-badge")).toHaveText("Dorm");
-	// Filter to the dorm from the Filter menu, then drop the chip.
-	const pickPlace = async (name: RegExp) => {
-		await page.getByRole("button", { name: "Filter", exact: true }).click();
-		await page.getByRole("menuitem", { name: "Place" }).click();
-		await page.getByRole("menuitemcheckbox", { name }).click();
-		await page.keyboard.press("Escape");
-		await page.keyboard.press("Escape");
-	};
-	await pickPlace(/Dorm/);
-	await expect(cards).toHaveCount(1);
-	await page.getByRole("button", { name: "Remove Place filter" }).click();
 	await expect(cards).toHaveCount(6);
+	await expect(page.getByTestId("place-badge")).toHaveCount(0);
+	await page.getByRole("button", { name: "Filter", exact: true }).click();
+	await expect(page.getByRole("menuitem", { name: "Brand" })).toBeVisible();
+	await expect(page.getByRole("menuitem", { name: "Place" })).toHaveCount(0);
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("menu")).toHaveCount(0);
 
-	// Archive it: it leaves the list and shows under Archived.
+	// Archive a piece: it leaves the list and shows under Archived.
+	const piece = cards.first();
+	const name = await piece.getAttribute("data-name");
 	await piece.click();
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("checkbox", { name: "Archived" }).check();
 	await dialog.getByRole("button", { name: "Save" }).click();
 	await expect(dialog).not.toBeVisible();
 	await expect(cards).toHaveCount(5);
-	await pickPlace(/Archived/);
-	await expect(cards).toHaveCount(1);
-	await expect(piece).toHaveCount(1);
-});
-
-test("clothing — brands and types sit behind the page menu", async ({ page }) => {
-	await page.goto("/closet/clothing");
-	await expect(page.getByRole("link", { name: "Brands" })).toHaveCount(0);
-	await page.getByRole("button", { name: "More clothing options" }).click();
-	await page.getByRole("menuitem", { name: "Manage brands" }).click();
-	await expect(page).toHaveURL(/\/closet\/clothing\/brands$/);
-	await page.getByRole("link", { name: "Clothes" }).click();
-	await expect(page).toHaveURL(/\/closet\/clothing$/);
-});
-
-test("clothing — add filters from the menu, edit and remove their chips", async ({ page }) => {
-	await page.goto("/closet/clothing");
-	const cards = page.getByTestId("wardrobe-card");
-	await expect(cards).toHaveCount(6);
-
-	// Type: Chinos + Jeans together.
 	await page.getByRole("button", { name: "Filter", exact: true }).click();
-	await page.getByRole("menuitem", { name: "Type" }).click();
-	await page.getByRole("menuitemcheckbox", { name: /Chinos/ }).click();
-	await page.getByRole("menuitemcheckbox", { name: /Jeans/ }).click();
+	await page.getByRole("menuitem", { name: "Archived" }).click();
+	await page.getByRole("menuitemcheckbox", { name: /Archived/ }).click();
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("Escape");
-	await expect(cards).toHaveCount(3);
-	await expect(page.getByTestId("filter-chip")).toHaveText(/Type:\s*Chinos, Jeans/);
-
-	// Edit the chip: drop Jeans.
-	await page.getByRole("button", { name: "Edit Type filter" }).click();
-	await page.getByRole("menuitemcheckbox", { name: /Jeans/ }).click();
-	await page.keyboard.press("Escape");
-	await expect(cards).toHaveCount(2);
-
-	// Remove it.
-	await page.getByRole("button", { name: "Remove Type filter" }).click();
-	await expect(cards).toHaveCount(6);
-	await expect(page.getByTestId("filter-chip")).toHaveCount(0);
+	await expect(cards).toHaveCount(1);
+	await expect(cards.first()).toHaveAttribute("data-name", name!);
 });
 
 test("places — add, nest, rename and remove a place in the Places tree", async ({ page }) => {

@@ -24,7 +24,6 @@ import { reorderClothing } from "./_data/api";
 import { wardrobeKeys } from "./_data/queries";
 import type { ClothingWithImages } from "@/lib/item-images";
 import { useLinkedItem } from "@/lib/use-linked-item";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { swatchFor } from "./constants";
 
 /** A wardrobe piece: its photos and its brand's mark, for the tile. */
@@ -80,8 +79,8 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		[invalidateBoard],
 	);
 
-	// Filters: type, color, brand and place, added from the Filter menu and shown
-	// as chips. Archived pieces stay hidden unless the Place filter asks for them.
+	// Filters: type, color and brand, added from the Filter menu and shown as chips.
+	// Where a piece is lives in Inventory, not here.
 	const allClothes = useMemo(() => types.flatMap((t) => t.clothes), [types]);
 	const fields = useMemo<FilterField<ClothingWithImages>[]>(
 		() => [
@@ -91,7 +90,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		],
 		[types],
 	);
-	const { visible, control: filterControl } = useItemFilters(allClothes, fields, "-mb-4");
+	const { visible, control: filterControl } = useItemFilters(allClothes, fields, "-mb-4", { places: false });
 	const placedTypes = useMemo(() => {
 		const shown = new Set(visible.map((c) => c.id));
 		return types.map((t) => ({ ...t, clothes: t.clothes.filter((c) => shown.has(c.id)) }));
@@ -222,7 +221,6 @@ function WardrobeCard({
 					className="animate-rise focus-visible:shadow-[var(--shadow-raised),var(--focus-ring)] outline-none"
 					badges={
 						<>
-							<PlaceBadge itemId={clothing.id} />
 							{clothing.quantity > 1 && (
 								<TileBadge data-testid="quantity-badge" tone="brand">
 									×{clothing.quantity}

@@ -320,7 +320,13 @@ export async function moveUnits(userId: string, variantId: string, input: MoveUn
 	if (input.fromPlaceId === input.toPlaceId) return { updated: 0 };
 	return prisma.$transaction(async (tx) => {
 		const units = await tx.itemUnit.findMany({
-			where: { userId, variantId: variant.id, placeId: input.fromPlaceId, state: { not: "Gone" }, tripId: null },
+			where: {
+				userId,
+				variantId: variant.id,
+				placeId: input.fromPlaceId,
+				state: input.states ? { in: input.states.filter((s) => s !== "Gone") } : { not: "Gone" },
+				tripId: null,
+			},
 			orderBy: { id: "asc" },
 			select: { id: true, state: true },
 		});

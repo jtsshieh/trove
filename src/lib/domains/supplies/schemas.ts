@@ -51,6 +51,8 @@ export const moveUnitsSchema = z.object({
 	fromPlaceId: z.string().nullable(),
 	toPlaceId: z.string(),
 	count: z.number().int().min(1).max(999),
+	/** Only units in these states; else stored ones go first, then the rest. */
+	states: z.array(z.enum(UnitState)).optional(),
 });
 
 /** A place's units: a place id, or null for the units with no place. */

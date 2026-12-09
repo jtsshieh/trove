@@ -85,8 +85,9 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 							</div>
 							{home && (
 								<div className="flex flex-col gap-2 pl-9">
-									<label className="text-meta text-muted-foreground flex items-center gap-2">
+									<label htmlFor={`spares-${location.id}`} className="text-meta text-muted-foreground flex items-center gap-2">
 										<Checkbox
+											id={`spares-${location.id}`}
 											checked={home.stockPlaceId !== null}
 											onCheckedChange={(on) => set({ ...home, stockPlaceId: on ? (home.stockPlaceId ?? location.id) : null })}
 											aria-label={`Spares kept elsewhere in ${location.name}`}

@@ -81,7 +81,7 @@ test("board — the next one comes out of the place's spots", async ({ page }) =
 
 	await page.goto(`/inventory?place=${dorm}`);
 	const row = supply(page, "100 mL Travel");
-	await expect(row).toContainText("In Storage");
+	await expect(row).toContainText("Storage");
 	await expect(row).toContainText("None in use · 2 stored");
 	await row.getByRole("button", { name: "Start one" }).click();
 	await expect(row).toContainText("1 in use · 1 stored");

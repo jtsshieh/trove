@@ -129,7 +129,15 @@ export function BuyUnits({
 			<PopoverTrigger render={trigger}>{children}</PopoverTrigger>
 			<PopoverContent align="end" className="w-72 gap-3 p-3">
 				{/* Mounted per open, so each starts fresh at one. */}
-				{open && <BuyForm variant={variant} name={name} placeId={placeId} title={<PopoverTitle className="text-heading">Buy</PopoverTitle>} onDone={() => setOpen(false)} />}
+				{open && (
+					<BuyForm
+						variant={variant}
+						name={name}
+						placeId={placeId}
+						title={<PopoverTitle className="text-heading">Buy</PopoverTitle>}
+						onDone={() => setOpen(false)}
+					/>
+				)}
 			</PopoverContent>
 		</Popover>
 	);

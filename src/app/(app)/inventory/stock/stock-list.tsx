@@ -88,7 +88,17 @@ export function StockList({ products }: { products: BathroomProductWithVariants[
 			];
 	const count = (level: StockLevel) => lines.filter((l) => l.level === level && !l.variant.isRefill).length;
 	// Places that hold consumables, top-level ones only: a spot is part of its place.
-	const tops = paths.filter((p) => p.depth === 0 && products.some((pr) => pr.variants.some((v) => Object.keys(v.stock.byPlace).some((id) => paths.find((x) => x.id === id)?.topId === p.id) || v.stock.ranOutAt.some((id) => paths.find((x) => x.id === id)?.topId === p.id))));
+	const tops = paths.filter(
+		(p) =>
+			p.depth === 0 &&
+			products.some((pr) =>
+				pr.variants.some(
+					(v) =>
+						Object.keys(v.stock.byPlace).some((id) => paths.find((x) => x.id === id)?.topId === p.id) ||
+						v.stock.ranOutAt.some((id) => paths.find((x) => x.id === id)?.topId === p.id),
+				),
+			),
+	);
 	const shown = sections.filter((s) => show === "all" || s.level !== "in");
 
 	return (

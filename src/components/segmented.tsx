@@ -60,7 +60,7 @@ export function Segmented<T extends string>({
 			aria-disabled={disabled || undefined}
 			{...hover.handlers}
 			className={cn(
-				"recessed relative inline-flex h-8 items-center gap-0.5 rounded-(--control-radius) p-[2px] aria-disabled:pointer-events-none aria-disabled:opacity-50",
+				"recessed relative inline-flex h-8 shrink-0 items-center gap-0.5 rounded-(--control-radius) p-[2px] whitespace-nowrap aria-disabled:pointer-events-none aria-disabled:opacity-50",
 				className,
 			)}
 		>

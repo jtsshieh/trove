@@ -385,7 +385,7 @@ function ProductBody({
 						name="sizeUnit"
 						render={({ field }) => (
 							<FormItem className="flex flex-row items-center justify-between gap-3">
-								<span className="flex flex-col">
+								<span className="flex min-w-0 flex-col">
 									<FormLabel>Sizes in</FormLabel>
 									<span className="text-meta text-muted-foreground">For a bottle labeled in the other unit, like a 16 fl oz solution.</span>
 								</span>

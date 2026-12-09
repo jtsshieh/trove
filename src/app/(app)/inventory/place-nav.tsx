@@ -11,6 +11,7 @@ import {
 	FolderPlus,
 	MapPin,
 	MoreHorizontal,
+	PackageOpen,
 	Pencil,
 	Plus,
 	Trash,
@@ -84,6 +85,7 @@ export function PlaceRail({
 	// Where a new place is being typed: at the top level (null) or inside a place.
 	const [adding, setAdding] = useState<{ parentId: string | null } | null>(null);
 	const [deleting, setDeleting] = useState<PlacePath | null>(null);
+	const [restocking, setRestocking] = useState<PlacePath | null>(null);
 
 	const byId = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
 	const hasKids = useMemo(() => new Set(places.map((p) => p.parentId).filter(Boolean)), [places]);
@@ -147,6 +149,7 @@ export function PlaceRail({
 								up: index > 0 ? () => shift(p.id, -1) : undefined,
 								down: index >= 0 && index < list.length - 1 ? () => shift(p.id, 1) : undefined,
 								toTop: p.depth > 0 ? () => edit.mutate({ id: p.id, input: { parentId: null, order: rankAfter(siblings(null).at(-1)?.order) } }) : undefined,
+								restock: () => setRestocking(p),
 								remove: () => setDeleting(p),
 							}}
 						/>
@@ -189,6 +192,7 @@ export function PlaceRail({
 				count={counts.unplaced}
 				attention={counts.unplaced > 0}
 			/>
+			<RestockDialog place={restocking} places={places} paths={paths} onClose={() => setRestocking(null)} />
 			<DeletePlaceDialog
 				place={deleting}
 				paths={paths}
@@ -206,6 +210,7 @@ interface NodeMenu {
 	up?: () => void;
 	down?: () => void;
 	toTop?: () => void;
+	restock: () => void;
 	remove: () => void;
 }
 
@@ -336,6 +341,9 @@ function NodeActions({ name, menu }: { name: string; menu: NodeMenu }) {
 				<DropdownMenuItem onClick={menu.addInside}>
 					<FolderPlus /> New spot inside
 				</DropdownMenuItem>
+				<DropdownMenuItem onClick={menu.restock}>
+					<PackageOpen /> Restocks from…
+				</DropdownMenuItem>
 				{(menu.up || menu.down || menu.toTop) && <DropdownMenuSeparator />}
 				{menu.up && (
 					<DropdownMenuItem onClick={menu.up}>
@@ -425,6 +433,90 @@ function NewPlaceInput({ parentId, depth, onDone }: { parentId: string | null; d
  * the user picks (its parent, by default), or, left blank, shows under Not
  * placed; either way History logs where each thing went.
  */
+/**
+ * Where a place's supplies are restocked from, when the spares are kept apart
+ * from where they're used: the Bathroom from the Storage cabinet. Finishing one
+ * brings the next from there once none is stored at the place itself.
+ */
+function RestockDialog({ place, places, paths, onClose }: { place: PlacePath | null; places: readonly Place[]; paths: PlacePath[]; onClose: () => void }) {
+	return (
+		<Dialog open={!!place} onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="sm:max-w-sm">
+				{place && <RestockForm key={place.id} place={place} places={places} paths={paths} onClose={onClose} />}
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function RestockForm({ place, places, paths, onClose }: { place: PlacePath; places: readonly Place[]; paths: PlacePath[]; onClose: () => void }) {
+	const own = places.find((p) => p.id === place.id)?.restockFromId ?? null;
+	// A spot with none of its own restocks where its place does.
+	const inherited = own
+		? null
+		: (place.chain
+				.slice(1)
+				.map((id) => places.find((p) => p.id === id)?.restockFromId)
+				.find(Boolean) ?? null);
+	const [from, setFrom] = useState<string | null>(own);
+	const edit = useEditPlace();
+	const name = (id: string | null) => paths.find((p) => p.id === id)?.path;
+	// Not itself or its own spots: those are already where it looks first.
+	const options = paths.filter((p) => !p.chain.includes(place.id));
+
+	function save(restockFromId: string | null) {
+		edit.mutate(
+			{ id: place.id, input: { restockFromId } },
+			{
+				onSuccess: () => {
+					toast.success(restockFromId ? `${place.name} restocks from ${name(restockFromId)}` : `${place.name} no longer restocks from elsewhere`);
+					onClose();
+				},
+			},
+		);
+	}
+
+	return (
+		<form
+			onSubmit={(e: FormEvent) => {
+				e.preventDefault();
+				save(from);
+			}}
+			className="flex flex-col gap-4"
+			data-testid="restock-from"
+		>
+			<DialogHeader>
+				<DialogTitle>{place.name} restocks from</DialogTitle>
+				<DialogDescription>
+					Where its supplies' spares are kept. When you finish one here and none is stored at {place.name}, the next comes from there.
+				</DialogDescription>
+			</DialogHeader>
+			<Select value={from} onValueChange={(next) => setFrom((next as string | null) ?? null)} items={options.map((p) => ({ value: p.id, label: p.path }))}>
+				<SelectTrigger className="w-full" aria-label="Restocks from">
+					<SelectValue placeholder="Choose a place" />
+				</SelectTrigger>
+				<SelectContent>
+					{options.map((p) => (
+						<SelectItem key={p.id} value={p.id} style={{ paddingLeft: `${8 + p.depth * 16}px` }}>
+							{p.name}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{inherited && <p className="text-meta text-muted-foreground">Now it uses {name(inherited)}, like the place it's in.</p>}
+			<DialogFooter>
+				{own && (
+					<Button type="button" variant="ghost" onClick={() => save(null)} disabled={edit.isPending}>
+						Clear
+					</Button>
+				)}
+				<Button type="submit" loading={edit.isPending} disabled={!from || from === own}>
+					Save
+				</Button>
+			</DialogFooter>
+		</form>
+	);
+}
+
 function DeletePlaceDialog({
 	place,
 	paths,

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { getApp } from "@/lib/apps";
 import { rankAfter, rankForNeighbors } from "@/lib/dnd/lexorank";
 import { isItemData, isZoneData } from "@/lib/dnd/zone";
+import type { Place } from "@/generated/prisma/client";
 import { useEditPlace } from "@/lib/places";
 import { boardQueryOptions, useBulkTransition } from "@/lib/places-board";
 
@@ -47,7 +48,7 @@ import { ItemPlacesDialog } from "./item-places-dialog";
 import { beforeOfGap, PlaceChips, PlaceRail, placeOfDragId, TOP_LEVEL } from "./place-nav";
 import { placePaths } from "@/lib/place-paths";
 import { PlaceRow } from "./place-row";
-import { SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
+import { restockOf, SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
 import { MoveSuppliesDialog, type PendingMove } from "./move-supplies-dialog";
 
 const ALL = "all";
@@ -331,7 +332,7 @@ export function PlacesBoard() {
 				</div>
 
 				<section aria-labelledby="board-view-title" className="flex min-w-0 flex-col gap-4 lg:-mx-2 lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-24">
-					<ViewHeading view={view} paths={paths} counts={counts} onView={setView} />
+					<ViewHeading view={view} places={places} paths={paths} counts={counts} onView={setView} />
 
 					{(rows.length + allSupplies.length > 0 || spotsOfView.length > 0) && (
 						<div className="flex flex-col gap-2.5">
@@ -466,15 +467,18 @@ export function PlacesBoard() {
 /** The view's name, the places it sits in, and a one-line summary. */
 function ViewHeading({
 	view,
+	places,
 	paths,
 	counts,
 	onView,
 }: {
 	view: View;
+	places: readonly Place[];
 	paths: ReturnType<typeof placePaths>;
 	counts: ReturnType<typeof countBoard>;
 	onView: (view: View) => void;
 }) {
+	const restock = view.kind === "place" ? restockOf(view.placeId, places) : null;
 	const place = view.kind === "place" ? paths.find((p) => p.id === view.placeId) : null;
 	const parents = place ? place.chain.slice(1).reverse() : [];
 	const byId = new Map(paths.map((p) => [p.id, p]));
@@ -483,7 +487,14 @@ function ViewHeading({
 
 	const title = place?.name ?? "Not placed";
 	const icon = view.kind === "unplaced" ? <CircleDashed /> : <MapPin />;
-	const summary = view.kind === "place" ? [things(at?.units ?? 0), spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null] : [things(counts.unplaced)];
+	const summary =
+		view.kind === "place"
+			? [
+					things(at?.units ?? 0),
+					spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null,
+					restock ? `restocks from ${paths.find((p) => p.id === restock)?.path}` : null,
+				]
+			: [things(counts.unplaced)];
 
 	return (
 		<header className="flex items-center gap-3">

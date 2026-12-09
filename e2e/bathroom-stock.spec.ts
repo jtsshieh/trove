@@ -269,3 +269,32 @@ test("board — supplies select alongside things and move together", async ({ pa
 	await page.goto(`/inventory?place=${await placeId(page, "Dorm")}`);
 	await expect(supply(page, "250 mL")).toContainText("None in use · 3 stored");
 });
+
+test("board — a place restocks from where its spares are kept", async ({ page }) => {
+	const products = await get<{ id: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const bottle = products.find((p) => p.name === "Shampoo")!.variants.find((v) => v.label === "250 mL")!;
+	const home = await placeId(page, "Home");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: home });
+	const cabinet = await post<{ id: string }>(page, "/api/places", { name: "Cabinet", parentId: null });
+	// The three seeded bottles go to the cabinet, and one comes out into use in the bathroom.
+	await post(page, `/api/variants/${bottle.id}/move`, { fromPlaceId: home, toPlaceId: cabinet.id, count: 3 });
+	await post(page, `/api/variants/${bottle.id}/open`, { placeId: bathroom.id, fromPlaceId: cabinet.id });
+
+	await page.goto(`/inventory?place=${bathroom.id}`);
+	const node = page.getByRole("navigation", { name: "Places" }).locator('[data-testid="place-node"][data-name="Bathroom"]').first();
+	await node.hover();
+	await page.getByRole("button", { name: "Bathroom actions" }).click();
+	await page.getByRole("menuitem", { name: "Restocks from…" }).click();
+	const dialog = page.getByTestId("restock-from");
+	await dialog.getByRole("combobox", { name: "Restocks from" }).click();
+	await page.getByRole("option", { name: "Cabinet" }).click();
+	await dialog.getByRole("button", { name: "Save" }).click();
+	await expect(page.getByText("Bathroom restocks from Cabinet")).toBeVisible();
+	await expect(page.locator("header p", { hasText: "restocks from Cabinet" })).toBeVisible();
+
+	const row = supply(page, "250 mL");
+	await expect(row).toContainText("1 in use · 2 spare in Cabinet");
+	await row.getByRole("button", { name: "Finished" }).click();
+	await expect(page.getByText("Finished Shampoo · the next one came from Cabinet")).toBeVisible();
+	await expect(row).toContainText("1 in use · 1 spare in Cabinet");
+});

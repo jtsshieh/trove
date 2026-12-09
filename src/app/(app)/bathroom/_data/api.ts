@@ -77,11 +77,11 @@ export const useOneBathroomVariant = (variantId: string, input: UseOneInput = {}
 
 /** Open a sealed unit at a place, brought from another place when `fromPlaceId` is given. */
 export const openBathroomUnit = (variantId: string, input: OpenUnitInput) =>
-	api.post<{ unitId: string; sealedLeft: number }>(`/api/variants/${variantId}/open`, input);
+	api.post<{ unitId: string; sealedLeft: number; broughtFromId: string | null }>(`/api/variants/${variantId}/open`, input);
 
 /** Finish the open unit at a place; the next sealed one there opens. */
 export const finishBathroomUnit = (variantId: string, input: FinishUnitInput) =>
-	api.post<{ openedNext: boolean; stillOpen: number; sealedLeft: number }>(`/api/variants/${variantId}/finish`, input);
+	api.post<{ openedNext: boolean; stillOpen: number; sealedLeft: number; broughtFromId: string | null }>(`/api/variants/${variantId}/finish`, input);
 
 /** Refill the open bottle at a place from one of the product's refills. */
 export const refillBathroomUnit = (variantId: string, input: RefillUnitInput) => api.post<{ refillsLeft: number }>(`/api/variants/${variantId}/refill`, input);

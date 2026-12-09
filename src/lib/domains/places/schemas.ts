@@ -11,6 +11,8 @@ export const editPlaceSchema = z.object({
 	parentId: z.string().nullish(),
 	/** Drag-to-reorder: the client computes the new lexorank from the place's final neighbors. */
 	order: z.string().optional(),
+	/** Where its supplies' spares are kept, or null for nowhere else. */
+	restockFromId: z.string().nullish(),
 });
 
 /**

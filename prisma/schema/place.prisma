@@ -14,6 +14,12 @@ model Place {
   parent   Place?  @relation("PlaceTree", fields: [parentId], references: [id], onDelete: Cascade)
   children Place[] @relation("PlaceTree")
 
+  // Where its supplies' spares are kept when that's elsewhere: the Bathroom
+  // restocks from the Storage cabinet. A spot without one uses its parent's.
+  restockFromId String? @map("restock_from_id")
+  restockFrom   Place?  @relation("PlaceRestock", fields: [restockFromId], references: [id], onDelete: SetNull)
+  restocks      Place[] @relation("PlaceRestock")
+
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 

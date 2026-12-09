@@ -14,7 +14,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Place } from "@/generated/prisma/client";
 import { getApp } from "@/lib/apps";
+import { usePlaces } from "@/lib/places";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
 import type { Zone } from "@/lib/dnd/zone";
 import type { PlacePath } from "@/lib/place-paths";
@@ -82,7 +84,7 @@ export function SuppliesGroup({
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] gap-2">
 				{rows.map((row, i) => {
 					const key = supplyDragId(row.variant.id);
-					const pick: Pick = { selected: selected.has(key), dragCount: selected.has(key) ? dragCount : 1, onToggle: () => onToggle(key) };
+					const pick: Selection = { selected: selected.has(key), dragCount: selected.has(key) ? dragCount : 1, onToggle: () => onToggle(key) };
 					return row.product.nature === "Launderable" ? (
 						<TowelRow key={row.key} row={row} index={i} pick={pick} />
 					) : (
@@ -101,9 +103,9 @@ const SUPPLY_ZONE: Zone = { kind: "place", ownerId: "" };
 export const supplyDragId = (variantId: string) => `supply:${variantId}`;
 
 /** A row's place in the board's selection. */
-type Pick = { selected: boolean; dragCount: number; onToggle: () => void };
+type Selection = { selected: boolean; dragCount: number; onToggle: () => void };
 
-function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; index: number; pick: Pick; children: ReactNode; counts: ReactNode }) {
+function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; index: number; pick: Selection; children: ReactNode; counts: ReactNode }) {
 	const content = bathroomTileContent(row.product);
 	const detail = row.detail;
 	const title = supplyTitle(row.product);
@@ -166,14 +168,30 @@ const storedLeft = (n: number, at: string) => `${n || "None"} stored left at ${a
 /** "refill pouch" → "refill pouches". */
 const plural = (word: string, n: number) => (n === 1 ? word : /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : `${word}s`);
 
-type Elsewhere = { placeId: string; name: string; count: number };
+type Elsewhere = { placeId: string; name: string; count: number; restock?: boolean };
 
-/** The place outside the viewed one holding the most of some variants' stored units. */
-function bestElsewhere(variants: BathroomVariantWithStock[], placeId: string, paths: PlacePath[]): Elsewhere | null {
+/** Where a place restocks from: its own setting, else the nearest parent's. */
+export function restockOf(placeId: string, places: readonly Pick<Place, "id" | "parentId" | "restockFromId">[] | undefined) {
+	const byId = new Map(places?.map((p) => [p.id, p]));
+	for (let at: string | null = placeId; at; at = byId.get(at)?.parentId ?? null) {
+		const from = byId.get(at)?.restockFromId;
+		if (from) return from;
+	}
+	return null;
+}
+
+/**
+ * The place outside the viewed one to bring some variants' stored units from:
+ * where it restocks from when that has any, else the one holding the most.
+ */
+function bestElsewhere(variants: BathroomVariantWithStock[], placeId: string, paths: PlacePath[], restock: string | null): Elsewhere | null {
 	const inside = new Set(paths.filter((p) => p.chain.includes(placeId)).map((p) => p.id));
 	const counts = new Map<string, number>();
 	for (const v of variants)
 		for (const [id, s] of Object.entries(v.stock.byPlace)) if (!inside.has(id) && s.inStock > 0) counts.set(id, (counts.get(id) ?? 0) + s.inStock);
+	// The restock place's spots count as the restock place.
+	const backup = restock ? paths.filter((p) => p.chain.includes(restock) && !inside.has(p.id)).reduce((n, p) => n + (counts.get(p.id) ?? 0), 0) : 0;
+	if (restock && backup > 0) return { placeId: restock, name: paths.find((p) => p.id === restock)?.path ?? "", count: backup, restock: true };
 	const [best] = [...counts].filter(([id]) => paths.some((p) => p.id === id)).sort((a, b) => b[1] - a[1]);
 	return best ? { placeId: best[0], name: paths.find((p) => p.id === best[0])!.path, count: best[1] } : null;
 }
@@ -231,11 +249,12 @@ function ConsumableRow({
 	index: number;
 	placeId: string | null;
 	paths: PlacePath[];
-	pick: Pick;
+	pick: Selection;
 }) {
 	const placed = viewId !== null;
 	const placeId = viewId ?? "";
 	const router = useRouter();
+	const places = usePlaces();
 	const start = useOpenBathroomUnit();
 	const finish = useFinishBathroomUnit();
 	const refill = useRefillBathroomUnit();
@@ -249,8 +268,10 @@ function ConsumableRow({
 	const isRefill = variant.isRefill;
 	const refillVariants = product.variants.filter((v) => v.isRefill);
 	const refillWord = refillVariants[0]?.label?.trim().toLowerCase() || "refill";
-	const storedElsewhere = isRefill || !placed ? null : bestElsewhere([variant], placeId, paths);
-	const refillElsewhere = !isRefill && placed && row.refills === 0 ? bestElsewhere(refillVariants, placeId, paths) : null;
+	const restockFrom = placed ? restockOf(placeId, places) : null;
+	const storedElsewhere = isRefill || !placed ? null : bestElsewhere([variant], placeId, paths, restockFrom);
+	const refillElsewhere = !isRefill && placed && row.refills === 0 ? bestElsewhere(refillVariants, placeId, paths, restockFrom) : null;
+	const nameOf = (id: string | null) => paths.find((p) => p.id === id)?.path ?? "";
 	// The unit in use at the viewed place itself comes first, then one in a spot.
 	const bottleAt = row.inUseAt.includes(placeId) ? placeId : (row.inUseAt[0] ?? placeId);
 	const busy = start.isPending || finish.isPending || refill.isPending || removeOne.isPending || move.isPending;
@@ -277,7 +298,12 @@ function ConsumableRow({
 	function startOne() {
 		start.mutate(
 			{ variantId: variant.id, input: { placeId } },
-			{ onSuccess: ({ sealedLeft }) => toast.success(`Started a ${title}`, { description: storedLeft(sealedLeft, here) }) },
+			{
+				onSuccess: ({ sealedLeft, broughtFromId }) =>
+					toast.success(broughtFromId ? `Brought ${title} from ${nameOf(broughtFromId)} into use` : `Started a ${title}`, {
+						description: storedLeft(sealedLeft, broughtFromId ? nameOf(broughtFromId) : here),
+					}),
+			},
 		);
 	}
 
@@ -285,8 +311,12 @@ function ConsumableRow({
 		finish.mutate(
 			{ variantId: variant.id, input: { placeId: bottleAt } },
 			{
-				onSuccess: ({ openedNext, stillOpen, sealedLeft }) => {
-					if (openedNext) toast.success(`Finished ${title} · the next one is in use`, { description: storedLeft(sealedLeft, here) });
+				onSuccess: ({ openedNext, stillOpen, sealedLeft, broughtFromId }) => {
+					if (openedNext && broughtFromId)
+						toast.success(`Finished ${title} · the next one came from ${nameOf(broughtFromId)}`, {
+							description: storedLeft(sealedLeft, nameOf(broughtFromId)),
+						});
+					else if (openedNext) toast.success(`Finished ${title} · the next one is in use`, { description: storedLeft(sealedLeft, here) });
 					else if (stillOpen > 0) toast.success(`Finished ${title}`, { description: `${stillOpen} still in use at ${here}` });
 					else if (storedElsewhere)
 						toast.success(`Finished ${title}`, {
@@ -348,7 +378,7 @@ function ConsumableRow({
 			inUse={row.inUse}
 			noneInUse={row.stored > 0 ? "None in use" : undefined}
 			rest={[
-				row.stored > 0 ? `${row.stored} stored` : "none stored",
+				row.stored > 0 ? `${row.stored} stored` : storedElsewhere?.restock ? `${storedElsewhere.count} spare in ${storedElsewhere.name}` : "none stored",
 				row.refills > 0 && `${row.refills} ${row.refills === 1 ? "refill" : "refills"}`,
 				row.away > 0 && `${row.away} on a trip`,
 			]}
@@ -487,7 +517,7 @@ function MoveStoredForm({ row, name, onDone }: { row: SupplyRow; name: string; o
 }
 
 /** A towel's place on the board: its counts, washed and used on the Laundry tab. */
-function TowelRow({ row, index, pick }: { row: SupplyRow; index: number; pick: Pick }) {
+function TowelRow({ row, index, pick }: { row: SupplyRow; index: number; pick: Selection }) {
 	return (
 		<RowShell row={row} index={index} pick={pick} counts={<Counts inUse={row.inUse} rest={[`${row.stored} clean`, row.away > 0 && `${row.away} to wash`]} />}>
 			<Link href="/inventory/laundry" className={buttonVariants({ size: "sm", variant: "ghost" })}>

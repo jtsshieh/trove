@@ -174,26 +174,36 @@ async function requireOpenable(userId: string, variantId: string) {
 }
 
 /**
- * The stored units of a variant at a place or in its spots, the place's own
- * first: where the next one comes from when you start one or finish one. A
- * bottle kept in Home › Storage is still Home's to start.
+ * The stored units to bring into use at a place: the place's own first, then its
+ * spots', then those where it restocks from (its own setting, else the nearest
+ * parent's) and that place's spots. `inScope` tells the first two from the last.
  */
 async function storedNear(tx: Prisma.TransactionClient, userId: string, variantId: string, placeId: string | null) {
-	const places = placeId ? await tx.place.findMany({ where: { userId }, select: { id: true, parentId: true } }) : [];
-	const scope = new Set(placeId ? [placeId] : []);
-	for (let grew = true; grew;) {
-		grew = false;
-		for (const p of places)
-			if (p.parentId && scope.has(p.parentId) && !scope.has(p.id)) {
-				scope.add(p.id);
-				grew = true;
-			}
-	}
+	const places = placeId ? await tx.place.findMany({ where: { userId }, select: { id: true, parentId: true, restockFromId: true } }) : [];
+	const byId = new Map(places.map((p) => [p.id, p]));
+	const withSpots = (root: string) => {
+		const scope = new Set([root]);
+		for (let grew = true; grew;) {
+			grew = false;
+			for (const p of places)
+				if (p.parentId && scope.has(p.parentId) && !scope.has(p.id)) {
+					scope.add(p.id);
+					grew = true;
+				}
+		}
+		return scope;
+	};
+	const scope = placeId ? withSpots(placeId) : new Set<string>();
+	let restock: string | null = null;
+	for (let at = placeId; at && !restock; at = byId.get(at)?.parentId ?? null) restock = byId.get(at)?.restockFromId ?? null;
+	const backup = restock ? [...withSpots(restock)].filter((id) => !scope.has(id)) : [];
 	const units = await tx.itemUnit.findMany({
-		where: { userId, variantId, state: "InStock", placeId: placeId ? { in: [...scope] } : null },
+		where: { userId, variantId, state: "InStock", placeId: placeId ? { in: [...scope, ...backup] } : null },
 		orderBy: { id: "asc" },
 	});
-	return units.sort((a, b) => Number(b.placeId === placeId) - Number(a.placeId === placeId));
+	const rank = (u: { placeId: string | null }) => (u.placeId === placeId ? 0 : u.placeId && scope.has(u.placeId) ? 1 : 2);
+	const sorted = units.sort((a, b) => rank(a) - rank(b));
+	return Object.assign(sorted, { inScope: (u: { placeId: string | null }) => !placeId || rank(u) < 2 });
 }
 
 /**
@@ -205,13 +215,14 @@ export async function openUnit(userId: string, variantId: string, input: OpenUni
 	const variant = await requireOpenable(userId, variantId);
 	if (input.placeId) await requirePlace(userId, input.placeId);
 	return prisma.$transaction(async (tx) => {
-		const [unit, ...rest] =
-			input.fromPlaceId === undefined
-				? await storedNear(tx, userId, variant.id, input.placeId)
-				: await unitsAt(tx, userId, variant.id, input.fromPlaceId, "InStock");
+		const near = input.fromPlaceId === undefined ? await storedNear(tx, userId, variant.id, input.placeId) : null;
+		const [unit, ...rest] = near ?? (await unitsAt(tx, userId, variant.id, input.fromPlaceId ?? null, "InStock"));
 		if (!unit) throw new ApiError(409, "None stored there to start");
 		await tx.itemUnit.update({ where: { id: unit.id }, data: { state: "Open", openedAt: new Date(), placeId: input.placeId } });
-		return { unitId: unit.id, sealedLeft: rest.length };
+		// Brought from where the place restocks from: say so, and count what's left there.
+		const broughtFromId = near && !near.inScope(unit) ? unit.placeId : null;
+		const left = broughtFromId ? rest.filter((u) => u.placeId === broughtFromId) : near ? rest.filter((u) => near.inScope(u)) : rest;
+		return { unitId: unit.id, sealedLeft: left.length, broughtFromId };
 	});
 }
 
@@ -229,10 +240,18 @@ export async function finishUnit(userId: string, variantId: string, input: Finis
 		await tx.itemUnit.update({ where: { id: unit.id }, data: { state: "Gone", endedAt: now } });
 
 		const stored = await storedNear(tx, userId, variant.id, input.placeId);
-		const next = stillOpen.length === 0 ? stored.shift() : undefined;
+		const next = stillOpen.length === 0 ? stored[0] : undefined;
 		// Started a moment after the finish, so History lists them in that order.
 		if (next) await tx.itemUnit.update({ where: { id: next.id }, data: { state: "Open", openedAt: new Date(now.getTime() + 1), placeId: input.placeId } });
-		return { openedNext: !!next, stillOpen: stillOpen.length, sealedLeft: stored.length };
+		// The next one came from where the place restocks from: the count is of what's left there.
+		const broughtFromId = next && !stored.inScope(next) ? next.placeId : null;
+		const rest = stored.slice(next ? 1 : 0);
+		return {
+			openedNext: !!next,
+			stillOpen: stillOpen.length,
+			sealedLeft: broughtFromId ? rest.filter((u) => u.placeId === broughtFromId).length : rest.filter((u) => stored.inScope(u)).length,
+			broughtFromId,
+		};
 	});
 }
 

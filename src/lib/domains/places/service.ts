@@ -51,7 +51,14 @@ export async function editPlace(userId: string, id: string, input: EditPlaceInpu
 	const parentId = input.parentId === undefined ? place.parentId : input.parentId;
 	if (input.parentId) await assertParent(userId, input.parentId, place.id);
 	if (input.name !== undefined || input.parentId !== undefined) await assertNameFree(userId, input.name ?? place.name, parentId, place.id);
-	return prisma.place.update({ where: { id: place.id }, data: { name: input.name, order: input.order, parentId: input.parentId } });
+	if (input.restockFromId) {
+		await requirePlace(userId, input.restockFromId);
+		if (input.restockFromId === place.id) throw new ApiError(400, "A place can't restock from itself");
+	}
+	return prisma.place.update({
+		where: { id: place.id },
+		data: { name: input.name, order: input.order, parentId: input.parentId, restockFromId: input.restockFromId },
+	});
 }
 
 /**

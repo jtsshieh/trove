@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, Backpack } from "lucide-react";
+import { Backpack, Palette, Shapes, Tag } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -15,6 +15,7 @@ import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
 import { gearTileContent } from "@/lib/gear-tile";
 import { cn } from "@/lib/utils";
+import { useLinkedItem } from "@/lib/use-linked-item";
 import { Tile, TileBadge, useTileListClass } from "@/components/tile";
 
 import type { GearWithOrders } from "./_data/api";
@@ -22,18 +23,29 @@ import { reorderGear } from "./_data/api";
 import { gearKeys } from "./_data/queries";
 import { CreateGearDialog, EditGearDialog } from "./gear-dialogs";
 import { KIND_META } from "./kinds";
+import { PlaceBadge } from "@/components/places/place-filter";
+import { useItemFilters, type FilterField } from "@/components/filter-menu";
+import { swatchFor } from "@/app/(app)/closet/clothing/constants";
+
+const GEAR_FILTERS: FilterField<GearWithOrders>[] = [
+	{ key: "type", label: "Type", icon: <Shapes />, value: (g) => g.kind, optionLabel: (v) => KIND_META[v as GearKind].plural, order: Object.values(GearKind) },
+	{ key: "brand", label: "Brand", icon: <Tag />, value: (g) => g.brandName },
+	{ key: "color", label: "Color", icon: <Palette />, value: (g) => g.color, swatch: (v) => swatchFor(v) },
+];
 
 interface GearListProps {
 	gear: GearWithOrders[];
+	/** The tab's kinds, in the order its sections show. */
+	kinds: readonly GearKind[];
 }
 
 /** One zone per kind; a drag reorders within its kind. */
 const kindZone = (kind: GearKind): Zone => ({ kind: "gearKind", ownerId: kind });
 
 /** One controlled group per kind; array order = display order (lexorank). */
-function buildGroups(gear: GearWithOrders[]): Record<string, GearWithOrders[]> {
+function buildGroups(gear: GearWithOrders[], kinds: readonly GearKind[]): Record<string, GearWithOrders[]> {
 	const groups: Record<string, GearWithOrders[]> = {};
-	for (const kind of Object.values(GearKind)) {
+	for (const kind of kinds) {
 		groups[encodeZone(kindZone(kind))] = sortByRank(
 			gear.filter((g) => g.kind === kind),
 			(g) => g.order,
@@ -42,7 +54,8 @@ function buildGroups(gear: GearWithOrders[]): Record<string, GearWithOrders[]> {
 	return groups;
 }
 
-export function GearList({ gear }: GearListProps) {
+export function GearList({ gear: allGear, kinds }: GearListProps) {
+	const gear = useMemo(() => allGear.filter((g) => kinds.includes(g.kind)), [allGear, kinds]);
 	const queryClient = useQueryClient();
 	const invalidate = useCallback(
 		() =>
@@ -72,9 +85,10 @@ export function GearList({ gear }: GearListProps) {
 		[invalidate],
 	);
 
+	const { visible, control } = useItemFilters(gear, GEAR_FILTERS, "mb-4");
 	const { groups, props } = useDragBoard<GearWithOrders>({
-		groups: () => buildGroups(gear),
-		deps: [gear],
+		groups: () => buildGroups(visible, kinds),
+		deps: [visible, kinds],
 		onSortableDrop,
 	});
 
@@ -87,6 +101,8 @@ export function GearList({ gear }: GearListProps) {
 		setEditing(item);
 		setEditOpen(true);
 	}, []);
+	// Orders links here with ?item= to open one item, archived ones too.
+	useLinkedItem(gear, openEditor);
 
 	if (gear.length === 0)
 		return (
@@ -94,8 +110,8 @@ export function GearList({ gear }: GearListProps) {
 				<span className="app-glyph text-brand inline-flex size-12 items-center justify-center rounded-[14px]">
 					<Backpack className="size-6" strokeWidth={1.8} />
 				</span>
-				<p className="text-heading">No gear yet</p>
-				<CreateGearDialog />
+				<p className="text-heading">Nothing here yet</p>
+				<CreateGearDialog defaultKind={kinds[0]} />
 			</div>
 		);
 
@@ -106,8 +122,9 @@ export function GearList({ gear }: GearListProps) {
 			<HeaderMeta>
 				{gear.length} {gear.length === 1 ? "item" : "items"}
 			</HeaderMeta>
+			{control}
 			<div className="flex flex-col gap-8">
-				{Object.values(GearKind).map((kind) => {
+				{kinds.map((kind) => {
 					const zone = kindZone(kind);
 					const items = groups[encodeZone(zone)] ?? [];
 					if (items.length === 0) return null;
@@ -152,6 +169,7 @@ function GearCard({ gear, index, zone, onOpen }: { gear: GearWithOrders; index: 
 					isDragging={isDragging}
 					isDropTarget={isDropTarget}
 					data-testid="gear-card"
+					data-item-id={gear.id}
 					data-name={content.label}
 					role="button"
 					tabIndex={0}
@@ -164,11 +182,7 @@ function GearCard({ gear, index, zone, onOpen }: { gear: GearWithOrders; index: 
 					style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
 					badges={
 						<>
-							{gear.inStorage && (
-								<TileBadge tone="muted" title="In long-term storage" className="inline-flex items-center">
-									<Archive className="size-3" />
-								</TileBadge>
-							)}
+							<PlaceBadge itemId={gear.id} />
 							{gear.quantity > 1 && (
 								<TileBadge data-testid="quantity-badge" tone="brand">
 									×{gear.quantity}

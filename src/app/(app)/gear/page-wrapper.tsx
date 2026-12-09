@@ -7,18 +7,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { gearQueryOptions } from "./_data/queries";
 import { GearList } from "./gear-list";
+import { gearTab, type GearTabSlug } from "./kinds";
 
-export function GearListContent() {
+export function GearListContent({ tab }: { tab: GearTabSlug }) {
 	return (
 		<Suspense fallback={<GearListSkeleton />}>
-			<GearListData />
+			<GearListData tab={tab} />
 		</Suspense>
 	);
 }
 
-function GearListData() {
+function GearListData({ tab }: { tab: GearTabSlug }) {
 	const { data: gear } = useSuspenseQuery(gearQueryOptions);
-	return <GearList gear={gear} />;
+	return <GearList gear={gear} kinds={gearTab(tab).kinds} />;
 }
 
 function GearListSkeleton() {

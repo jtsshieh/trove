@@ -1,17 +1,28 @@
 import { z } from "zod";
 
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
 import { itemImagesSchema } from "@/lib/item-images";
 
 export const createLuggageSchema = z.object({
 	name: z.string(),
+	/** The brand as typed, its product line and color; cleared fields come through as null. */
+	brand: z.string().nullish(),
+	line: z.string().nullish(),
+	color: z.string().nullish(),
 	quantity: z.number().int().min(1).max(999).optional(),
 	images: itemImagesSchema.optional(),
+	...itemArchiveFields,
 });
 
 export const editLuggageSchema = z.object({
 	name: z.string().optional(),
+	/** The brand as typed, its product line and color; cleared fields come through as null. */
+	brand: z.string().nullish(),
+	line: z.string().nullish(),
+	color: z.string().nullish(),
 	quantity: z.number().int().min(1).max(999).optional(),
 	images: itemImagesSchema.optional(),
+	...itemArchiveFields,
 });
 
 export const scanLuggageImageSchema = z.object({

@@ -1,7 +1,7 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { Suspense } from "react";
 
-import { HeaderActions } from "@/components/app-shell/header-slots";
+import { HeaderActions, PageTitle } from "@/components/app-shell/header-slots";
 import { TileStyleToggle } from "@/components/tile-style";
 import { TileList, TileSkeleton } from "@/components/tile";
 
@@ -17,6 +17,7 @@ import { ContainerGrid } from "./page-wrapper";
 export default function ContainersPage() {
 	return (
 		<>
+			<PageTitle>Containers</PageTitle>
 			<HeaderActions>
 				<TileStyleToggle />
 				<ContainerBulkAddDialog />

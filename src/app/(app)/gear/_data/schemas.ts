@@ -2,6 +2,7 @@ import { GearKind } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 import { itemImagesSchema } from "@/lib/item-images";
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
 
 const kindSchema = z.enum(Object.values(GearKind) as [GearKind, ...GearKind[]]);
 
@@ -28,7 +29,7 @@ const gearFields = {
 	color: z.string().nullish(),
 	size: z.string().max(40).nullish(),
 	acquiredAt: z.date().nullish(),
-	inStorage: z.boolean().optional(),
+	...itemArchiveFields,
 	quantity: z.number().int().min(1).max(999).optional(),
 	notes: z.string().nullish(),
 	images: itemImagesSchema.optional(),

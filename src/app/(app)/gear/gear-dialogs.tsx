@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
@@ -7,10 +8,9 @@ import { FormEvent, useEffect, useId, useState } from "react";
 
 import { GearKind } from "@/generated/prisma/enums";
 
-import { OrdersField, type OrderDraft } from "@/components/orders-field";
+import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ import { useCreateGear, useDeleteGear, useEditGear } from "./_data/mutations";
 import { gearQueryOptions } from "./_data/queries";
 import { createGearSchema, editGearSchema } from "./_data/schemas";
 import { KIND_META } from "./kinds";
+import { ArchivedFormField } from "@/components/places/place-fields";
 
 /** The form's values for a new item, or for editing `gear`. */
 function gearDefaults(gear: GearWithOrders | null) {
@@ -36,7 +37,7 @@ function gearDefaults(gear: GearWithOrders | null) {
 		color: gear?.color ?? null,
 		size: gear?.size ?? null,
 		acquiredAt: (gear?.acquiredAt ?? null) as Date | null,
-		inStorage: (gear?.inStorage ?? false) as boolean | undefined,
+		archived: (gear ? !!gear.archivedAt : undefined) as boolean | undefined,
 		quantity: (gear?.quantity ?? 1) as number | undefined,
 		notes: gear?.notes ?? null,
 		images: (gear?.images ?? []).map(({ key, label }) => ({ key, label })) as ItemImageInput[],
@@ -58,14 +59,14 @@ function useGearBrandNames(): string[] {
 	return [...new Set((gear ?? []).map((g) => g.brandName).filter((b): b is string => !!b))].sort();
 }
 
-export function CreateGearDialog() {
+export function CreateGearDialog({ defaultKind }: { defaultKind?: GearKind } = {}) {
 	const [open, setOpen] = useState(false);
 	const createGear = useCreateGear();
 	const isPending = createGear.isPending;
 	const brandNames = useGearBrandNames();
 	const form = useAppForm({
 		schema: createGearSchema,
-		defaultValues: gearDefaults(null),
+		defaultValues: { ...gearDefaults(null), kind: defaultKind ?? null },
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
@@ -126,7 +127,8 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 	const onSubmit = form.handleSubmit(async (data) => {
 		if (!gear) return;
 		try {
-			await editGear.mutateAsync({ id: gear.id, input: data });
+			// Orders are managed in the Orders app; saving the item leaves them be.
+			await editGear.mutateAsync({ id: gear.id, input: { ...data, orders: undefined } });
 			onOpenChange(false);
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
@@ -152,8 +154,10 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{gear ? generateGearName(gear) : "Edit item"}</DialogTitle>
+							<ItemPlaceLine itemId={gear?.id} />
 						</DialogHeader>
 						<GearBody form={form} brandNames={brandNames} disabled={isPending} />
+						{gear && <ItemOrders orders={gear.orders ?? []} app="gear" itemId={gear.id} />}
 						<DialogFooter className="sm:justify-between">
 							{gear && <DeleteGearDialog gear={gear} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -180,7 +184,6 @@ function GearBody({ form, brandNames, disabled }: { form: AppForm<any>; brandNam
 /** The item's fields: what it is, its brand and line, size, when it came, and the orders it came from. */
 function GearFields({ form, brandNames, disabled }: { form: AppForm<any>; brandNames: string[]; disabled: boolean }) {
 	const brandListId = useId();
-	const storageId = useId();
 	return (
 		<div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
 			<FormField
@@ -351,42 +354,7 @@ function GearFields({ form, brandNames, disabled }: { form: AppForm<any>; brandN
 					</FormItem>
 				)}
 			/>
-			<FormField
-				control={form.control}
-				name="inStorage"
-				render={({ field }) => (
-					<FormItem className="flex flex-row items-start gap-2.5 sm:col-span-2">
-						<Checkbox id={storageId} disabled={disabled} checked={!!field.value} onCheckedChange={(c) => field.onChange(c === true)} className="mt-0.5" />
-						<label htmlFor={storageId} className="flex flex-col gap-0.5">
-							<span className="text-sm font-medium">In long-term storage</span>
-							<span className="text-meta text-muted-foreground">Kept, but not in everyday use.</span>
-						</label>
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
-				name="orders"
-				render={({ field }) => (
-					<FormItem className="flex flex-col sm:col-span-2">
-						<FormLabel>Orders</FormLabel>
-						<OrdersField
-							disabled={disabled}
-							value={(field.value ?? []) as OrderDraft[]}
-							onChange={(orders) => {
-								field.onChange(orders);
-								// The first order dates the item unless a date was set by hand.
-								const first = orders
-									.map((o) => o.orderedAt)
-									.filter((d): d is Date => !!d)
-									.sort((a, b) => +a - +b)[0];
-								if (first && !form.getValues().acquiredAt) form.setValue("acquiredAt", first);
-							}}
-						/>
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
+			<ArchivedFormField form={form} disabled={disabled} className="sm:col-span-2" />
 		</div>
 	);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { ContainerType } from "@/generated/prisma/enums";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -10,6 +11,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppF
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PhotosField } from "@/components/photos-field";
+import { ArchivedCheckbox } from "@/components/places/place-fields";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
+import { BrandLineFields, ColorField } from "../_components/brand-fields";
 import { useCreateContainer, useDeleteContainer, useEditContainer } from "./_data/mutations";
 import { createContainerSchema, editContainerSchema } from "./_data/schemas";
 import type { ItemImageInput, ContainerWithImages } from "@/lib/item-images";
@@ -23,6 +27,9 @@ export function CreateContainerDialog() {
 		schema: createContainerSchema,
 		defaultValues: {
 			name: "",
+			brand: null as string | null,
+			line: null as string | null,
+			color: null as string | null,
 			type: null as ContainerType | null,
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
@@ -90,9 +97,13 @@ export function EditContainerDialog({
 	const isPending = editContainer.isPending;
 	const defaults = () => ({
 		name: container?.name ?? "",
+		brand: container?.brandName ?? null,
+		line: container?.line ?? null,
+		color: container?.color ?? null,
 		type: (container?.type ?? null) as ContainerType | null,
 		quantity: (container?.quantity ?? 1) as number | undefined,
 		images: (container?.images.map(({ key, label }) => ({ key, label })) ?? []) as ItemImageInput[],
+		archived: !!container?.archivedAt,
 	});
 
 	const form = useAppForm({
@@ -128,9 +139,10 @@ export function EditContainerDialog({
 					<form onSubmit={onSubmit} className="flex flex-col gap-5">
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit container</span>
-							<DialogTitle>{container?.name}</DialogTitle>
+							<DialogTitle>{container && generatePackingGearName(container)}</DialogTitle>
+							<ItemPlaceLine itemId={container?.id} />
 						</DialogHeader>
-						<ContainerBody form={form} disabled={isPending} />
+						<ContainerBody form={form} disabled={isPending} editing />
 						<DialogFooter className="sm:justify-between">
 							{container && <DeleteContainerDialog container={container} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -146,35 +158,39 @@ export function EditContainerDialog({
 
 /**
  * The redesigned dialog body: a large photo on one side and the
- * name/type/quantity fields on the other. Stacks to a single column on narrow
+ * name/type/quantity/place fields on the other. Stacks to a single column on narrow
  * screens.
  */
-function ContainerBody({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
+function ContainerBody({ form, disabled, editing }: { form: AppForm<any>; disabled: boolean; editing?: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-5">
 			<PhotosField form={form} disabled={disabled} />
-			<ContainerFields form={form} disabled={disabled} />
+			<ContainerFields form={form} disabled={disabled} editing={editing} />
 		</div>
 	);
 }
 
-/** The shared name/type/quantity fields. */
-function ContainerFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
+/** The shared brand/line/name/color/type/quantity/place fields. */
+function ContainerFields({ form, disabled, editing }: { form: AppForm<any>; disabled: boolean; editing?: boolean }) {
 	return (
 		<div className="flex min-w-0 flex-1 flex-col gap-4">
-			<FormField
-				control={form.control}
-				name="name"
-				render={({ field }) => (
-					<FormItem className="flex flex-col">
-						<FormLabel>Name</FormLabel>
-						<FormControl>
-							<Input disabled={disabled} placeholder="e.g. Packing cube" {...field} />
-						</FormControl>
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
+			<BrandLineFields form={form} disabled={disabled} placeholders={{ brand: "e.g. Eagle Creek", line: "e.g. Pack-It" }} />
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem className="flex flex-col">
+							<FormLabel>Name</FormLabel>
+							<FormControl>
+								<Input disabled={disabled} placeholder="e.g. Packing cube" {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<ColorField form={form} disabled={disabled} />
+			</div>
 			<FormField
 				control={form.control}
 				name="type"
@@ -220,6 +236,13 @@ function ContainerFields({ form, disabled }: { form: AppForm<any>; disabled: boo
 					</FormItem>
 				)}
 			/>
+			{editing && (
+				<FormField
+					control={form.control}
+					name="archived"
+					render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={disabled} />}
+				/>
+			)}
 		</div>
 	);
 }
@@ -247,7 +270,7 @@ export function DeleteContainerDialog({ container, onDeleted }: { container: Con
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete {container.name}?</DialogTitle>
+					<DialogTitle>Delete {generatePackingGearName(container)}?</DialogTitle>
 					<DialogDescription>Trips that pack it lose it too.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>

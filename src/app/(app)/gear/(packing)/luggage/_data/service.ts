@@ -1,6 +1,7 @@
 import { scanLuggage } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { itemArchiveData } from "@/lib/domains/places/service";
 import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
@@ -30,13 +31,21 @@ async function requireLuggage(userId: string, id: string) {
 	return luggage;
 }
 
+/** Text fields saved as null when cleared, so an emptied field doesn't linger as "". Undefined leaves a column alone on edit. */
+const text = (value: string | null | undefined) => (value === undefined ? undefined : value?.trim() || null);
+
+/** The brand, line and color columns, written the same way on create and edit. */
+const brandData = (input: EditLuggageInput) => ({ brandName: text(input.brand), line: text(input.line), color: text(input.color) });
+
 export async function createLuggage(userId: string, input: CreateLuggageInput) {
 	const order = await nextLuggageOrder(userId);
 	return prisma.luggage.create({
 		data: {
 			name: input.name,
+			...brandData(input),
 			quantity: input.quantity ?? 1,
 			images: imagesCreate(input.images),
+			...itemArchiveData(input),
 			order,
 			user: { connect: { id: userId } },
 		},
@@ -50,8 +59,10 @@ export async function editLuggage(userId: string, id: string, input: EditLuggage
 		where: { id: luggage.id },
 		data: {
 			name: input.name,
+			...brandData(input),
 			quantity: input.quantity,
 			images: input.images && imagesReplace(input.images),
+			...itemArchiveData(input, luggage),
 		},
 		include: itemImagesInclude,
 	});

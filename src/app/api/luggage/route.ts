@@ -1,6 +1,6 @@
-import { getAllLuggage } from "@/app/(app)/closet/packing-gear/luggage/_data/fetchers";
-import { createLuggageSchema } from "@/app/(app)/closet/packing-gear/luggage/_data/schemas";
-import * as service from "@/app/(app)/closet/packing-gear/luggage/_data/service";
+import { getAllLuggage } from "@/app/(app)/gear/(packing)/luggage/_data/fetchers";
+import { createLuggageSchema } from "@/app/(app)/gear/(packing)/luggage/_data/schemas";
+import * as service from "@/app/(app)/gear/(packing)/luggage/_data/service";
 import { authedRoute } from "@/lib/api/http";
 
 export const GET = authedRoute({

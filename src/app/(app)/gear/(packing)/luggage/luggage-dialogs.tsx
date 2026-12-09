@@ -1,13 +1,17 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PhotosField } from "@/components/photos-field";
+import { ArchivedCheckbox } from "@/components/places/place-fields";
+import { generatePackingGearName } from "@/lib/packing-gear-tile";
+import { BrandLineFields, ColorField } from "../_components/brand-fields";
 import { useCreateLuggage, useDeleteLuggage, useEditLuggage } from "./_data/mutations";
 import { createLuggageSchema, editLuggageSchema } from "./_data/schemas";
 import type { ItemImageInput, LuggageWithImages } from "@/lib/item-images";
@@ -21,6 +25,9 @@ export function CreateLuggageDialog() {
 		schema: createLuggageSchema,
 		defaultValues: {
 			name: "",
+			brand: null as string | null,
+			line: null as string | null,
+			color: null as string | null,
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
 		},
@@ -87,8 +94,12 @@ export function EditLuggageDialog({
 	const isPending = editLuggage.isPending;
 	const defaults = () => ({
 		name: luggage?.name ?? "",
+		brand: luggage?.brandName ?? null,
+		line: luggage?.line ?? null,
+		color: luggage?.color ?? null,
 		quantity: (luggage?.quantity ?? 1) as number | undefined,
 		images: (luggage?.images.map(({ key, label }) => ({ key, label })) ?? []) as ItemImageInput[],
+		archived: !!luggage?.archivedAt,
 	});
 
 	const form = useAppForm({
@@ -124,9 +135,10 @@ export function EditLuggageDialog({
 					<form onSubmit={onSubmit} className="flex flex-col gap-5">
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit luggage</span>
-							<DialogTitle>{luggage?.name}</DialogTitle>
+							<DialogTitle>{luggage && generatePackingGearName(luggage)}</DialogTitle>
+							<ItemPlaceLine itemId={luggage?.id} />
 						</DialogHeader>
-						<LuggageBody form={form} disabled={isPending} />
+						<LuggageBody form={form} disabled={isPending} editing />
 						<DialogFooter className="sm:justify-between">
 							{luggage && <DeleteLuggageDialog luggage={luggage} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -144,30 +156,34 @@ export function EditLuggageDialog({
  * The redesigned dialog body: a large photo on one side and the name/quantity
  * fields on the other. Stacks to a single column on narrow screens.
  */
-function LuggageBody({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
+function LuggageBody({ form, disabled, editing }: { form: AppForm<any>; disabled: boolean; editing?: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-5">
 			<PhotosField form={form} disabled={disabled} />
-			<LuggageFields form={form} disabled={disabled} />
+			<LuggageFields form={form} disabled={disabled} editing={editing} />
 		</div>
 	);
 }
 
-/** The shared name/quantity fields. */
-function LuggageFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
+/** The shared brand/line/name/color/quantity/place fields. */
+function LuggageFields({ form, disabled, editing }: { form: AppForm<any>; disabled: boolean; editing?: boolean }) {
 	return (
 		<div className="flex min-w-0 flex-1 flex-col gap-4">
-			<FormField
-				control={form.control}
-				name="name"
-				render={({ field }) => (
-					<FormItem className="flex flex-col">
-						<FormLabel>Name</FormLabel>
-						<Input disabled={disabled} placeholder="e.g. Carry-on" {...field} />
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
+			<BrandLineFields form={form} disabled={disabled} placeholders={{ brand: "e.g. Away", line: "e.g. Bigger Carry-On" }} />
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem className="flex flex-col">
+							<FormLabel>Name</FormLabel>
+							<Input disabled={disabled} placeholder="e.g. Carry-On" {...field} />
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<ColorField form={form} disabled={disabled} />
+			</div>
 			<FormField
 				control={form.control}
 				name="quantity"
@@ -187,6 +203,13 @@ function LuggageFields({ form, disabled }: { form: AppForm<any>; disabled: boole
 					</FormItem>
 				)}
 			/>
+			{editing && (
+				<FormField
+					control={form.control}
+					name="archived"
+					render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={disabled} />}
+				/>
+			)}
 		</div>
 	);
 }
@@ -214,7 +237,7 @@ export function DeleteLuggageDialog({ luggage, onDeleted }: { luggage: LuggageWi
 			</DialogTrigger>
 			<DialogContent render={<form onSubmit={onSubmit} />}>
 				<DialogHeader>
-					<DialogTitle>Delete {luggage.name}?</DialogTitle>
+					<DialogTitle>Delete {generatePackingGearName(luggage)}?</DialogTitle>
 					<DialogDescription>Trips that pack it lose it too.</DialogDescription>
 				</DialogHeader>
 				<DialogFooter>

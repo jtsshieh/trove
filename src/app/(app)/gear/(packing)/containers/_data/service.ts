@@ -1,6 +1,7 @@
 import { scanContainer } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { itemArchiveData } from "@/lib/domains/places/service";
 import { imagesCreate, imagesReplace, itemImagesInclude } from "@/lib/item-images";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { ContainerType } from "@/generated/prisma/enums";
@@ -31,15 +32,23 @@ async function requireContainer(userId: string, id: string) {
 	return container;
 }
 
+/** Text fields saved as null when cleared, so an emptied field doesn't linger as "". Undefined leaves a column alone on edit. */
+const text = (value: string | null | undefined) => (value === undefined ? undefined : value?.trim() || null);
+
+/** The brand, line and color columns, written the same way on create and edit. */
+const brandData = (input: EditContainerInput) => ({ brandName: text(input.brand), line: text(input.line), color: text(input.color) });
+
 export async function createContainer(userId: string, input: CreateContainerInput) {
 	const { name, type, quantity, images } = input;
 	const order = await nextContainerOrder(userId);
 	return prisma.container.create({
 		data: {
 			name,
+			...brandData(input),
 			type,
 			quantity: quantity ?? 1,
 			images: imagesCreate(images),
+			...itemArchiveData(input),
 			order,
 			user: { connect: { id: userId } },
 		},
@@ -52,7 +61,7 @@ export async function editContainer(userId: string, id: string, input: EditConta
 	const { name, type, quantity, images } = input;
 	return prisma.container.update({
 		where: { id: container.id },
-		data: { name, type, quantity, images: images && imagesReplace(images) },
+		data: { name, ...brandData(input), type, quantity, images: images && imagesReplace(images), ...itemArchiveData(input, container) },
 		include: itemImagesInclude,
 	});
 }

@@ -4,6 +4,7 @@ import { rankAfter } from "@/lib/dnd/lexorank";
 import { imagesCreate, imagesReplace } from "@/lib/item-images";
 
 import type { CreateGearInput, EditGearInput, GearOrderInput } from "./schemas";
+import { itemArchiveData } from "@/lib/domains/places/service";
 
 /**
  * Server-side write logic for gear. Every mutating function takes the caller's
@@ -52,7 +53,6 @@ function scalarData(input: EditGearInput) {
 		color: text(input.color),
 		size: text(input.size),
 		acquiredAt: input.acquiredAt,
-		inStorage: input.inStorage,
 		quantity: input.quantity,
 		notes: text(input.notes),
 	};
@@ -62,6 +62,7 @@ export async function createGear(userId: string, input: CreateGearInput) {
 	return prisma.gear.create({
 		data: {
 			...scalarData(input),
+			...itemArchiveData(input),
 			name: input.name.trim(),
 			kind: input.kind,
 			quantity: input.quantity ?? 1,
@@ -79,6 +80,7 @@ export async function editGear(userId: string, id: string, input: EditGearInput)
 		where: { id: gear.id },
 		data: {
 			...scalarData(input),
+			...itemArchiveData(input, gear),
 			images: input.images && imagesReplace(input.images),
 			// Orders are sent whole and replace the old list.
 			orders: input.orders && { deleteMany: {}, create: input.orders.map(orderData) },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Package } from "lucide-react";
+import { Package, Palette, Tag } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
@@ -10,13 +10,16 @@ import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
 
+import { useItemFilters, type FilterField } from "@/components/filter-menu";
+import { swatchFor } from "@/app/(app)/closet/clothing/constants";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GearCard } from "../_components/gear-card";
 import { useTileListClass } from "@/components/tile";
+import { containerTileContent } from "@/lib/packing-gear-tile";
 import { reorderContainer } from "./_data/api";
 import { containerKeys } from "./_data/queries";
 import { CreateContainerDialog, EditContainerDialog } from "./container-dialogs";
-import { primaryImageKey, secondaryImageKey, type ContainerWithImages } from "@/lib/item-images";
+import { type ContainerWithImages } from "@/lib/item-images";
 
 // The container library is one self-contained ordered scope; this zone only groups
 // the sortables (no cross-zone moves), so a stable synthetic identity is enough.
@@ -29,8 +32,14 @@ function buildGroups(containers: ContainerWithImages[]): Record<string, Containe
 	};
 }
 
+const CONTAINER_FILTERS: FilterField<ContainerWithImages>[] = [
+	{ key: "brand", label: "Brand", icon: <Tag />, value: (i) => i.brandName },
+	{ key: "color", label: "Color", icon: <Palette />, value: (i) => i.color, swatch: (v) => swatchFor(v) },
+];
+
 export function ContainerList({ containers }: { containers: ContainerWithImages[] }) {
 	const queryClient = useQueryClient();
+	const { visible, control } = useItemFilters(containers, CONTAINER_FILTERS, "mb-4");
 
 	// Reorder is the only persisted op (single zone). Compute the rank from the
 	// container's final neighbours, persist, then re-sync.
@@ -52,8 +61,8 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 	);
 
 	const { groups, props } = useDragBoard<ContainerWithImages>({
-		groups: () => buildGroups(containers),
-		deps: [containers],
+		groups: () => buildGroups(visible),
+		deps: [visible],
 		onSortableDrop,
 	});
 
@@ -77,6 +86,7 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 
 	return (
 		<DragBoard {...props}>
+			{control}
 			<DragAnnouncer />
 			<DropZone zone={LIBRARY_ZONE} accepts={["container"]} className={tileList}>
 				{ordered.map((item, index) => (
@@ -85,12 +95,9 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 							<GearCard
 								cardRef={ref}
 								testId="container-card"
-								name={item.name}
-								imageKey={primaryImageKey(item)}
-								flipImageKey={secondaryImageKey(item)}
+								content={containerTileContent(item)}
 								quantity={item.quantity}
-								meta={item.type === "Clothes" ? "For clothes" : "For essentials"}
-								icon={<Package />}
+								itemId={item.id}
 								isDragging={isDragging}
 								isDropTarget={isDropTarget}
 								delay={Math.min(index, 16) * 22}

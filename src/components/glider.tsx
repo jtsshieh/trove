@@ -33,7 +33,22 @@ interface GlideState {
 /** Attributes the selection/highlight of our controls is reflected in. */
 const WATCHED = ["aria-checked", "aria-current", "aria-selected", "data-active", "data-selected", "data-highlighted"];
 
+/**
+ * Where `el` sits in `container`'s content, from layout offsets rather than the
+ * screen: a popup still scaling open (or any transform) doesn't skew it, and
+ * scrolling doesn't move it. Falls back to the screen rects when `container`
+ * isn't on `el`'s offset-parent chain.
+ */
 function measure(container: HTMLElement, el: HTMLElement): GlideBox {
+	let x = 0;
+	let y = 0;
+	let node: Element | null = el;
+	while (node instanceof HTMLElement && node !== container) {
+		x += node.offsetLeft;
+		y += node.offsetTop;
+		node = node.offsetParent;
+	}
+	if (node === container) return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 	const c = container.getBoundingClientRect();
 	const r = el.getBoundingClientRect();
 	return { x: r.left - c.left + container.scrollLeft, y: r.top - c.top + container.scrollTop, w: r.width, h: r.height };

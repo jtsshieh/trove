@@ -100,3 +100,25 @@ model ItemUnit {
   @@index([variantId, state])
   @@map("item_units")
 }
+
+/// Where a supply is used (the Bathroom) and where its spares wait (the
+/// toiletry stock under the bed). At most one per top-level place, so a
+/// shampoo can live in both Home's and the Dorm's bathrooms. Its row always
+/// shows at its home, "None left" included; a new one goes into use there.
+model SupplyHome {
+  id String @id @default(cuid())
+
+  itemId String @map("item_id")
+  item   Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  placeId String @map("place_id")
+  place   Place  @relation("SupplyHome", fields: [placeId], references: [id], onDelete: Cascade)
+
+  // Null: the home place's own "restocks from" (or its parent's), else the home itself.
+  stockPlaceId String? @map("stock_place_id")
+  stockPlace   Place?  @relation("SupplyStock", fields: [stockPlaceId], references: [id], onDelete: SetNull)
+
+  @@unique([itemId, placeId])
+  @@index([placeId])
+  @@map("supply_homes")
+}

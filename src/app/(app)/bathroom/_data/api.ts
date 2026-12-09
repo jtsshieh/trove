@@ -26,11 +26,18 @@ export type BathroomProductWithVariants = BathroomProduct &
 	WithImages & {
 		/** How it's tracked, from its item. */
 		nature: ItemNature;
+		/** Its row in the shared item registry, which its homes hang off. */
+		itemId: string;
+		/** Where it's used, one per top-level place, and where the spares wait (null: there too). */
+		homes: SupplyHomeRef[];
 		variants: BathroomVariantWithStock[];
 		/** What it goes with, and what goes with it. */
 		forProduct?: LinkedProduct | null;
 		accessories?: LinkedProduct[];
 	};
+
+/** A supply's home: where it's used, and where its spares wait (null: the same place). */
+export type SupplyHomeRef = { placeId: string; stockPlaceId: string | null };
 
 /** A linked product, named but not loaded in full. */
 export type LinkedProduct = Pick<BathroomProduct, "id" | "name" | "line" | "scent" | "brandName">;

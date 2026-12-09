@@ -41,6 +41,15 @@ export const addBatchSchema = z.object({
 	unitPriceCents: z.number().int().nonnegative().nullish(),
 	/** Where the new units are kept; null for no place. The client always picks one. */
 	placeId: z.string().nullable(),
+	/** Put one into use at this place right away (it's the supply's home and none is in use there). */
+	startAt: z.string().nullish(),
+	/** A refill: use one right away on the bottle in use at this place. */
+	refillAt: z.string().nullish(),
+});
+
+/** A supply's homes, one per top-level place, each with where its spares wait. */
+export const setHomesSchema = z.object({
+	homes: z.array(z.object({ placeId: z.string(), stockPlaceId: z.string().nullish() })).max(20),
 });
 
 /**
@@ -104,6 +113,7 @@ export type VariantInput = z.infer<typeof variantInputSchema>;
 export type CreateVariantInput = z.infer<typeof createVariantSchema>;
 export type EditVariantInput = z.infer<typeof editVariantSchema>;
 export type AddBatchInput = z.infer<typeof addBatchSchema>;
+export type SetHomesInput = z.infer<typeof setHomesSchema>;
 export type BulkMarkUnitsInput = z.infer<typeof bulkMarkUnitsSchema>;
 export type MoveUnitsInput = z.infer<typeof moveUnitsSchema>;
 export type OpenUnitInput = z.infer<typeof openUnitSchema>;

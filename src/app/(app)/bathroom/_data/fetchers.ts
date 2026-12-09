@@ -30,7 +30,7 @@ export const getAllBathroomProducts = cache(async () => {
 			// Honor the user's manual catalog order (lexorank), set via drag-to-reorder.
 			orderBy: { order: "asc" },
 			include: {
-				item: { select: { nature: true, variants: { orderBy: { order: "asc" } } } },
+				item: { select: { id: true, nature: true, variants: { orderBy: { order: "asc" } }, homes: { select: { placeId: true, stockPlaceId: true } } } },
 				brand: { select: { logoKey: true } },
 				...itemImagesInclude,
 				// What it goes with, and what goes with it (a toothbrush and its case and dock).
@@ -77,6 +77,8 @@ export const getAllBathroomProducts = cache(async () => {
 	return products.map(({ item, ...product }) => ({
 		...product,
 		nature: item?.nature ?? "Consumable",
+		itemId: item?.id ?? product.id,
+		homes: item?.homes ?? [],
 		variants: (item?.variants ?? []).map((variant) => ({
 			...variant,
 			stock: stockByVariant.get(variant.id) ?? emptyStock(),

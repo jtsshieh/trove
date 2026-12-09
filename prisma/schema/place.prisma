@@ -20,6 +20,9 @@ model Place {
   restockFrom   Place?  @relation("PlaceRestock", fields: [restockFromId], references: [id], onDelete: SetNull)
   restocks      Place[] @relation("PlaceRestock")
 
+  supplyHomes  SupplyHome[] @relation("SupplyHome")
+  supplyStocks SupplyHome[] @relation("SupplyStock")
+
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 

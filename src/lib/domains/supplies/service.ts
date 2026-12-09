@@ -10,6 +10,7 @@ import type {
 	CreateVariantInput,
 	EditVariantInput,
 	FinishUnitInput,
+	SetHomesInput,
 	MoveUnitsInput,
 	OpenUnitInput,
 	RefillUnitInput,
@@ -110,6 +111,15 @@ export async function addBatch(userId: string, variantId: string, input: AddBatc
 	// New units go where the user picked; there's no silent default.
 	const { placeId } = input;
 	if (placeId) await requirePlace(userId, placeId);
+	if (input.startAt) {
+		await requirePlace(userId, input.startAt);
+		if (variant.isRefill || variant.item.nature !== "Consumable") throw new ApiError(400, "Only a bottle can go into use");
+	}
+	if (input.refillAt) {
+		if (!variant.isRefill) throw new ApiError(400, "Only a refill refills a bottle");
+		const bottle = await prisma.itemUnit.count({ where: { userId, state: "Open", placeId: input.refillAt, variant: { itemId: variant.itemId } } });
+		if (!bottle) throw new ApiError(409, "Nothing in use there to refill");
+	}
 	return prisma.$transaction(async (tx) => {
 		const batch = await tx.itemBatch.create({
 			data: {
@@ -122,14 +132,16 @@ export async function addBatch(userId: string, variantId: string, input: AddBatc
 				user: { connect: { id: userId } },
 			},
 		});
+		const now = new Date();
 		await tx.itemUnit.createMany({
-			data: Array.from({ length: input.quantity }, () => ({
-				state: "InStock" as const,
-				variantId: variant.id,
-				batchId: batch.id,
-				placeId,
-				userId,
-			})),
+			data: Array.from({ length: input.quantity }, (_, i) => {
+				// The first one can go straight into use at its home, or refill the bottle there.
+				if (i === 0 && input.startAt)
+					return { state: "Open" as const, openedAt: now, variantId: variant.id, batchId: batch.id, placeId: input.startAt, userId };
+				if (i === 0 && input.refillAt)
+					return { state: "Gone" as const, endedAt: now, variantId: variant.id, batchId: batch.id, placeId: input.refillAt, userId };
+				return { state: "InStock" as const, variantId: variant.id, batchId: batch.id, placeId, userId };
+			}),
 		});
 		return batch;
 	});
@@ -175,11 +187,18 @@ async function requireOpenable(userId: string, variantId: string) {
 
 /**
  * The stored units to bring into use at a place: the place's own first, then its
- * spots', then those where it restocks from (its own setting, else the nearest
- * parent's) and that place's spots. `inScope` tells the first two from the last.
+ * spots', then those in its stock and the stock's spots. The stock is the one of
+ * the supply's home at or around the place, else where the place restocks from
+ * (its own setting, else the nearest parent's). `inScope` tells the first two
+ * from the last.
  */
 async function storedNear(tx: Prisma.TransactionClient, userId: string, variantId: string, placeId: string | null) {
-	const places = placeId ? await tx.place.findMany({ where: { userId }, select: { id: true, parentId: true, restockFromId: true } }) : [];
+	const [places, homes] = placeId
+		? await Promise.all([
+				tx.place.findMany({ where: { userId }, select: { id: true, parentId: true, restockFromId: true } }),
+				tx.supplyHome.findMany({ where: { item: { variants: { some: { id: variantId } } } }, select: { placeId: true, stockPlaceId: true } }),
+			])
+		: [[], []];
 	const byId = new Map(places.map((p) => [p.id, p]));
 	const withSpots = (root: string) => {
 		const scope = new Set([root]);
@@ -195,7 +214,8 @@ async function storedNear(tx: Prisma.TransactionClient, userId: string, variantI
 	};
 	const scope = placeId ? withSpots(placeId) : new Set<string>();
 	let restock: string | null = null;
-	for (let at = placeId; at && !restock; at = byId.get(at)?.parentId ?? null) restock = byId.get(at)?.restockFromId ?? null;
+	for (let at = placeId; at && !restock; at = byId.get(at)?.parentId ?? null)
+		restock = homes.find((h) => h.placeId === at)?.stockPlaceId ?? byId.get(at)?.restockFromId ?? null;
 	const backup = restock ? [...withSpots(restock)].filter((id) => !scope.has(id)) : [];
 	const units = await tx.itemUnit.findMany({
 		where: { userId, variantId, state: "InStock", placeId: placeId ? { in: [...scope, ...backup] } : null },
@@ -359,4 +379,33 @@ export async function moveUnits(userId: string, variantId: string, input: MoveUn
 		}
 		return { updated: moving.length };
 	});
+}
+
+/**
+ * Replace a supply's homes. Top-level places are where life happens (Home, the
+ * Dorm), so a supply has at most one home inside each, and its spares can wait
+ * anywhere.
+ */
+export async function setHomes(userId: string, itemId: string, input: SetHomesInput) {
+	const item = await prisma.item.findUnique({ where: { id: itemId }, select: { userId: true } });
+	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
+	const places = await prisma.place.findMany({ where: { userId }, select: { id: true, name: true, parentId: true } });
+	const byId = new Map(places.map((p) => [p.id, p]));
+	const topOf = (id: string) => {
+		let at = byId.get(id);
+		while (at?.parentId) at = byId.get(at.parentId);
+		return at;
+	};
+	const tops = new Set<string>();
+	for (const home of input.homes) {
+		for (const id of [home.placeId, home.stockPlaceId]) if (id && !byId.has(id)) throw new ApiError(404, "Place not found");
+		const top = topOf(home.placeId)!;
+		if (tops.has(top.id)) throw new ApiError(409, `Only one home in ${top.name}`);
+		tops.add(top.id);
+	}
+	await prisma.$transaction([
+		prisma.supplyHome.deleteMany({ where: { itemId } }),
+		prisma.supplyHome.createMany({ data: input.homes.map((h) => ({ itemId, placeId: h.placeId, stockPlaceId: h.stockPlaceId ?? null })) }),
+	]);
+	return prisma.supplyHome.findMany({ where: { itemId }, select: { placeId: true, stockPlaceId: true } });
 }

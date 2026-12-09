@@ -54,6 +54,8 @@ model Item {
   movements Movement[]
   // Sizes, purchases and units, for consumables and launderables.
   variants  ItemVariant[]
+  // Where a supply is used, one per top-level place, each with where its spares wait.
+  homes     SupplyHome[]
 
   @@index([userId])
   @@map("items")

@@ -44,7 +44,7 @@ export function FilterChips<T extends string>({
 			role="radiogroup"
 			aria-label={label}
 			{...hover.handlers}
-			className={cn("relative -mx-4 flex gap-1 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0", className)}
+			className={cn("relative -mx-4 -my-1 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-1.5 sm:flex-wrap sm:px-1.5", className)}
 		>
 			<Glider state={hoverBox} className="bg-brand/[0.08] rounded-full" />
 			<Glider state={pill} className="pill rounded-full" />

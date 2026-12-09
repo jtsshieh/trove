@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
 
 import { getCurrentUser } from "@/app/(app)/account/_data/fetchers";
+import { FRAME, frameCutout } from "@/lib/image-frame.server";
 import { buildImageKey, putObject } from "@/lib/storage.server";
 
 // Generous cap: a background-removed cutout is a full-res RGBA PNG and can be far
@@ -31,19 +32,17 @@ export async function POST(request: NextRequest) {
 
 	try {
 		const input = Buffer.from(await file.arrayBuffer());
-		// Background-removed cutouts arrive with an alpha channel — keep them
-		// TRANSPARENT (padding included) so they stay flexible for compositing (e.g.
-		// the outfit cover). Opaque photos get a white square so tiles read cleanly.
-		// Either way we `fit: 'contain'` into a 1024² square — pad, never crop.
+		// Background-removed cut-outs arrive with an alpha channel: they stay
+		// TRANSPARENT so they composite cleanly (e.g. the outfit cover), and are framed
+		// alike (trimmed, sized, centered) so every product sits at one size on its tile.
+		// Opaque photos are fit into a white square as they are: pad, never crop.
 		const hasAlpha = (await sharp(input).metadata()).hasAlpha ?? false;
-		let pipeline = sharp(input, { failOn: "none" })
-			.rotate()
-			.resize(1024, 1024, {
-				fit: "contain",
-				background: hasAlpha ? { r: 0, g: 0, b: 0, alpha: 0 } : { r: 255, g: 255, b: 255, alpha: 1 },
-				withoutEnlargement: true,
-			});
-		if (!hasAlpha) pipeline = pipeline.flatten({ background: "#ffffff" });
+		const pipeline = hasAlpha
+			? await frameCutout(await sharp(input, { failOn: "none" }).rotate().png().toBuffer())
+			: sharp(input, { failOn: "none" })
+					.rotate()
+					.resize(FRAME, FRAME, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 1 }, withoutEnlargement: true })
+					.flatten({ background: "#ffffff" });
 		const webp = await pipeline.webp({ quality: 82 }).toBuffer();
 
 		const key = buildImageKey(user.id, "webp");

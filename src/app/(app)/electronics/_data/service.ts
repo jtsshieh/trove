@@ -6,6 +6,7 @@ import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 
 import type { CreateElectronicInput, EditElectronicInput, ElectronicOrderInput, ElectronicPortInput, ElectronicScanSuggestion } from "./schemas";
+import { itemArchiveData } from "@/lib/domains/places/service";
 
 /**
  * Server-side write logic for electronics. Ownership is enforced here (every
@@ -74,6 +75,9 @@ function orderData(o: ElectronicOrderInput) {
 
 const portData = (p: ElectronicPortInput, position: number) => ({ connector: p.connector, count: p.count, position });
 
+/** Each unit's serial, keeping its unit number; units without one are skipped. */
+const serialsData = (serials: readonly string[]) => serials.flatMap((serial, position) => (serial.trim() ? [{ serial: serial.trim(), position }] : []));
+
 /** Text fields saved as null when cleared, so an emptied field doesn't linger as "". */
 const text = (value: string | null | undefined) => (value === undefined ? undefined : value?.trim() || null);
 
@@ -85,9 +89,7 @@ function scalarData(input: EditElectronicInput) {
 		line: text(input.line),
 		model: text(input.model),
 		color: text(input.color),
-		serialNumber: text(input.serialNumber),
 		acquiredAt: input.acquiredAt,
-		inStorage: input.inStorage,
 		quantity: input.quantity,
 		notes: text(input.notes),
 		wattage: input.wattage,
@@ -97,6 +99,16 @@ function scalarData(input: EditElectronicInput) {
 		connectorB: text(input.connectorB),
 		lengthM: input.lengthM,
 		storageGb: input.storageGb,
+		deviceType: input.deviceType,
+		chip: text(input.chip),
+		ramGb: input.ramGb,
+		screenIn: input.screenIn,
+		year: input.year,
+		caseMm: input.caseMm,
+		cellular: input.cellular,
+		printTech: input.printTech,
+		ink: text(input.ink),
+		features: text(input.features),
 	};
 }
 
@@ -104,11 +116,13 @@ export async function createElectronic(userId: string, input: CreateElectronicIn
 	return prisma.electronic.create({
 		data: {
 			...scalarData(input),
+			...itemArchiveData(input),
 			name: input.name.trim(),
 			kind: input.kind,
 			quantity: input.quantity ?? 1,
 			images: imagesCreate(input.images),
 			ports: { create: (input.ports ?? []).map(portData) },
+			serials: { create: serialsData(input.serials ?? []) },
 			orders: { create: (input.orders ?? []).map(orderData) },
 			order: await nextElectronicRank(userId),
 			user: { connect: { id: userId } },
@@ -128,9 +142,11 @@ export async function editElectronic(userId: string, id: string, input: EditElec
 
 	const payload = {
 		...scalarData(input),
+		...itemArchiveData(input, electronic),
 		images: input.images && imagesReplace(input.images),
 		// Ports and orders are sent whole and replace the old lists.
 		ports: input.ports && { deleteMany: {}, create: input.ports.map(portData) },
+		serials: input.serials && { deleteMany: {}, create: serialsData(input.serials) },
 		orders: input.orders && { deleteMany: {}, create: input.orders.map(orderData) },
 	};
 	if (input.brand !== undefined) {

@@ -1,18 +1,18 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Link2, Plus, Trash2, X } from "lucide-react";
 import React, { FormEvent, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
-import { ElectronicKind } from "@/generated/prisma/enums";
+import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 
-import { OrdersField, type OrderDraft } from "@/components/orders-field";
+import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
@@ -20,13 +20,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { generateElectronicName } from "@/lib/generate-electronic-name";
 import type { ItemImageInput } from "@/lib/item-images";
+import { cn } from "@/lib/utils";
 
 import type { ElectronicWithLinks } from "./_data/api";
 import { scanElectronicImage } from "./_data/api";
 import { useCreateElectronic, useCreateElectronicLink, useDeleteElectronic, useDeleteElectronicLink, useEditElectronic } from "./_data/mutations";
 import { brandsQueryOptions, electronicsQueryOptions } from "./_data/queries";
 import { createElectronicSchema, editElectronicSchema, type ElectronicPortInput } from "./_data/schemas";
-import { CONNECTORS, KIND_META } from "./kinds";
+import { CONNECTORS, DEVICE_TYPE_META, KIND_DEVICE_TYPES, KIND_META, PRINT_TECH_LABEL } from "./kinds";
+import { ArchivedFormField } from "@/components/places/place-fields";
 
 /** "Scan a photo" in the create dialog: the LLM reads what it is, its kind, brand, line, model and wattage. */
 const ELECTRONIC_SCAN: PhotoScan = { run: scanElectronicImage, fields: ["name", "kind", "brand", "line", "model", "wattage"] };
@@ -40,9 +42,13 @@ function electronicDefaults(electronic: ElectronicWithLinks | null) {
 		line: electronic?.line ?? null,
 		model: electronic?.model ?? undefined,
 		color: electronic?.color ?? null,
-		serialNumber: electronic?.serialNumber ?? undefined,
+		// One slot per unit, filled at the unit's position.
+		serials: (electronic?.serials ?? []).reduce<string[]>((all, { position, serial }) => {
+			all[position] = serial;
+			return Array.from(all, (v) => v ?? "");
+		}, []),
 		acquiredAt: (electronic?.acquiredAt ?? null) as Date | null,
-		inStorage: (electronic?.inStorage ?? false) as boolean | undefined,
+		archived: (electronic ? !!electronic.archivedAt : undefined) as boolean | undefined,
 		quantity: (electronic?.quantity ?? 1) as number | undefined,
 		notes: electronic?.notes ?? undefined,
 		images: (electronic?.images ?? []).map(({ key, label }) => ({ key, label })) as ItemImageInput[],
@@ -53,6 +59,16 @@ function electronicDefaults(electronic: ElectronicWithLinks | null) {
 		connectorB: electronic?.connectorB ?? null,
 		lengthM: electronic?.lengthM ?? null,
 		storageGb: electronic?.storageGb ?? null,
+		deviceType: (electronic?.deviceType ?? null) as DeviceType | null,
+		chip: electronic?.chip ?? null,
+		ramGb: electronic?.ramGb ?? null,
+		screenIn: electronic?.screenIn ?? null,
+		year: electronic?.year ?? null,
+		caseMm: electronic?.caseMm ?? null,
+		cellular: electronic?.cellular ?? null,
+		printTech: (electronic?.printTech ?? null) as PrinterTech | null,
+		ink: electronic?.ink ?? null,
+		features: electronic?.features ?? null,
 		ports: (electronic?.ports ?? []).map(({ connector, count }) => ({ connector, count })) as ElectronicPortInput[],
 		orders: (electronic?.orders ?? []).map(({ retailer, orderNumber, orderedAt, quantity, unitPriceCents, listPriceCents, currency }) => ({
 			retailer,
@@ -72,14 +88,15 @@ function useElectronicsBrandNames(): string[] {
 	return (brands ?? []).filter((b) => b.inElectronics).map((b) => b.name);
 }
 
-export function CreateElectronicDialog() {
+/** Add an item; `defaultKind` preselects one (Case on the Cases & protection tab). */
+export function CreateElectronicDialog({ defaultKind }: { defaultKind?: ElectronicKind } = {}) {
 	const [open, setOpen] = useState(false);
 	const createElectronic = useCreateElectronic();
 	const isPending = createElectronic.isPending;
 	const brandNames = useElectronicsBrandNames();
 	const form = useAppForm({
 		schema: createElectronicSchema,
-		defaultValues: electronicDefaults(null),
+		defaultValues: { ...electronicDefaults(null), kind: defaultKind ?? null },
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
@@ -136,11 +153,15 @@ export function EditElectronicDialog({
 	electronic,
 	open,
 	onOpenChange,
+	onOpenPart,
 }: {
 	electronic: ElectronicWithLinks | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	/** Opens one of its parts (a NAS drive, a filter) in this dialog. */
+	onOpenPart?: (id: string) => void;
 }) {
+	const parts = electronic?.asDevice.filter(({ accessory }) => accessory.kind === ElectronicKind.Part).map(({ accessory }) => accessory) ?? [];
 	const editElectronic = useEditElectronic();
 	const isPending = editElectronic.isPending;
 	const brandNames = useElectronicsBrandNames();
@@ -153,7 +174,8 @@ export function EditElectronicDialog({
 	const onSubmit = form.handleSubmit(async (data) => {
 		if (!electronic) return;
 		try {
-			await editElectronic.mutateAsync({ id: electronic.id, input: data });
+			// Orders are managed in the Orders app; saving the item leaves them be.
+			await editElectronic.mutateAsync({ id: electronic.id, input: { ...data, orders: undefined } });
 			onOpenChange(false);
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
@@ -179,9 +201,26 @@ export function EditElectronicDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{electronic ? generateElectronicName(electronic) : "Edit item"}</DialogTitle>
+							<ItemPlaceLine itemId={electronic?.id} />
 						</DialogHeader>
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} />
+						{parts.length > 0 && (
+							<section aria-labelledby="electronic-parts" className="flex flex-col gap-2">
+								<h3 id="electronic-parts" className="text-label">
+									Parts
+								</h3>
+								<div className="flex flex-wrap gap-2" data-testid="electronic-parts">
+									{parts.map((part) => (
+										<Button key={part.id} type="button" variant="outline" size="sm" onClick={() => onOpenPart?.(part.id)}>
+											{part.quantity > 1 ? `${part.quantity}× ` : ""}
+											{part.line || part.name}
+										</Button>
+									))}
+								</div>
+							</section>
+						)}
 						{electronic && <AssociatedItems electronic={electronic} disabled={isPending} />}
+						{electronic && <ItemOrders orders={electronic.orders ?? []} app="electronics" itemId={electronic.id} />}
 						<DialogFooter className="sm:justify-between">
 							{electronic && <DeleteElectronicDialog electronic={electronic} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -216,8 +255,14 @@ function ElectronicBody({ form, brandNames, disabled, scan }: { form: AppForm<an
 function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; brandNames: string[]; disabled: boolean }) {
 	const brandListId = useId();
 	const connectorListId = useId();
-	const storageId = useId();
 	const kind = form.watch("kind") as ElectronicKind | null;
+	const quantity = (form.watch("quantity") as number | undefined) ?? 1;
+	const deviceType = form.watch("deviceType") as DeviceType | null;
+	const deviceTypes = kind ? KIND_DEVICE_TYPES[kind] : undefined;
+	// The specs a device's type is told apart by; an untyped device gets the common ones.
+	const isDevice = kind === ElectronicKind.Device;
+	const has = (...types: (DeviceType | null)[]) => isDevice && types.includes(deviceType);
+	const computer = [DeviceType.Phone, DeviceType.Tablet, DeviceType.Laptop, DeviceType.Desktop];
 	return (
 		<div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
 			<datalist id={connectorListId}>
@@ -236,7 +281,13 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 						{/* A select, not a segmented control: five kinds don't fit across a narrow dialog. */}
 						<Select
 							value={field.value ?? null}
-							onValueChange={(value) => value && field.onChange(value)}
+							onValueChange={(value) => {
+								if (!value) return;
+								field.onChange(value);
+								// A phone isn't a smart home type: drop a type the new kind doesn't offer.
+								const type = form.getValues().deviceType as DeviceType | null;
+								if (type && !KIND_DEVICE_TYPES[value as ElectronicKind]?.includes(type)) form.setValue("deviceType", null);
+							}}
 							disabled={disabled}
 							items={Object.values(ElectronicKind).map((k) => ({ value: k, label: KIND_META[k].label }))}
 						>
@@ -355,13 +406,9 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 			/>
 			<FormField
 				control={form.control}
-				name="serialNumber"
+				name="serials"
 				render={({ field }) => (
-					<FormItem className="flex flex-col">
-						<FormLabel>Serial number</FormLabel>
-						<Input disabled={disabled} placeholder="Optional" spellCheck={false} {...field} value={field.value ?? ""} />
-						<FormMessage />
-					</FormItem>
+					<SerialsField quantity={quantity} value={(field.value as string[] | undefined) ?? []} onChange={field.onChange} disabled={disabled} />
 				)}
 			/>
 			{(kind === ElectronicKind.Charger || kind === ElectronicKind.PowerBank || kind === ElectronicKind.Cable) && (
@@ -380,7 +427,127 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 					<ConnectorFormField form={form} name="connectorB" label="To" listId={connectorListId} disabled={disabled} />
 				</>
 			)}
-			{kind === ElectronicKind.Device && <NumberFormField form={form} name="storageGb" label="Storage" unit="GB" integer disabled={disabled} />}
+			{deviceTypes && (
+				<FormField
+					control={form.control}
+					name="deviceType"
+					render={({ field }) => (
+						<FormItem className="flex flex-col">
+							<FormLabel>Type</FormLabel>
+							<Select
+								value={field.value ?? null}
+								onValueChange={(value) => field.onChange(value ?? null)}
+								disabled={disabled}
+								items={deviceTypes.map((t) => ({ value: t, label: DEVICE_TYPE_META[t].label }))}
+							>
+								<SelectTrigger className="w-full" aria-label="Type">
+									<SelectValue placeholder="Pick a type" />
+								</SelectTrigger>
+								<SelectContent>
+									{deviceTypes.map((t) => {
+										const Icon = DEVICE_TYPE_META[t].icon;
+										return (
+											<SelectItem key={t} value={t}>
+												<Icon className="text-muted-foreground" />
+												{DEVICE_TYPE_META[t].label}
+											</SelectItem>
+										);
+									})}
+								</SelectContent>
+							</Select>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+			)}
+			{deviceTypes && <NumberFormField form={form} name="year" label="Year" integer disabled={disabled} />}
+			{has(DeviceType.Printer) && (
+				<>
+					<FormField
+						control={form.control}
+						name="printTech"
+						render={({ field }) => (
+							<FormItem className="flex flex-col">
+								<FormLabel>Printer kind</FormLabel>
+								<Select
+									value={field.value ?? null}
+									onValueChange={(value) => field.onChange(value ?? null)}
+									disabled={disabled}
+									items={Object.values(PrinterTech).map((t) => ({ value: t, label: PRINT_TECH_LABEL[t] }))}
+								>
+									<SelectTrigger className="w-full" aria-label="Printer kind">
+										<SelectValue placeholder="Inkjet or laser" />
+									</SelectTrigger>
+									<SelectContent>
+										{Object.values(PrinterTech).map((t) => (
+											<SelectItem key={t} value={t}>
+												{PRINT_TECH_LABEL[t]}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<TextFormField form={form} name="ink" label={"Ink / toner"} placeholder="e.g. HP 923 / 923e" disabled={disabled} />
+				</>
+			)}
+			{has(...computer, DeviceType.Watch, DeviceType.Headphones, DeviceType.Streaming, DeviceType.Other, null) && (
+				<TextFormField form={form} name="chip" label="Chip" placeholder="e.g. M2 Pro" disabled={disabled} />
+			)}
+			{has(...computer) && <NumberFormField form={form} name="ramGb" label="Memory" unit="GB" integer disabled={disabled} />}
+			{has(...computer, DeviceType.Watch, DeviceType.Streaming, DeviceType.Other, null) && (
+				<NumberFormField form={form} name="storageGb" label="Storage" unit="GB" integer disabled={disabled} />
+			)}
+			{has(...computer) && <NumberFormField form={form} name="screenIn" label="Screen" unit="in" disabled={disabled} />}
+			{has(DeviceType.Watch) && <NumberFormField form={form} name="caseMm" label="Case size" unit="mm" integer disabled={disabled} />}
+			{has(DeviceType.Watch, DeviceType.Tablet) && (
+				<FormField
+					control={form.control}
+					name="cellular"
+					render={({ field }) => {
+						const [off, on] = deviceType === DeviceType.Watch ? ["GPS", "GPS + Cellular"] : ["Wi-Fi", "Wi-Fi + Cellular"];
+						const items = [
+							{ value: "no", label: off },
+							{ value: "yes", label: on },
+						];
+						return (
+							<FormItem className="flex flex-col">
+								<FormLabel>Connectivity</FormLabel>
+								<Select
+									value={field.value == null ? null : field.value ? "yes" : "no"}
+									onValueChange={(value) => field.onChange(value == null ? null : value === "yes")}
+									disabled={disabled}
+									items={items}
+								>
+									<SelectTrigger className="w-full" aria-label="Connectivity">
+										<SelectValue placeholder={`${off} or cellular`} />
+									</SelectTrigger>
+									<SelectContent>
+										{items.map((item) => (
+											<SelectItem key={item.value} value={item.value}>
+												{item.label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<FormMessage />
+							</FormItem>
+						);
+					}}
+				/>
+			)}
+			{deviceTypes && (
+				<TextFormField
+					form={form}
+					name="features"
+					label="Other specs"
+					placeholder={deviceType === DeviceType.Printer ? "e.g. Print, copy, scan, fax · auto duplex" : "e.g. 10-core CPU, 16-core GPU"}
+					className="sm:col-span-2"
+					disabled={disabled}
+				/>
+			)}
 			{(kind === ElectronicKind.Charger || kind === ElectronicKind.PowerBank) && (
 				<FormField
 					control={form.control}
@@ -421,42 +588,7 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 					</FormItem>
 				)}
 			/>
-			<FormField
-				control={form.control}
-				name="inStorage"
-				render={({ field }) => (
-					<FormItem className="flex flex-row items-start gap-2.5 sm:col-span-2">
-						<Checkbox id={storageId} disabled={disabled} checked={!!field.value} onCheckedChange={(c) => field.onChange(c === true)} className="mt-0.5" />
-						<label htmlFor={storageId} className="flex flex-col gap-0.5">
-							<span className="text-sm font-medium">In long-term storage</span>
-							<span className="text-meta text-muted-foreground">Kept, but left out when you pack for a trip.</span>
-						</label>
-					</FormItem>
-				)}
-			/>
-			<FormField
-				control={form.control}
-				name="orders"
-				render={({ field }) => (
-					<FormItem className="flex flex-col sm:col-span-2">
-						<FormLabel>Orders</FormLabel>
-						<OrdersField
-							disabled={disabled}
-							value={(field.value ?? []) as OrderDraft[]}
-							onChange={(orders) => {
-								field.onChange(orders);
-								// The first order dates the item unless a date was set by hand.
-								const first = orders
-									.map((o) => o.orderedAt)
-									.filter((d): d is Date => !!d)
-									.sort((a, b) => +a - +b)[0];
-								if (first && !form.getValues().acquiredAt) form.setValue("acquiredAt", first);
-							}}
-						/>
-						<FormMessage />
-					</FormItem>
-				)}
-			/>
+			<ArchivedFormField form={form} disabled={disabled} className="sm:col-span-2" />
 		</div>
 	);
 }
@@ -473,7 +605,7 @@ function NumberFormField({
 	form: AppForm<any>;
 	name: string;
 	label: string;
-	unit: string;
+	unit?: string;
 	integer?: boolean;
 	disabled: boolean;
 }) {
@@ -511,7 +643,7 @@ function NumberInput({
 	value: number | null;
 	onChange: (value: number | null) => void;
 	label: string;
-	unit: string;
+	unit?: string;
 	integer?: boolean;
 	disabled: boolean;
 }) {
@@ -542,10 +674,43 @@ function NumberInput({
 				}}
 				onBlur={() => setDraft(value == null ? "" : String(value))}
 			/>
-			<InputGroupAddon align="inline-end">
-				<InputGroupText>{unit}</InputGroupText>
-			</InputGroupAddon>
+			{unit && (
+				<InputGroupAddon align="inline-end">
+					<InputGroupText>{unit}</InputGroupText>
+				</InputGroupAddon>
+			)}
 		</InputGroup>
+	);
+}
+
+/** A short text spec ("M2 Pro"), saved as null when cleared. */
+function TextFormField({
+	form,
+	name,
+	label,
+	placeholder,
+	className,
+	disabled,
+}: {
+	form: AppForm<any>;
+	name: string;
+	label: string;
+	placeholder: string;
+	className?: string;
+	disabled: boolean;
+}) {
+	return (
+		<FormField
+			control={form.control}
+			name={name}
+			render={({ field }) => (
+				<FormItem className={cn("flex flex-col", className)}>
+					<FormLabel>{label}</FormLabel>
+					<Input disabled={disabled} placeholder={placeholder} {...field} value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value || null)} />
+					<FormMessage />
+				</FormItem>
+			)}
+		/>
 	);
 }
 
@@ -783,5 +948,61 @@ export function DeleteElectronicDialog({ electronic, onDeleted }: { electronic: 
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+/**
+ * Serial numbers, one per unit: a single field for one, "Unit 1", "Unit 2"… when
+ * there are several. Serials past the quantity stay until cleared, so lowering it
+ * never silently drops one.
+ */
+function SerialsField({
+	quantity,
+	value,
+	onChange,
+	disabled,
+}: {
+	quantity: number;
+	value: string[];
+	onChange: (serials: string[]) => void;
+	disabled: boolean;
+}) {
+	const slots = Math.max(1, quantity, value.length);
+	const set = (i: number, serial: string) => onChange(Array.from({ length: Math.max(value.length, i + 1) }, (_, j) => (j === i ? serial : (value[j] ?? ""))));
+	return (
+		<FormItem className={cn("flex flex-col", slots > 1 && "col-span-2")}>
+			<FormLabel>{slots > 1 ? "Serial numbers" : "Serial number"}</FormLabel>
+			<div className={cn("grid gap-2", slots > 1 && "sm:grid-cols-2")}>
+				{Array.from({ length: slots }, (_, i) =>
+					slots > 1 ? (
+						<InputGroup key={i}>
+							<InputGroupAddon>
+								<InputGroupText>Unit {i + 1}</InputGroupText>
+							</InputGroupAddon>
+							<InputGroupInput
+								aria-label={`Serial number, unit ${i + 1}`}
+								disabled={disabled}
+								placeholder="Optional"
+								spellCheck={false}
+								className="font-mono"
+								value={value[i] ?? ""}
+								onChange={(e) => set(i, e.target.value)}
+							/>
+						</InputGroup>
+					) : (
+						<Input
+							key={i}
+							aria-label="Serial number"
+							disabled={disabled}
+							placeholder="Optional"
+							spellCheck={false}
+							value={value[0] ?? ""}
+							onChange={(e) => set(0, e.target.value)}
+						/>
+					),
+				)}
+			</div>
+			<FormMessage />
+		</FormItem>
 	);
 }

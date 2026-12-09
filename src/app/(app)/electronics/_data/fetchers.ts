@@ -20,6 +20,7 @@ export const getAllElectronics = cache(async () => {
 			brand: true,
 			...itemImagesInclude,
 			ports: { orderBy: { position: "asc" } },
+			serials: { orderBy: { position: "asc" } },
 			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
 			asDevice: { include: { accessory: true } },
 			asAccessory: { include: { device: true } },

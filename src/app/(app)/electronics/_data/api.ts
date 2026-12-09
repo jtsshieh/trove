@@ -13,6 +13,7 @@ export type ElectronicWithLinks = Prisma.ElectronicGetPayload<{
 		brand: true;
 		images: (typeof itemImagesInclude)["images"];
 		ports: true;
+		serials: true;
 		orders: true;
 		asDevice: { include: { accessory: true } };
 		asAccessory: { include: { device: true } };

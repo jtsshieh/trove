@@ -1,9 +1,12 @@
-import { ElectronicKind } from "@/generated/prisma/enums";
+import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 import { itemImagesSchema } from "@/lib/item-images";
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
 
 const kindSchema = z.enum(Object.values(ElectronicKind) as [ElectronicKind, ...ElectronicKind[]]);
+const deviceTypeSchema = z.enum(Object.values(DeviceType) as [DeviceType, ...DeviceType[]]);
+const printTechSchema = z.enum(Object.values(PrinterTech) as [PrinterTech, ...PrinterTech[]]);
 
 /** One order an item's units came from. Edits send the whole list, which replaces the old one. */
 export const electronicOrderSchema = z.object({
@@ -33,9 +36,10 @@ const electronicFields = {
 	line: z.string().nullish(),
 	model: z.string().optional(),
 	color: z.string().nullish(),
-	serialNumber: z.string().optional(),
+	/** One serial per unit, in order; blanks are units without one. */
+	serials: z.array(z.string().trim().max(120)).max(999).optional(),
 	acquiredAt: z.date().nullish(),
-	inStorage: z.boolean().optional(),
+	...itemArchiveFields,
 	quantity: z.number().int().min(1).max(999).optional(),
 	notes: z.string().optional(),
 	images: itemImagesSchema.optional(),
@@ -46,6 +50,16 @@ const electronicFields = {
 	connectorB: z.string().max(40).nullish(),
 	lengthM: z.number().positive().max(100).nullish(),
 	storageGb: z.number().int().positive().max(1_000_000).nullish(),
+	deviceType: deviceTypeSchema.nullish(),
+	chip: z.string().max(80).nullish(),
+	ramGb: z.number().int().positive().max(100_000).nullish(),
+	screenIn: z.number().positive().max(200).nullish(),
+	year: z.number().int().min(1970).max(2100).nullish(),
+	caseMm: z.number().int().positive().max(100).nullish(),
+	cellular: z.boolean().nullish(),
+	printTech: printTechSchema.nullish(),
+	ink: z.string().max(120).nullish(),
+	features: z.string().max(500).nullish(),
 	ports: z.array(electronicPortSchema).max(20).optional(),
 	orders: z.array(electronicOrderSchema).max(50).optional(),
 };

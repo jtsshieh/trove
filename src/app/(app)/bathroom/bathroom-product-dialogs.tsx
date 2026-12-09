@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery } from "@tanstack/react-query";
 import { ImagePlus, Loader2, Plus, Trash, X } from "lucide-react";
 import { Children, FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -261,7 +260,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 			<form onSubmit={onSubmit} className="space-y-5">
 				<DialogHeader>
 					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
-					{product.nature === "Durable" ? <ItemPlaceLine itemId={product.id} /> : <StockLine product={product} />}
+					{product.nature !== "Durable" && <StockLine product={product} />}
 				</DialogHeader>
 				<ProductBody form={form} disabled={isPending} archivable selfId={product.id} />
 				{!!product.accessories?.length && (

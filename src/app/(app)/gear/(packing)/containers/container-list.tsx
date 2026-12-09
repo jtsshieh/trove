@@ -97,7 +97,6 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 								testId="container-card"
 								content={containerTileContent(item)}
 								quantity={item.quantity}
-								itemId={item.id}
 								isDragging={isDragging}
 								isDropTarget={isDropTarget}
 								delay={Math.min(index, 16) * 22}

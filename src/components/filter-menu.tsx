@@ -177,17 +177,17 @@ export interface FilterField<T> {
 const ARCHIVED = "archived";
 
 /**
- * A list's filters: the given fields plus Place (each of your places, and
- * Archived). Options only list values some item has, with counts. Archived items
- * stay hidden unless Place asks for them. Returns the visible items and the
- * filter row to render above them. A list that doesn't show where things are
- * (Closet: that's Inventory's job) passes `places: false` and gets Archived alone.
+ * A list's filters: the given fields plus Archived. Options only list values some
+ * item has, with counts. Archived items stay hidden unless the filter asks for
+ * them. Returns the visible items and the filter row to render above them.
+ * Where things are is Inventory's to show, so only its lists pass `places: true`,
+ * which folds Archived into a Place filter of each of your places.
  */
 export function useItemFilters<T extends Placed>(
 	items: readonly T[],
 	fields: FilterField<T>[],
 	className?: string,
-	{ places: byPlaceToo = true }: { places?: boolean } = {},
+	{ places: byPlaceToo = false }: { places?: boolean } = {},
 ) {
 	const places = usePlaces();
 	const placeOf = useItemPlace();

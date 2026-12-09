@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
@@ -196,7 +195,6 @@ export function EditFurnitureDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{furniture ? generateFurnitureName(furniture) : "Edit item"}</DialogTitle>
-							<ItemPlaceLine itemId={furniture?.id} />
 						</DialogHeader>
 						<FurnitureBody form={form} brandNames={brandNames} disabled={isPending} selfId={furniture?.id} />
 						{!!furniture?.accessories.length && (

@@ -97,7 +97,6 @@ export function LuggageList({ luggage }: { luggage: LuggageWithImages[] }) {
 								testId="luggage-card"
 								content={luggageTileContent(item)}
 								quantity={item.quantity}
-								itemId={item.id}
 								isDragging={isDragging}
 								isDropTarget={isDropTarget}
 								delay={Math.min(index, 16) * 22}

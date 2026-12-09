@@ -90,7 +90,7 @@ export function WardrobeList({ brands, types }: WardrobeListProps) {
 		],
 		[types],
 	);
-	const { visible, control: filterControl } = useItemFilters(allClothes, fields, "-mb-4", { places: false });
+	const { visible, control: filterControl } = useItemFilters(allClothes, fields, "-mb-4");
 	const placedTypes = useMemo(() => {
 		const shown = new Set(visible.map((c) => c.id));
 		return types.map((t) => ({ ...t, clothes: t.clothes.filter((c) => shown.has(c.id)) }));

@@ -23,7 +23,6 @@ import { reorderFurniture } from "./_data/api";
 import { furnitureKeys } from "./_data/queries";
 import { CreateFurnitureDialog, EditFurnitureDialog } from "./furniture-dialogs";
 import { KIND_META, tabOfKind, type HomeTab } from "./kinds";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { swatchFor } from "@/app/(app)/closet/clothing/constants";
 
@@ -213,7 +212,6 @@ function FurnitureCard({
 					style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
 					badges={
 						<>
-							<PlaceBadge itemId={furniture.id} />
 							{furniture.quantity > 1 && (
 								<TileBadge data-testid="quantity-badge" tone="brand">
 									×{furniture.quantity}

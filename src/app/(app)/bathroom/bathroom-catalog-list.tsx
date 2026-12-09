@@ -14,7 +14,6 @@ import type { BathroomType } from "@/generated/prisma/client";
 import { BathroomCategory } from "@/generated/prisma/enums";
 
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
@@ -253,7 +252,6 @@ function BathroomProductCard({
 		<Tile
 			ref={handles?.ref}
 			content={bathroomTileContent(product, unit)}
-			badges={product.nature !== "Consumable" && <PlaceBadge itemId={product.id} />}
 			isDragging={handles?.isDragging}
 			isDropTarget={handles?.isDropTarget}
 			role="button"

@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Link2, Plus, Trash2, X } from "lucide-react";
@@ -201,7 +200,6 @@ export function EditElectronicDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{electronic ? generateElectronicName(electronic) : "Edit item"}</DialogTitle>
-							<ItemPlaceLine itemId={electronic?.id} />
 						</DialogHeader>
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} />
 						{parts.length > 0 && (

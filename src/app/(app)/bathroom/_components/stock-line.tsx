@@ -8,8 +8,7 @@ import { NATURE } from "./stock-ui";
 
 /**
  * How much of a consumable or towel there is, read-only under its edit dialog's
- * title, like ItemPlaceLine for things kept by place. Buying, using up and washing
- * happen in Inventory, which this links to.
+ * title. Buying, using up and washing happen in Inventory, which this links to.
  */
 export function StockLine({ product }: { product: BathroomProductWithVariants }) {
 	if (product.nature === "Durable") return null;

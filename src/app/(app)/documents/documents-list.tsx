@@ -8,7 +8,6 @@ import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { HeaderMeta } from "@/components/app-shell/header-slots";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { Button } from "@/components/ui/button";
 import { acceptSameZone } from "@/lib/dnd/accept";
@@ -167,7 +166,6 @@ function DocumentRow({ document, index, zone }: { document: Document; index: num
 							<FileText className="size-4.5" strokeWidth={1.9} />
 						</span>
 						<span className="text-body min-w-0 flex-1 truncate font-medium">{document.name}</span>
-						<PlaceBadge itemId={document.id} />
 						<div
 							className="flex shrink-0 items-center transition-opacity duration-(--dur-fast) sm:opacity-0 sm:group-hover/document:opacity-100 sm:has-[:focus-visible]:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100"
 							onPointerDown={(e) => e.stopPropagation()}

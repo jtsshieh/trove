@@ -28,7 +28,7 @@ const LAUNDERABLE_FILTERS: FilterField<BathroomProductWithVariants>[] = [
  * one by one).
  */
 export function LaundryList({ products }: { products: BathroomProductWithVariants[] }) {
-	const { visible, control } = useItemFilters(products, LAUNDERABLE_FILTERS, "mb-4");
+	const { visible, control } = useItemFilters(products, LAUNDERABLE_FILTERS, "mb-4", { places: true });
 	if (products.length === 0) return <ShelfEmpty nature="Launderable" title="No towels or other launderables yet" action={<AddInBathroom />} />;
 
 	const dirty = visible.flatMap((p) => p.variants).reduce((sum, v) => sum + v.stock.dirty, 0);

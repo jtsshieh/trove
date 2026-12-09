@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
@@ -136,7 +135,6 @@ export function EditLuggageDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit luggage</span>
 							<DialogTitle>{luggage && generatePackingGearName(luggage)}</DialogTitle>
-							<ItemPlaceLine itemId={luggage?.id} />
 						</DialogHeader>
 						<LuggageBody form={form} disabled={isPending} editing />
 						<DialogFooter className="sm:justify-between">

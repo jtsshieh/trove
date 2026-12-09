@@ -23,7 +23,6 @@ import { reorderGear } from "./_data/api";
 import { gearKeys } from "./_data/queries";
 import { CreateGearDialog, EditGearDialog } from "./gear-dialogs";
 import { KIND_META } from "./kinds";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { swatchFor } from "@/app/(app)/closet/clothing/constants";
 
@@ -182,7 +181,6 @@ function GearCard({ gear, index, zone, onOpen }: { gear: GearWithOrders; index: 
 					style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
 					badges={
 						<>
-							<PlaceBadge itemId={gear.id} />
 							{gear.quantity > 1 && (
 								<TileBadge data-testid="quantity-badge" tone="brand">
 									×{gear.quantity}

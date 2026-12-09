@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { ContainerType } from "@/generated/prisma/enums";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -140,7 +139,6 @@ export function EditContainerDialog({
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit container</span>
 							<DialogTitle>{container && generatePackingGearName(container)}</DialogTitle>
-							<ItemPlaceLine itemId={container?.id} />
 						</DialogHeader>
 						<ContainerBody form={form} disabled={isPending} editing />
 						<DialogFooter className="sm:justify-between">

@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
@@ -154,7 +153,6 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 						<DialogHeader className="gap-1 pr-8">
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{gear ? generateGearName(gear) : "Edit item"}</DialogTitle>
-							<ItemPlaceLine itemId={gear?.id} />
 						</DialogHeader>
 						<GearBody form={form} brandNames={brandNames} disabled={isPending} />
 						{gear && <ItemOrders orders={gear.orders ?? []} app="gear" itemId={gear.id} />}

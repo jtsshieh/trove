@@ -1,6 +1,5 @@
 "use client";
 
-import { ItemPlaceLine } from "@/components/places/item-place-line";
 import type { Document } from "@/generated/prisma/client";
 import { Pencil, Plus, ScanLine, Trash } from "lucide-react";
 import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -186,7 +185,6 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
 							<DialogTitle>Edit document</DialogTitle>
-							<ItemPlaceLine itemId={document.id} />
 						</DialogHeader>
 						<FormField
 							control={form.control}

@@ -24,7 +24,6 @@ import { reorderElectronic } from "./_data/api";
 import { electronicsKeys } from "./_data/queries";
 import { DEVICE_TYPE_META, KIND_DEVICE_TYPES, KIND_META, type ElectronicsTab } from "./kinds";
 import { CreateElectronicDialog, EditElectronicDialog } from "./electronic-dialogs";
-import { PlaceBadge } from "@/components/places/place-filter";
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { swatchFor } from "@/app/(app)/closet/clothing/constants";
 
@@ -277,7 +276,6 @@ function ElectronicCard({
 					style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
 					badges={
 						<>
-							<PlaceBadge itemId={electronic.id} />
 							{links.length > 0 && (
 								<TileBadge tone="muted" title={`Goes with ${links.join(", ")}`} className="inline-flex items-center gap-0.5">
 									<Link2 className="size-3" />

@@ -1,0 +1,488 @@
+"use client";
+
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { ChevronRight, CircleDashed, FolderTree, MapPin, Search, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import { HeaderMeta } from "@/components/app-shell/header-slots";
+import { DragBoard, type DragEndEvent, type DragStartEvent } from "@/components/dnd";
+import { FilterChips } from "@/components/filter-chips";
+import { Segmented } from "@/components/segmented";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getApp } from "@/lib/apps";
+import { rankAfter, rankForNeighbors } from "@/lib/dnd/lexorank";
+import { isItemData, isZoneData } from "@/lib/dnd/zone";
+import { useEditPlace } from "@/lib/places";
+import { boardQueryOptions, useBulkTransition } from "@/lib/places-board";
+
+import { useVolumeUnit } from "@/components/volume-unit";
+
+import { variantName } from "@/app/(app)/bathroom/_components/stock-ui";
+import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import { UNPLACED } from "@/app/(app)/bathroom/_data/schemas";
+
+import { countBoard, dropChanges, groupRows, rowsFor, suppliesFor, viewKey, type Group, type Row, type SizeName, type View } from "./board-model";
+import { BulkBar } from "./bulk-actions";
+import { ItemPlacesDialog } from "./item-places-dialog";
+import { beforeOfGap, PlaceChips, PlaceRail, placeOfDragId, TOP_LEVEL } from "./place-nav";
+import { placePaths } from "@/lib/place-paths";
+import { PlaceRow } from "./place-row";
+import { SuppliesGroup, supplyOfDragId, useMoveStored } from "./supplies";
+
+const ALL = "all";
+/** The filter chip for consumables and towels, which aren't a section's items but its stock. */
+const SUPPLIES = "Supplies";
+type StateFilter = typeof ALL | "Stored" | "InUse";
+
+const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
+
+/**
+ * The Inventory board. On the left, every place with how much is there (spots
+ * under their place) and what has no place yet. On the right, the chosen view as
+ * compact rows by section, with search and filters. Select rows (Shift-click for
+ * a run) to move or check out many at once; what's out has its own tab.
+ */
+export function PlacesBoard() {
+	const { data: board } = useSuspenseQuery(boardQueryOptions);
+	const { data: products } = useSuspenseQuery(bathroomProductsQueryOptions);
+	const { places, entries } = board;
+	const paths = useMemo(() => placePaths(places), [places]);
+	const counts = useMemo(() => {
+		const board = countBoard(entries, paths);
+		// Supplies count like items: where they're kept, in use or not, and those with
+		// no place yet send you to Not placed so they get one. A consumable on a trip
+		// counts nowhere, like an item that's out.
+		const chainOf = new Map(paths.map((p) => [p.id, p.chain]));
+		for (const product of products) {
+			if (product.nature === "Appliance" || product.archivedAt) continue;
+			const consumable = product.nature === "Consumable";
+			for (const v of product.variants)
+				for (const [id, s] of Object.entries(v.stock.byPlace)) {
+					board.total += s.onHand;
+					if (id === UNPLACED) {
+						board.unplaced += s.onHand;
+						continue;
+					}
+					for (const at of chainOf.get(id) ?? []) {
+						const c = board.at.get(at)!;
+						c.units += consumable ? s.onHand - s.inUse : s.onHand;
+						c.inUse += consumable ? s.open : s.inUse;
+					}
+				}
+		}
+		return board;
+	}, [entries, paths, products]);
+	const volumeUnit = useVolumeUnit();
+	const sizeName = useCallback<SizeName>((variant, product) => variantName(variant, product.sizeUnit ?? volumeUnit), [volumeUnit]);
+
+	// Other tabs link straight to a place (Stock's "Home 2 stored").
+	const linked = useSearchParams().get("place");
+	const [view, setViewState] = useState<View>(() => {
+		const first = paths.find((p) => p.id === linked) ?? paths[0];
+		return first ? { kind: "place", placeId: first.id } : { kind: "unplaced" };
+	});
+	const [query, setQuery] = useState("");
+	const [section, setSection] = useState(ALL);
+	const [state, setState] = useState<StateFilter>(ALL);
+	const [selected, setSelected] = useState<Set<string>>(() => new Set());
+	const [anchor, setAnchor] = useState<string | null>(null);
+	const [openId, setOpenId] = useState<string | null>(null);
+	const [dialogOpen, setDialogOpen] = useState(false);
+	const [treeOpen, setTreeOpen] = useState(false);
+
+	const setView = useCallback((next: View) => {
+		setViewState(next);
+		setSelected(new Set());
+		setAnchor(null);
+		setSection(ALL);
+		setState(ALL);
+	}, []);
+
+	const rows = useMemo(() => rowsFor(view, entries, paths), [view, entries, paths]);
+	const needle = query.trim().toLowerCase();
+	const searched = useMemo(
+		() =>
+			rows.filter(
+				(r) =>
+					(!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))) &&
+					(state === ALL || (state === "InUse" ? r.inUse > 0 : r.quantity > r.inUse)),
+			),
+		[rows, needle, state],
+	);
+	const allGroups = useMemo(() => groupRows(searched), [searched]);
+	const groups = section === ALL ? allGroups : allGroups.filter((g) => g.key === section);
+	const visible = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
+	const allSupplies = useMemo(() => suppliesFor(view.kind === "place" ? view.placeId : null, products, paths, sizeName), [view, products, paths, sizeName]);
+	const searchedSupplies = allSupplies.filter(
+		(r) =>
+			(!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))) &&
+			(state === ALL || (state === "InUse" ? r.inUse > 0 : r.stored + r.refills > 0)),
+	);
+	const supplies = section === ALL || section === SUPPLIES ? searchedSupplies : [];
+	const supplyUnits = (list: typeof allSupplies) => list.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
+	const moveStored = useMoveStored();
+
+	// What's selected stays selected through a search, so two searches can build one move.
+	const chosen = useMemo(() => rows.filter((r) => selected.has(r.key)), [rows, selected]);
+	const clear = useCallback(() => {
+		setSelected(new Set());
+		setAnchor(null);
+	}, []);
+
+	useEffect(() => {
+		if (selected.size === 0) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape" && !document.querySelector("[role=dialog]")) clear();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [selected.size, clear]);
+
+	const toggle = (row: Row, shiftKey: boolean) => {
+		const next = new Set(selected);
+		const from = anchor ? visible.findIndex((r) => r.key === anchor) : -1;
+		const to = visible.findIndex((r) => r.key === row.key);
+		if (shiftKey && from >= 0 && to >= 0) {
+			const on = !selected.has(row.key);
+			for (const r of visible.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+				if (on) next.add(r.key);
+				else next.delete(r.key);
+			}
+		} else if (next.has(row.key)) next.delete(row.key);
+		else next.add(row.key);
+		setSelected(next);
+		setAnchor(row.key);
+	};
+
+	const toggleGroup = (group: Group) => {
+		const next = new Set(selected);
+		const all = group.rows.every((r) => next.has(r.key));
+		for (const r of group.rows) {
+			if (all) next.delete(r.key);
+			else next.add(r.key);
+		}
+		setSelected(next);
+	};
+
+	// A row dropped on a place moves there, and a selected row brings the whole selection.
+	const bulk = useBulkTransition();
+	const editPlace = useEditPlace();
+	// The place being dragged: its spots fold away under it, and the gaps to drop it in show.
+	const [draggingPlace, setDraggingPlace] = useState<string | null>(null);
+	const onDragStart = useCallback((event: DragStartEvent) => {
+		const { source } = event.operation;
+		setDraggingPlace(source && isItemData(source.data) && source.data.type === "place" ? placeOfDragId(String(source.id)) : null);
+	}, []);
+
+	// A place dropped on another goes inside it, at the end; on the top-level target,
+	// back out; in the gap before a place, right there, beside it. Its spots come along.
+	const dropPlace = (movingId: string, intoId: string) => {
+		const beforeId = beforeOfGap(intoId);
+		if (beforeId) return placeBefore(movingId, beforeId);
+		const parentId = intoId === TOP_LEVEL ? null : intoId;
+		const moving = places.find((p) => p.id === movingId);
+		if (!moving || moving.parentId === parentId || movingId === parentId) return;
+		if (parentId && paths.find((p) => p.id === parentId)?.chain.includes(movingId)) return void toast.error("A place can't go inside its own spot");
+		const last = places
+			.filter((p) => p.parentId === parentId && p.id !== movingId)
+			.toSorted((a, b) => a.order.localeCompare(b.order))
+			.at(-1);
+		const into = parentId ? paths.find((p) => p.id === parentId) : null;
+		editPlace.mutate(
+			{ id: movingId, input: { parentId, order: rankAfter(last?.order) } },
+			{ onSuccess: () => toast.success(into ? `${moving.name} is now inside ${into.path}` : `${moving.name} is now a top-level place`) },
+		);
+	};
+
+	const placeBefore = (movingId: string, beforeId: string) => {
+		const moving = places.find((p) => p.id === movingId);
+		const before = places.find((p) => p.id === beforeId);
+		if (!moving || !before || movingId === beforeId) return;
+		if (paths.find((p) => p.id === beforeId)?.chain.includes(movingId)) return void toast.error("A place can't go inside its own spot");
+		const list = places.filter((p) => p.parentId === before.parentId && p.id !== movingId).toSorted((a, b) => a.order.localeCompare(b.order));
+		const at = list.findIndex((p) => p.id === beforeId);
+		// Already right before it: nothing to do.
+		if (moving.parentId === before.parentId && moving.order < before.order && (at === 0 || moving.order > list[at - 1].order)) return;
+		editPlace.mutate({ id: movingId, input: { parentId: before.parentId, order: rankForNeighbors(list.toSpliced(at, 0, moving), at, (p) => p.order) } });
+	};
+
+	const onDragEnd = useCallback(
+		async (event: DragEndEvent) => {
+			setDraggingPlace(null);
+			const { source, target } = event.operation;
+			if (event.canceled || !source || !target || !isZoneData(target.data) || target.data.zone.kind !== "place") return;
+			if (isItemData(source.data) && source.data.type === "place") return dropPlace(placeOfDragId(String(source.id)), target.data.zone.ownerId);
+			// A supply brings its stored units; the one in use stays where it's used.
+			const supplyId = supplyOfDragId(String(source.id));
+			if (supplyId) {
+				const supply = allSupplies.find((r) => r.variant.id === supplyId);
+				const to = paths.find((p) => p.id === target.data.zone.ownerId);
+				if (!supply || !to) return;
+				if (supply.stored === 0) return void toast(`Nothing stored to move · the one in use stays`);
+				try {
+					const moved = await moveStored.run(supply, to.id);
+					if (moved === 0) toast(`Already at ${to.name}`);
+					else toast.success(`Moved ${moved} stored ${supply.product.line || supply.product.name} to ${to.path}`);
+				} catch {
+					// The mutation already showed a toast.
+				}
+				return;
+			}
+			const row = rows.find((r) => r.key === String(source.id));
+			const place = paths.find((p) => p.id === target.data.zone.ownerId);
+			if (!row || !place) return;
+			const moving = selected.has(row.key) ? chosen : [row];
+			const changes = dropChanges(moving, place.id);
+			if (changes.length === 0) return void toast(`Already at ${place.name}`);
+			const units = moving.reduce((n, r) => n + r.quantity, 0);
+			try {
+				await bulk.mutateAsync({ changes });
+				toast.success(`Moved ${moving.length === 1 ? row.title : things(units)} to ${place.path}`);
+				if (moving !== chosen || chosen.length) clear();
+			} catch {
+				// The mutation already showed a toast.
+			}
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[rows, paths, places, selected, chosen, bulk, clear, allSupplies, moveStored],
+	);
+
+	const openEntry = entries.find((e) => e.id === openId) ?? null;
+	const sections = [
+		...allGroups.map((g) => ({ value: g.key, label: g.label, count: g.rows.reduce((n, r) => n + r.quantity, 0) })),
+		...(searchedSupplies.length ? [{ value: SUPPLIES, label: SUPPLIES, count: supplyUnits(searchedSupplies) }] : []),
+	];
+	const filtering = !!needle || state !== ALL || section !== ALL;
+
+	return (
+		<DragBoard onDragStart={onDragStart} onDragEnd={onDragEnd}>
+			<div className="flex flex-col gap-5 pb-24 lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+				<HeaderMeta>{things(counts.total)}</HeaderMeta>
+				<ItemPlacesDialog entry={openEntry} places={places} open={dialogOpen} onOpenChange={setDialogOpen} />
+
+				<aside className="hidden lg:sticky lg:top-28 lg:block">
+					<PlaceRail places={places} paths={paths} counts={counts} view={view} onView={setView} draggingPlace={draggingPlace} />
+				</aside>
+				<div className="flex items-start gap-2 lg:hidden">
+					<div className="min-w-0 flex-1">
+						<PlaceChips paths={paths} counts={counts} view={view} onView={setView} />
+					</div>
+					{/* On a phone the tree, and editing it, opens as a sheet. */}
+					<Button variant="outline" size="sm" onClick={() => setTreeOpen(true)} aria-label="Edit places">
+						<FolderTree /> Places
+					</Button>
+					<Dialog open={treeOpen} onOpenChange={setTreeOpen}>
+						<DialogContent className="sm:max-w-sm">
+							<DialogHeader>
+								<DialogTitle>Places</DialogTitle>
+							</DialogHeader>
+							<PlaceRail
+								places={places}
+								paths={paths}
+								counts={counts}
+								view={view}
+								onView={(next) => {
+									setView(next);
+									setTreeOpen(false);
+								}}
+								draggingPlace={draggingPlace}
+							/>
+						</DialogContent>
+					</Dialog>
+				</div>
+
+				<section aria-labelledby="board-view-title" className="flex min-w-0 flex-col gap-4">
+					<ViewHeading view={view} paths={paths} counts={counts} onView={setView} />
+
+					{rows.length + allSupplies.length > 0 && (
+						<div className="flex flex-col gap-2.5">
+							<div className="flex flex-wrap items-center gap-2">
+								<div className="relative min-w-0 flex-1 sm:max-w-sm">
+									<Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+									<input
+										value={query}
+										onChange={(e) => setQuery(e.target.value)}
+										placeholder="Search name, color, brand, spot…"
+										aria-label="Search this place"
+										className="recessed focus-visible:recessed-focus text-body h-9 w-full rounded-(--control-radius) pr-8 pl-9 outline-none"
+									/>
+									{query && (
+										<button
+											type="button"
+											onClick={() => setQuery("")}
+											aria-label="Clear search"
+											className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-md"
+										>
+											<X className="size-3.5" />
+										</button>
+									)}
+								</div>
+								{view.kind === "place" && (rows.some((r) => r.inUse > 0) || allSupplies.some((r) => r.inUse > 0)) && (
+									<Segmented
+										className="max-sm:hidden"
+										label="State"
+										value={state}
+										onValueChange={setState}
+										options={[
+											{ value: ALL, label: "All" },
+											{ value: "Stored", label: "Stored" },
+											{ value: "InUse", label: "In use" },
+										]}
+									/>
+								)}
+							</div>
+							{sections.length > 1 && (
+								<FilterChips
+									label="Section"
+									value={section}
+									onValueChange={setSection}
+									options={[{ value: ALL, label: "All", count: searched.reduce((n, r) => n + r.quantity, 0) + supplyUnits(searchedSupplies) }, ...sections]}
+								/>
+							)}
+						</div>
+					)}
+
+					{rows.length === 0 && allSupplies.length === 0 ? (
+						<EmptyView view={view} />
+					) : visible.length === 0 && supplies.length === 0 ? (
+						<div className="text-body text-muted-foreground flex flex-col items-center gap-3 rounded-[18px] border border-dashed px-6 py-12 text-center">
+							Nothing matches{needle && ` “${query.trim()}”`}.
+							{filtering && (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => {
+										setQuery("");
+										setSection(ALL);
+										setState(ALL);
+									}}
+								>
+									Clear filters
+								</Button>
+							)}
+						</div>
+					) : (
+						<div className="flex flex-col gap-7">
+							{groups.map((group) => (
+								<RowGroup key={group.key} group={group} selected={selected} onToggleGroup={() => toggleGroup(group)}>
+									{group.rows.map((row, i) => (
+										<PlaceRow
+											key={row.key}
+											row={row}
+											index={i}
+											selected={selected.has(row.key)}
+											selecting={selected.size > 0}
+											dragCount={selected.has(row.key) ? chosen.length : 1}
+											onToggle={(e) => toggle(row, e.shiftKey)}
+											onOpen={() => {
+												setOpenId(row.entry.id);
+												setDialogOpen(true);
+											}}
+										/>
+									))}
+								</RowGroup>
+							))}
+							{supplies.length > 0 && <SuppliesGroup rows={supplies} placeId={view.kind === "place" ? view.placeId : null} paths={paths} />}
+						</div>
+					)}
+				</section>
+
+				<BulkBar view={view} rows={chosen} paths={paths} counts={counts} onClear={clear} />
+			</div>
+		</DragBoard>
+	);
+}
+
+/** The view's name, the places it sits in, and a one-line summary. */
+function ViewHeading({
+	view,
+	paths,
+	counts,
+	onView,
+}: {
+	view: View;
+	paths: ReturnType<typeof placePaths>;
+	counts: ReturnType<typeof countBoard>;
+	onView: (view: View) => void;
+}) {
+	const place = view.kind === "place" ? paths.find((p) => p.id === view.placeId) : null;
+	const parents = place ? place.chain.slice(1).reverse() : [];
+	const byId = new Map(paths.map((p) => [p.id, p]));
+	const at = place ? counts.at.get(place.id) : null;
+	const spots = place ? paths.filter((p) => p.chain[1] === place.id).length : 0;
+
+	const title = place?.name ?? "Not placed";
+	const icon = view.kind === "unplaced" ? <CircleDashed /> : <MapPin />;
+	const summary =
+		view.kind === "place"
+			? [things(at?.units ?? 0), at?.inUse ? `${at.inUse} in use` : null, spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null]
+			: [things(counts.unplaced)];
+
+	return (
+		<header className="flex items-center gap-3">
+			<span className="app-glyph text-brand hidden size-10 shrink-0 items-center justify-center rounded-[12px] sm:inline-flex [&_svg]:size-5">{icon}</span>
+			<div className="min-w-0">
+				{parents.length > 0 && (
+					<nav aria-label="Inside" className="text-meta text-muted-foreground flex items-center gap-0.5">
+						{parents.map((id) => (
+							<span key={id} className="inline-flex items-center gap-0.5">
+								<button type="button" className="hover:text-foreground rounded-sm" onClick={() => onView({ kind: "place", placeId: id })}>
+									{byId.get(id)?.name}
+								</button>
+								<ChevronRight className="size-3" />
+							</span>
+						))}
+					</nav>
+				)}
+				<h2 id="board-view-title" className="text-title truncate">
+					{title}
+				</h2>
+				<p className="text-meta text-muted-foreground tabular-nums">{summary.filter(Boolean).join(" · ")}</p>
+			</div>
+		</header>
+	);
+}
+
+function RowGroup({ group, selected, onToggleGroup, children }: { group: Group; selected: Set<string>; onToggleGroup: () => void; children: ReactNode }) {
+	const app = group.appId ? getApp(group.appId) : null;
+	const Icon = app?.icon;
+	const units = group.rows.reduce((n, r) => n + r.quantity, 0);
+	const all = group.rows.every((r) => selected.has(r.key));
+	const id = `places-group-${group.key.replace(/\W+/g, "-")}`;
+
+	return (
+		<section aria-labelledby={id}>
+			<div className="mb-2 flex min-h-7 items-center gap-2 px-1">
+				{Icon && <Icon className="size-4 shrink-0" style={{ color: app.accent.base }} strokeWidth={2} />}
+				<h3 id={id} className="text-heading truncate">
+					{group.label}
+				</h3>
+				<span className="text-meta text-muted-foreground tabular-nums">{units}</span>
+				<Button type="button" variant="ghost" size="xs" className="text-muted-foreground ml-auto" onClick={onToggleGroup}>
+					{all ? "Deselect" : "Select all"}
+				</Button>
+			</div>
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-2">{children}</div>
+		</section>
+	);
+}
+
+function EmptyView({ view }: { view: View }) {
+	const [icon, title, line] =
+		view.kind === "unplaced"
+			? [<CircleDashed key="i" />, "Everything has a place", null]
+			: [<MapPin key="i" />, "Nothing here yet", "Select things in another place and move them here."];
+	return (
+		<div
+			key={viewKey(view)}
+			className="animate-rise flex flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed border-[color-mix(in_oklch,var(--brand)_30%,transparent)] px-6 py-16 text-center"
+		>
+			<span className="app-glyph text-brand mb-1 inline-flex size-12 items-center justify-center rounded-[14px] [&_svg]:size-6">{icon}</span>
+			<p className="text-heading">{title}</p>
+			{line && <p className="text-meta text-muted-foreground max-w-xs">{line}</p>}
+		</div>
+	);
+}

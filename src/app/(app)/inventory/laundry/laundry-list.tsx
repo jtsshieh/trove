@@ -1,50 +1,49 @@
 "use client";
 
-import { Droplets, WashingMachine } from "lucide-react";
+import { Droplets, Shapes, Tag, WashingMachine } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { HeaderMeta } from "@/components/app-shell/header-slots";
+import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { Button } from "@/components/ui/button";
 
-import { HeaderMeta } from "@/components/app-shell/header-slots";
+import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
+import { useBulkMarkBathroomUnits } from "@/app/(app)/bathroom/_data/mutations";
+import { ShelfEmpty } from "@/app/(app)/bathroom/_components/stock-ui";
 
-import type { BathroomProductWithVariants, BathroomUnitWithProduct, BathroomVariantWithStock } from "./_data/api";
-import { useBulkMarkBathroomUnits } from "./_data/mutations";
-import { ShelfEmpty } from "./_components/stock-ui";
-import { CreateBathroomProductDialog } from "./bathroom-product-dialogs";
-import { ProductStockCard, unitsByVariant } from "./bathroom-stock-shared";
-
-interface BathroomLaunderablesProps {
-	products: BathroomProductWithVariants[];
-	units: BathroomUnitWithProduct[];
-}
+import { AddInBathroom } from "../_components/add-in-bathroom";
+import { ProductStockCard } from "./product-stock-card";
 
 const DIRTY = "bg-[oklch(0.72_0.15_70)]";
 
-/**
- * Launderable stock. Per variant: clean / in use / dirty on one bar, a −/+ to drop
- * or buy one, and the laundry cycle in bulk (towels are interchangeable, so you
- * mark several dirty or wash several at once rather than one by one).
- */
-export function BathroomLaunderables({ products, units }: BathroomLaunderablesProps) {
-	if (products.length === 0)
-		return (
-			<ShelfEmpty nature="Launderable" title="No launderables yet" action={<CreateBathroomProductDialog nature="Launderable" label="Add launderable" />} />
-		);
+const LAUNDERABLE_FILTERS: FilterField<BathroomProductWithVariants>[] = [
+	{ key: "type", label: "Type", icon: <Shapes />, value: (p) => p.typeName?.trim() || null },
+	{ key: "brand", label: "Brand", icon: <Tag />, value: (p) => p.brandName },
+];
 
-	const byVariant = unitsByVariant(units);
-	const dirty = products.flatMap((p) => p.variants).reduce((sum, v) => sum + v.stock.dirty, 0);
+/**
+ * Towels and the rest of the laundry. Per variant: clean / in use / dirty on one
+ * bar, a −/+ to drop or buy one, and the laundry cycle in bulk (towels are
+ * interchangeable, so you mark several dirty or wash several at once rather than
+ * one by one).
+ */
+export function LaundryList({ products }: { products: BathroomProductWithVariants[] }) {
+	const { visible, control } = useItemFilters(products, LAUNDERABLE_FILTERS, "mb-4");
+	if (products.length === 0) return <ShelfEmpty nature="Launderable" title="No towels or other launderables yet" action={<AddInBathroom />} />;
+
+	const dirty = visible.flatMap((p) => p.variants).reduce((sum, v) => sum + v.stock.dirty, 0);
 
 	return (
 		<>
 			{dirty > 0 && <HeaderMeta>{dirty} to wash</HeaderMeta>}
+			{control}
 			<div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-				{products.map((product, i) => (
+				{visible.map((product, i) => (
 					<ProductStockCard
 						key={product.id}
 						index={i}
 						nature="Launderable"
 						product={product}
-						byVariant={byVariant}
 						parts={(variant) => [
 							{ label: "clean", value: variant.stock.inStock, tone: "bg-brand" },
 							{ label: "in use", value: variant.stock.inUse, tone: "bg-brand/45" },

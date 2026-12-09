@@ -2,7 +2,7 @@
 
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { pointerIntersection } from "@dnd-kit/collision";
-import { KeyboardSensor, PointerSensor } from "@dnd-kit/dom";
+import { KeyboardSensor, PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { DragDropProvider, useDragDropMonitor, useDraggable, useDroppable, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -41,6 +41,20 @@ const SENSORS = [
 			right: ["ArrowRight"],
 		},
 	}),
+];
+
+/**
+ * For handle drags: a press on a handle would start dragging at once and eat the
+ * click, so the mouse must first move a few pixels (touch still waits a beat).
+ */
+const HANDLE_SENSORS = [
+	PointerSensor.configure({
+		activationConstraints: (event) =>
+			event.pointerType === "touch"
+				? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
+				: [new PointerActivationConstraints.Distance({ value: 5 })],
+	}),
+	SENSORS[1],
 ];
 
 /**
@@ -144,20 +158,27 @@ export function DragSource({
 	type,
 	zone,
 	disabled,
+	handle = false,
 	children,
 }: {
 	id: string;
 	type: ItemType;
 	zone: Zone;
 	disabled?: boolean;
+	/**
+	 * Drag from `handleRef` instead. For a source whose face is a button over the
+	 * whole element (a row that opens on click): dnd-kit won't start a drag on an
+	 * inner button unless that button is the handle.
+	 */
+	handle?: boolean;
 	children: (handles: Omit<DragHandles, "isDropTarget">) => ReactNode;
 }) {
 	// Stable data identity — dnd-kit compares `data` with Object.is and writes it
 	// to a signal on every change, so a fresh object each render storms subscribers
 	// with force-updates (the root of the useInsertionEffect/teardown churn).
 	const data = useMemo<ItemData>(() => ({ role: "item", type, zone }), [type, zone.kind, zone.ownerId]);
-	const { ref, isDragging } = useDraggable({ id, type, data, disabled });
-	return <>{children({ ref, handleRef: NOOP_HANDLE, isDragging })}</>;
+	const { ref, handleRef, isDragging } = useDraggable({ id, type, data, disabled, sensors: handle ? HANDLE_SENSORS : undefined });
+	return <>{children({ ref, handleRef: handle ? handleRef : NOOP_HANDLE, isDragging })}</>;
 }
 
 /**

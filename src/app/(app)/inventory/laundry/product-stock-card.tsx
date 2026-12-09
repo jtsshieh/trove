@@ -1,5 +1,6 @@
 "use client";
 
+import { useVolumeUnit } from "@/components/volume-unit";
 import { Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -8,22 +9,14 @@ import type { BathroomNature } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import type { BathroomProductWithVariants, BathroomUnitWithProduct, BathroomVariantWithStock } from "./_data/api";
-import { useAddBathroomBatch, useUseOneBathroomVariant } from "./_data/mutations";
-import { ProductGlyph, RollingCount, StepperTrack, variantName } from "./_components/stock-ui";
+import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
+import { useUseOneBathroomVariant } from "@/app/(app)/bathroom/_data/mutations";
+import { ProductGlyph, RollingCount, StepperTrack, variantName } from "@/app/(app)/bathroom/_components/stock-ui";
 import { generateBathroomName } from "@/lib/generate-bathroom-name";
 import { primaryImageKey } from "@/lib/item-images";
 
-/** Groups live (non-Gone) units by their variant id for O(1) per-variant lookup. */
-export function unitsByVariant(units: BathroomUnitWithProduct[]): Map<string, BathroomUnitWithProduct[]> {
-	const map = new Map<string, BathroomUnitWithProduct[]>();
-	for (const unit of units) {
-		const list = map.get(unit.variantId) ?? [];
-		list.push(unit);
-		map.set(unit.variantId, list);
-	}
-	return map;
-}
+import { BuyUnits } from "../_components/buy-units";
+import { MoveUnits, PlaceCounts } from "../_components/unit-places";
 
 /** One segment of a variant's stock: how many, what it's called, and its color. */
 export interface StockPart {
@@ -66,29 +59,25 @@ export function StockBar({ parts }: { parts: StockPart[] }) {
 }
 
 /**
- * A product card for the Appliances and Launderables tabs: the product, how many
- * you own, then per variant its stock bar, a −/+ (remove one / buy one) stepper,
- * and any per-unit rows or bulk controls the tab adds.
+ * A product card for the Laundry tab: the product, how many you own, then per
+ * variant its stock bar, a −/+ (remove one / buy some) stepper, and the bulk
+ * controls the tab adds.
  */
 export function ProductStockCard({
 	product,
 	nature,
 	index,
-	byVariant,
 	parts,
-	renderUnit,
 	variantFooter,
 }: {
 	product: BathroomProductWithVariants;
 	nature: BathroomNature;
 	index: number;
-	byVariant: Map<string, BathroomUnitWithProduct[]>;
 	parts: (variant: BathroomVariantWithStock) => StockPart[];
-	// Per-unit rows (appliances). Omit when the tab manages units in bulk instead.
-	renderUnit?: (unit: BathroomUnitWithProduct) => ReactNode;
-	// Extra controls under a variant (launderable bulk actions).
+	// Extra controls under a variant (the laundry's bulk actions).
 	variantFooter?: (variant: BathroomVariantWithStock) => ReactNode;
 }) {
+	const volumeUnit = useVolumeUnit();
 	const owned = product.variants.reduce((sum, v) => sum + v.stock.onHand, 0);
 	const multiVariant = product.variants.length > 1;
 
@@ -107,8 +96,7 @@ export function ProductStockCard({
 			</header>
 			<div className="flex flex-col">
 				{product.variants.map((variant) => {
-					const variantUnits = byVariant.get(variant.id) ?? [];
-					const { label, volume } = variantName(variant);
+					const { label, volume } = variantName(variant, product.sizeUnit ?? volumeUnit);
 					return (
 						<div key={variant.id} className="flex flex-col gap-2.5 px-3.5 py-3 not-first:border-t not-first:border-black/[0.06]">
 							<div className="flex items-end justify-between gap-3">
@@ -120,29 +108,28 @@ export function ProductStockCard({
 										</p>
 									)}
 									<StockBar parts={parts(variant)} />
+									<PlaceCounts variant={variant} />
 								</div>
-								<StepperTrack className="shrink-0">
-									<RemoveOneButton variantId={variant.id} onHand={variant.stock.onHand} />
-									<BuyOneButton variantId={variant.id} />
-								</StepperTrack>
+								<div className="flex shrink-0 items-center gap-1">
+									<MoveUnits variant={variant} name={[generateBathroomName(product), variant.label].filter(Boolean).join(" · ")} />
+									<StepperTrack>
+										<RemoveOneButton variantId={variant.id} onHand={variant.stock.onHand} />
+										<BuyUnits
+											variant={variant}
+											name={[generateBathroomName(product), variant.label].filter(Boolean).join(" · ")}
+											trigger={<Button size="sm" variant="ghost" className="h-7 pr-2.5 pl-2" />}
+										>
+											<Plus /> Buy
+										</BuyUnits>
+									</StepperTrack>
+								</div>
 							</div>
 							{variantFooter?.(variant)}
-							{renderUnit && variantUnits.length > 0 && <ul className="-mx-1.5 flex flex-col gap-0.5">{variantUnits.map((unit) => renderUnit(unit))}</ul>}
 						</div>
 					);
 				})}
 			</div>
 		</section>
-	);
-}
-
-/** "+ Buy" — acquires a single unit (a batch of 1) of the variant. */
-function BuyOneButton({ variantId }: { variantId: string }) {
-	const buy = useAddBathroomBatch();
-	return (
-		<Button size="sm" variant="ghost" className="h-7 pr-2.5 pl-2" loading={buy.isPending} onClick={() => buy.mutate({ variantId, input: { quantity: 1 } })}>
-			{!buy.isPending && <Plus />} Buy
-		</Button>
 	);
 }
 
@@ -156,7 +143,7 @@ function RemoveOneButton({ variantId, onHand }: { variantId: string; onHand: num
 			className="h-7 w-7"
 			disabled={onHand === 0}
 			loading={removeOne.isPending}
-			onClick={() => removeOne.mutate(variantId)}
+			onClick={() => removeOne.mutate({ variantId })}
 			aria-label="Remove one"
 			title="Remove one"
 		>

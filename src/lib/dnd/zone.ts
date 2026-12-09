@@ -16,7 +16,10 @@ export type ItemType =
 	| "document" // a personal Document, reorderable in the documents list
 	| "bathroomProduct" // a bathroom product card, reorderable in the catalog
 	| "electronic" // an electronic card, reorderable in the electronics list
-	| "gear"; // a gear card, reorderable in the gear list
+	| "gear" // a gear card, reorderable in the gear list
+	| "furniture" // a furniture card, reorderable in the furniture list
+	| "placeRow" // a row on the Places board, dropped onto a place to move it
+	| "place"; // a place in the Places tree, dropped onto another to nest it
 
 export type ZoneKind =
 	| "day" // clothing on a calendar/list day            owner = isoDay
@@ -34,9 +37,11 @@ export type ZoneKind =
 	| "wardrobe" // wardrobe grid, one zone per type group   owner = typeName
 	| "closet" // wardrobe panel (drag source only)          owner = tripId
 	| "documents" // the reorderable personal documents list owner = userId
-	| "bathroomNature" // bathroom catalog grouped by nature  owner = BathroomNature
+	| "bathroomType" // bathroom catalog grouped by type     owner = typeName ("" = none)
 	| "electronicKind" // electronics list grouped by kind   owner = ElectronicKind
-	| "gearKind"; // gear list grouped by kind               owner = GearKind
+	| "gearKind" // gear list grouped by kind               owner = GearKind
+	| "furnitureKind" // furniture list grouped by kind     owner = FurnitureKind
+	| "place"; // a place in the Places rail (drop target)  owner = placeId
 
 export interface Zone {
 	kind: ZoneKind;

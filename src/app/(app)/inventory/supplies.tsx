@@ -1,0 +1,432 @@
+"use client";
+
+import { ArrowRightLeft, ChevronRight, CircleCheck, Ellipsis, Minus, PackagePlus, Play, Plus, RefreshCw, Truck, WashingMachine } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import { DragSource } from "@/components/dnd";
+import { PlaceSelect } from "@/components/places/place-fields";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { getApp } from "@/lib/apps";
+import { bathroomTileContent } from "@/lib/bathroom-tile";
+import type { Zone } from "@/lib/dnd/zone";
+import type { PlacePath } from "@/lib/place-paths";
+import { cn } from "@/lib/utils";
+
+import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
+import {
+	useFinishBathroomUnit,
+	useMoveBathroomUnits,
+	useOpenBathroomUnit,
+	useRefillBathroomUnit,
+	useUseOneBathroomVariant,
+} from "@/app/(app)/bathroom/_data/mutations";
+
+import { BuyForm } from "./_components/buy-units";
+import { supplyTitle, type SupplyRow } from "./board-model";
+import { Thumb } from "./place-row";
+
+/**
+ * Consumables and towels on the board, under the place that holds them. Each
+ * size is one row that says what the user would: "1 in use · 3 stored". The
+ * everyday step sits on the row (Finished, which brings the next stored one into
+ * use; Refill, when a pouch is at hand; Start one, when none is in use), and the
+ * rest (bring one over, buy, move, remove) sits behind ⋯. Drag a row onto a place
+ * to move its stored units there; the one in use stays put.
+ */
+export function SuppliesGroup({ rows, placeId, paths }: { rows: SupplyRow[]; placeId: string | null; paths: PlacePath[] }) {
+	const app = getApp("bathroom")!;
+	const units = rows.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
+	return (
+		<section aria-labelledby="places-group-supplies">
+			<div className="mb-2 flex min-h-7 items-center gap-2 px-1">
+				<app.icon className="size-4 shrink-0" style={{ color: app.accent.base }} strokeWidth={2} />
+				<h3 id="places-group-supplies" className="text-heading">
+					Supplies
+				</h3>
+				<span className="text-meta text-muted-foreground tabular-nums">{units}</span>
+				<Link
+					href="/inventory/stock"
+					className="text-meta text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-0.5 rounded-sm px-1"
+				>
+					Restock <ChevronRight className="size-3" />
+				</Link>
+			</div>
+			{/* Wider than item rows: a supply carries its actions on the row. */}
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,26rem),1fr))] gap-2">
+				{rows.map((row, i) =>
+					row.product.nature === "Launderable" ? (
+						<TowelRow key={row.key} row={row} index={i} />
+					) : (
+						<ConsumableRow key={row.key} row={row} index={i} placeId={placeId} paths={paths} />
+					),
+				)}
+			</div>
+		</section>
+	);
+}
+
+/** Supply rows drag out to places; nothing drops back into the list. */
+const SUPPLY_ZONE: Zone = { kind: "place", ownerId: "" };
+
+/** A supply row's drag id; the board reads the variant back from it on drop. */
+export const supplyDragId = (variantId: string) => `supply:${variantId}`;
+export const supplyOfDragId = (id: string) => (id.startsWith("supply:") ? id.slice("supply:".length) : null);
+
+function RowShell({ row, index, children, counts }: { row: SupplyRow; index: number; children: ReactNode; counts: ReactNode }) {
+	const content = bathroomTileContent(row.product);
+	const detail = [row.spots.length ? `In ${row.spots.join(", ")}` : null, row.detail].filter(Boolean).join(" · ");
+	return (
+		<DragSource id={supplyDragId(row.variant.id)} type="placeRow" zone={SUPPLY_ZONE}>
+			{({ ref, isDragging }) => (
+				<div
+					ref={ref}
+					data-testid="supply-row"
+					data-dragging={isDragging || undefined}
+					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}
+					className={cn(
+						"raised animate-rise relative flex min-h-16 min-w-0 cursor-grab items-center gap-2.5 rounded-xl py-2 pr-1.5 pl-2.5",
+						"data-dragging:z-50 data-dragging:cursor-grabbing data-dragging:shadow-[var(--shadow-card-hover)]",
+					)}
+				>
+					<Thumb content={content} />
+					{/* Three lines: what it is, which one (same-named supplies tell apart here), and how many. */}
+					<span className="flex min-w-0 flex-1 flex-col">
+						<span className="text-label truncate font-semibold" title={content.label}>
+							{supplyTitle(row.product)}
+						</span>
+						{detail && <span className="text-meta text-muted-foreground truncate">{detail}</span>}
+						<span className="text-meta text-foreground/75 truncate tabular-nums">{counts}</span>
+					</span>
+					<span className="flex shrink-0 items-center gap-1">{children}</span>
+				</div>
+			)}
+		</DragSource>
+	);
+}
+
+/** "1 in use", in the board's in-use color, ahead of the plain counts. */
+function Counts({ inUse, rest, noneInUse }: { inUse: number; rest: (string | false)[]; noneInUse?: string }) {
+	const tail = rest.filter(Boolean).join(" · ");
+	return (
+		<>
+			{inUse > 0 ? <span className="text-brand-ink font-medium">{inUse} in use</span> : noneInUse}
+			{tail && (inUse > 0 || noneInUse ? ` · ${tail}` : tail)}
+		</>
+	);
+}
+
+/** "2 stored left at Dorm", or none. */
+const storedLeft = (n: number, at: string) => `${n || "None"} stored left at ${at}`;
+
+/** "refill pouch" → "refill pouches". */
+const plural = (word: string, n: number) => (n === 1 ? word : /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : `${word}s`);
+
+type Elsewhere = { placeId: string; name: string; count: number };
+
+/** The place outside the viewed one holding the most of some variants' stored units. */
+function bestElsewhere(variants: BathroomVariantWithStock[], placeId: string, paths: PlacePath[]): Elsewhere | null {
+	const inside = new Set(paths.filter((p) => p.chain.includes(placeId)).map((p) => p.id));
+	const counts = new Map<string, number>();
+	for (const v of variants)
+		for (const [id, s] of Object.entries(v.stock.byPlace)) if (!inside.has(id) && s.inStock > 0) counts.set(id, (counts.get(id) ?? 0) + s.inStock);
+	const [best] = [...counts].filter(([id]) => paths.some((p) => p.id === id)).sort((a, b) => b[1] - a[1]);
+	return best ? { placeId: best[0], name: paths.find((p) => p.id === best[0])!.path, count: best[1] } : null;
+}
+
+/** Moving a row's stored units to a place, from each spot they sit in, the one in use left where it is. */
+export function useMoveStored() {
+	const move = useMoveBathroomUnits();
+	return {
+		isPending: move.isPending,
+		run: async (row: SupplyRow, toPlaceId: string, count = row.stored) => {
+			let left = count;
+			let moved = 0;
+			for (const { placeId, count: here } of row.storedAt) {
+				if (left <= 0 || placeId === toPlaceId) continue;
+				const { updated } = await move.mutateAsync({
+					variantId: row.variant.id,
+					input: { fromPlaceId: placeId || null, toPlaceId, count: Math.min(here, left) },
+				});
+				left -= updated;
+				moved += updated;
+			}
+			return moved;
+		},
+	};
+}
+
+/**
+ * One consumable size at a place. Not placed yet (`placeId` null), it can only be
+ * moved to a place or removed: it's used where it's kept.
+ */
+function ConsumableRow({ row, index, placeId: viewId, paths }: { row: SupplyRow; index: number; placeId: string | null; paths: PlacePath[] }) {
+	const placed = viewId !== null;
+	const placeId = viewId ?? "";
+	const router = useRouter();
+	const start = useOpenBathroomUnit();
+	const finish = useFinishBathroomUnit();
+	const refill = useRefillBathroomUnit();
+	const removeOne = useUseOneBathroomVariant();
+	const move = useMoveBathroomUnits();
+	const [dialog, setDialog] = useState<"buy" | "move" | null>(null);
+
+	const { product, variant } = row;
+	const title = supplyTitle(product);
+	const here = paths.find((p) => p.id === placeId)?.path ?? "Not placed";
+	const isRefill = variant.isRefill;
+	const refillVariants = product.variants.filter((v) => v.isRefill);
+	const refillWord = refillVariants[0]?.label?.trim().toLowerCase() || "refill";
+	const storedElsewhere = isRefill || !placed ? null : bestElsewhere([variant], placeId, paths);
+	const refillElsewhere = !isRefill && placed && row.refills === 0 ? bestElsewhere(refillVariants, placeId, paths) : null;
+	// The unit in use at the viewed place itself comes first, then one in a spot.
+	const bottleAt = row.inUseAt.includes(placeId) ? placeId : (row.inUseAt[0] ?? placeId);
+	const busy = start.isPending || finish.isPending || refill.isPending || removeOne.isPending || move.isPending;
+
+	const canRefill = placed && !isRefill && row.inUse > 0 && (row.refills > 0 || !!refillElsewhere);
+	const canFinish = placed && !isRefill && row.inUse > 0;
+	const canStart = placed && !isRefill && row.inUse === 0 && row.stored > 0;
+	// Ran out here: the row stays, so what's missing shows, with buying more as its step.
+	const empty = !isRefill && row.inUse + row.stored + row.away + row.refills === 0;
+
+	const restock = { label: "Restock", onClick: () => router.push("/inventory/stock") };
+
+	function bringAndStart(from: Elsewhere) {
+		// Awaited rather than given callbacks: offered from a toast after the last one
+		// here is finished, this row may be gone by the time it runs.
+		start
+			.mutateAsync({ variantId: variant.id, input: { placeId, fromPlaceId: from.placeId } })
+			.then(({ sealedLeft }) => toast.success(`Brought ${title} from ${from.name} into use`, { description: storedLeft(sealedLeft, from.name) }))
+			.catch(() => {
+				// The mutation already showed a toast.
+			});
+	}
+
+	function startOne() {
+		start.mutate(
+			{ variantId: variant.id, input: { placeId } },
+			{ onSuccess: ({ sealedLeft }) => toast.success(`Started a ${title}`, { description: storedLeft(sealedLeft, here) }) },
+		);
+	}
+
+	function finishOne() {
+		finish.mutate(
+			{ variantId: variant.id, input: { placeId: bottleAt } },
+			{
+				onSuccess: ({ openedNext, stillOpen, sealedLeft }) => {
+					if (openedNext) toast.success(`Finished ${title} · the next one is in use`, { description: storedLeft(sealedLeft, here) });
+					else if (stillOpen > 0) toast.success(`Finished ${title}`, { description: `${stillOpen} still in use at ${here}` });
+					else if (storedElsewhere)
+						toast.success(`Finished ${title}`, {
+							description: `None stored at ${here} · ${storedElsewhere.count} at ${storedElsewhere.name}`,
+							action: { label: `Bring one from ${storedElsewhere.name}`, onClick: () => bringAndStart(storedElsewhere) },
+							duration: 10_000,
+						});
+					else toast.success(`That was the last ${title}`, { description: "None stored anywhere.", action: restock, duration: 10_000 });
+				},
+			},
+		);
+	}
+
+	function refillOne() {
+		const from = row.refills > 0 ? (row.refillsAt.includes(bottleAt) ? bottleAt : row.refillsAt[0]) : refillElsewhere!.placeId;
+		const fromName = paths.find((p) => p.id === from)?.path ?? here;
+		refill.mutate(
+			{ variantId: variant.id, input: { placeId: bottleAt, fromPlaceId: from } },
+			{
+				onSuccess: ({ refillsLeft }) =>
+					toast.success(`Refilled ${title}`, {
+						description: `Used a ${refillWord}${from === bottleAt ? "" : ` from ${fromName}`} · ${refillsLeft} left`,
+						...(refillsLeft === 0 && { action: restock }),
+					}),
+			},
+		);
+	}
+
+	function bringStored(from: Elsewhere) {
+		move.mutate(
+			{ variantId: variant.id, input: { fromPlaceId: from.placeId, toPlaceId: placeId, count: 1 } },
+			{ onSuccess: () => toast.success(`Brought a ${title} from ${from.name}`, { description: `Stored at ${here}` }) },
+		);
+	}
+
+	function removeStored() {
+		removeOne.mutate(
+			{ variantId: variant.id, input: { placeId: row.storedAt[0].placeId || null, state: "InStock" } },
+			{ onSuccess: () => toast.success(`Removed a stored ${title}`) },
+		);
+	}
+
+	// Refill leads when a pouch is at hand: topping up comes before a new bottle.
+	const primary = canRefill ? "refill" : canFinish ? "finish" : canStart ? "start" : empty && placed ? "restock" : null;
+	const secondary = canRefill && canFinish ? "finish" : null;
+	const ACTIONS = {
+		refill: { label: "Refill", icon: RefreshCw, run: refillOne, pending: refill.isPending },
+		finish: { label: "Finished", icon: CircleCheck, run: finishOne, pending: finish.isPending },
+		start: { label: "Start one", icon: Play, run: startOne, pending: start.isPending },
+		restock: { label: "Restock", icon: PackagePlus, run: () => setDialog("buy"), pending: false },
+	};
+
+	const counts = empty ? (
+		<span className="text-destructive font-medium">None left</span>
+	) : isRefill ? (
+		<Counts inUse={0} rest={[`${row.stored} ${plural(variant.label?.trim().toLowerCase() || "refill", row.stored)}`]} />
+	) : (
+		<Counts
+			inUse={row.inUse}
+			noneInUse={row.stored > 0 ? "None in use" : undefined}
+			rest={[
+				row.stored > 0 ? `${row.stored} stored` : "none stored",
+				row.refills > 0 && `${row.refills} ${row.refills === 1 ? "refill" : "refills"}`,
+				row.away > 0 && `${row.away} on a trip`,
+			]}
+		/>
+	);
+
+	const name = [title, row.detail].filter(Boolean).join(" · ");
+
+	return (
+		<>
+			<RowShell row={row} index={index} counts={counts}>
+				{secondary && (
+					<Button size="sm" variant="outline" className="max-sm:hidden" loading={ACTIONS[secondary].pending} disabled={busy} onClick={ACTIONS[secondary].run}>
+						<SecondaryIcon icon={ACTIONS[secondary].icon} pending={ACTIONS[secondary].pending} />
+						{ACTIONS[secondary].label}
+					</Button>
+				)}
+				{primary && (
+					// Starting one is a setup step, quieter than the everyday Finished and Refill.
+					<Button
+						size="sm"
+						variant={primary === "start" ? "ghost" : "outline"}
+						loading={ACTIONS[primary].pending}
+						disabled={busy}
+						onClick={ACTIONS[primary].run}
+					>
+						<SecondaryIcon icon={ACTIONS[primary].icon} pending={ACTIONS[primary].pending} />
+						{ACTIONS[primary].label}
+					</Button>
+				)}
+				<DropdownMenu>
+					<DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`More for ${title}`} />}>
+						<Ellipsis />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="min-w-52">
+						{secondary && (
+							<DropdownMenuItem className="sm:hidden" onClick={ACTIONS[secondary].run} disabled={busy}>
+								<CircleCheck /> Finished
+							</DropdownMenuItem>
+						)}
+						{placed && !isRefill && row.inUse > 0 && row.stored > 0 && (
+							<DropdownMenuItem onClick={startOne} disabled={busy}>
+								<Plus /> Start another
+							</DropdownMenuItem>
+						)}
+						{!isRefill && row.stored === 0 && storedElsewhere && (
+							<DropdownMenuItem onClick={() => (row.inUse > 0 ? bringStored(storedElsewhere) : bringAndStart(storedElsewhere))} disabled={busy}>
+								<Truck /> {row.inUse > 0 ? `Bring one from ${storedElsewhere.name}` : `Bring one from ${storedElsewhere.name} and start it`}
+							</DropdownMenuItem>
+						)}
+						{placed && !empty && (
+							<DropdownMenuItem onClick={() => setDialog("buy")}>
+								<PackagePlus /> Buy more for {here}
+							</DropdownMenuItem>
+						)}
+						{row.stored > 0 && (
+							<>
+								<DropdownMenuItem onClick={() => setDialog("move")}>
+									<ArrowRightLeft /> {placed ? "Move stored…" : "Place…"}
+								</DropdownMenuItem>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem onClick={removeStored} disabled={busy}>
+									<Minus /> Remove a stored one
+								</DropdownMenuItem>
+							</>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</RowShell>
+
+			<Dialog open={dialog === "buy"} onOpenChange={(open) => !open && setDialog(null)}>
+				<DialogContent className="sm:max-w-xs">
+					{dialog === "buy" && (
+						<BuyForm variant={variant} name={name} placeId={placeId} title={<DialogTitle>Buy</DialogTitle>} onDone={() => setDialog(null)} />
+					)}
+				</DialogContent>
+			</Dialog>
+			<Dialog open={dialog === "move"} onOpenChange={(open) => !open && setDialog(null)}>
+				<DialogContent className="sm:max-w-xs">{dialog === "move" && <MoveStoredForm row={row} name={name} onDone={() => setDialog(null)} />}</DialogContent>
+			</Dialog>
+		</>
+	);
+}
+
+/** An action's icon, which steps aside while its button shows the spinner. */
+function SecondaryIcon({ icon: Icon, pending }: { icon: typeof Play; pending: boolean }) {
+	return pending ? null : <Icon />;
+}
+
+/** Where a row's stored units go, and how many; the one in use stays. */
+function MoveStoredForm({ row, name, onDone }: { row: SupplyRow; name: string; onDone: () => void }) {
+	const moveStored = useMoveStored();
+	const [to, setTo] = useState<string | null>(null);
+	const [count, setCount] = useState(row.stored);
+	const amount = Math.min(Math.max(1, count), row.stored);
+
+	async function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (!to) return;
+		try {
+			const moved = await moveStored.run(row, to, amount);
+			toast.success(`Moved ${moved} stored ${supplyTitle(row.product)}`);
+			onDone();
+		} catch {
+			// onError toast already shown; keep it open for a retry.
+		}
+	}
+
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-3">
+			<DialogHeader>
+				<DialogTitle>Move stored</DialogTitle>
+				<p className="text-meta text-muted-foreground truncate">{name}</p>
+			</DialogHeader>
+			<div className="flex flex-col gap-1">
+				<Label className="text-meta text-muted-foreground">To</Label>
+				<PlaceSelect value={to} onChange={setTo} disabled={moveStored.isPending} />
+			</div>
+			<div className="flex items-center gap-2">
+				<Label className="text-meta text-muted-foreground flex-1">How many (of {row.stored})</Label>
+				<Input
+					type="number"
+					min={1}
+					max={row.stored}
+					value={amount}
+					onChange={(event) => setCount(Math.max(1, Math.trunc(+event.target.value) || 1))}
+					className="h-8 w-16 text-center"
+					aria-label="How many to move"
+				/>
+			</div>
+			<Button type="submit" loading={moveStored.isPending} disabled={!to}>
+				Move {amount}
+			</Button>
+		</form>
+	);
+}
+
+/** A towel's place on the board: its counts, washed and used on the Laundry tab. */
+function TowelRow({ row, index }: { row: SupplyRow; index: number }) {
+	return (
+		<RowShell row={row} index={index} counts={<Counts inUse={row.inUse} rest={[`${row.stored} clean`, row.away > 0 && `${row.away} to wash`]} />}>
+			<Link href="/inventory/laundry" className={buttonVariants({ size: "sm", variant: "ghost" })}>
+				<WashingMachine /> Laundry
+			</Link>
+		</RowShell>
+	);
+}

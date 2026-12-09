@@ -8,6 +8,8 @@ import { toast } from "sonner";
 
 import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { HeaderMeta } from "@/components/app-shell/header-slots";
+import { PlaceBadge } from "@/components/places/place-filter";
+import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { Button } from "@/components/ui/button";
 import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
@@ -34,8 +36,12 @@ function buildGroups(documents: Document[]): Record<string, Document[]> {
 	};
 }
 
+/** Documents have nothing but a place to filter by. */
+const DOCUMENT_FILTERS: FilterField<Document>[] = [];
+
 export function DocumentsList({ documents }: DocumentsListProps) {
 	const queryClient = useQueryClient();
+	const { visible, control, archivedView } = useItemFilters(documents, DOCUMENT_FILTERS, "mb-4");
 	const invalidate = useCallback(() => queryClient.invalidateQueries({ queryKey: documentsKeys.all }), [queryClient]);
 
 	// Reorder is the only persisted op (single zone, so a drop never crosses zones).
@@ -60,20 +66,22 @@ export function DocumentsList({ documents }: DocumentsListProps) {
 	);
 
 	const { groups, props } = useDragBoard<Document>({
-		groups: () => buildGroups(documents),
-		deps: [documents],
+		groups: () => buildGroups(visible),
+		deps: [visible],
 		onSortableDrop,
 	});
 
 	const items = groups[encodeZone(DOCUMENTS_ZONE)] ?? [];
+	const kept = documents.filter((d) => !d.archivedAt).length;
 
 	return (
 		<div className="flex w-full max-w-3xl flex-col gap-3">
-			{documents.length > 0 && (
+			{kept > 0 && (
 				<HeaderMeta>
-					{documents.length} {documents.length === 1 ? "document" : "documents"}
+					{kept} {kept === 1 ? "document" : "documents"}
 				</HeaderMeta>
 			)}
+			{control}
 			<div className="card-surface overflow-hidden rounded-[16px]">
 				{items.length > 0 && (
 					<DragBoard {...props}>
@@ -89,7 +97,7 @@ export function DocumentsList({ documents }: DocumentsListProps) {
 						</DropZone>
 					</DragBoard>
 				)}
-				<QuickAdd first={items.length === 0} />
+				{!archivedView && <QuickAdd first={items.length === 0} />}
 			</div>
 		</div>
 	);
@@ -159,6 +167,7 @@ function DocumentRow({ document, index, zone }: { document: Document; index: num
 							<FileText className="size-4.5" strokeWidth={1.9} />
 						</span>
 						<span className="text-body min-w-0 flex-1 truncate font-medium">{document.name}</span>
+						<PlaceBadge itemId={document.id} />
 						<div
 							className="flex shrink-0 items-center transition-opacity duration-(--dur-fast) sm:opacity-0 sm:group-hover/document:opacity-100 sm:has-[:focus-visible]:opacity-100 sm:has-[[aria-expanded=true]]:opacity-100"
 							onPointerDown={(e) => e.stopPropagation()}

@@ -1,11 +1,15 @@
 import { z } from "zod";
 
+import { itemArchiveFields } from "@/lib/domains/places/schemas";
+
 export const createDocumentSchema = z.object({
 	name: z.string().min(1),
+	...itemArchiveFields,
 });
 
 export const editDocumentSchema = z.object({
 	name: z.string().min(1).optional(),
+	...itemArchiveFields,
 });
 
 /**

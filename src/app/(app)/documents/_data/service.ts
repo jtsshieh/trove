@@ -3,6 +3,7 @@ import { LexoRank } from "lexorank";
 import { scanDocument } from "@/lib/ai.server";
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { itemArchiveData } from "@/lib/domains/places/service";
 import { rankAfter } from "@/lib/dnd/lexorank";
 import { getObject } from "@/lib/storage.server";
 
@@ -35,6 +36,7 @@ export async function createDocument(userId: string, input: CreateDocumentInput)
 	return prisma.document.create({
 		data: {
 			name: input.name,
+			...itemArchiveData(input),
 			order: await nextDocumentRank(userId),
 			user: { connect: { id: userId } },
 		},
@@ -55,6 +57,7 @@ export async function createDocumentBatch(userId: string, items: CreateDocumentI
 				await prisma.document.create({
 					data: {
 						name: item.name,
+						...itemArchiveData(item),
 						order: orders[index],
 						user: { connect: { id: userId } },
 					},
@@ -77,6 +80,7 @@ export async function editDocument(userId: string, id: string, input: EditDocume
 		where: { id: document.id },
 		data: {
 			name: input.name,
+			...itemArchiveData(input, document),
 		},
 	});
 }

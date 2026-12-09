@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemPlaceLine } from "@/components/places/item-place-line";
 import type { Document } from "@/generated/prisma/client";
 import { Pencil, Plus, ScanLine, Trash } from "lucide-react";
 import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -7,8 +8,9 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { ArchivedCheckbox } from "@/components/places/place-fields";
 import { uploadImageFile } from "@/lib/image-pipeline";
 
 import { scanDocumentImage } from "./_data/api";
@@ -138,11 +140,13 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 	const [open, setOpen] = useState(false);
 	const editDocument = useEditDocument();
 	const isPending = editDocument.isPending;
+	const defaults = () => ({
+		name: document.name,
+		archived: !!document.archivedAt,
+	});
 	const form = useAppForm({
 		schema: editDocumentSchema,
-		defaultValues: {
-			name: document.name,
-		},
+		defaultValues: defaults(),
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {
@@ -158,9 +162,7 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 	// dialog is open — a background refetch must not clobber an in-progress rename.
 	useEffect(() => {
 		if (open) return;
-		form.reset({
-			name: document.name,
-		});
+		form.reset(defaults());
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [document, open]);
 
@@ -169,23 +171,22 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 			open={open}
 			onOpenChange={(newOpen) => {
 				if (!newOpen) {
-					form.reset({
-						name: document.name,
-					});
+					form.reset(defaults());
 					setOpen(false);
 				} else {
 					setOpen(true);
 				}
 			}}
 		>
-			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`Rename ${document.name}`} title="Rename" />}>
+			<DialogTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`Edit ${document.name}`} title="Edit" />}>
 				<Pencil />
 			</DialogTrigger>
 			<DialogContent>
 				<Form {...form}>
 					<form onSubmit={onSubmit} className="space-y-5">
 						<DialogHeader>
-							<DialogTitle>Rename document</DialogTitle>
+							<DialogTitle>Edit document</DialogTitle>
+							<ItemPlaceLine itemId={document.id} />
 						</DialogHeader>
 						<FormField
 							control={form.control}
@@ -197,6 +198,11 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 									<FormMessage />
 								</FormItem>
 							)}
+						/>
+						<FormField
+							control={form.control}
+							name="archived"
+							render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={isPending} />}
 						/>
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>

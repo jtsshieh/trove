@@ -10,6 +10,13 @@ import { createPrismaClient } from "../src/lib/sqlite";
  */
 const KEEP = new Set(["users", "passkeys", "user_settings", "auth_challenges", "_prisma_migrations"]);
 
+// This wipes every catalog table. Playwright points DATABASE_URL at the e2e
+// database; run by hand, dotenv would fill in the real one, so refuse anything else.
+if (!process.env.DATABASE_URL?.includes("data/e2e/")) {
+	console.error(`Refusing to reset ${process.env.DATABASE_URL ?? "(no DATABASE_URL)"}: only the e2e database (data/e2e/) may be wiped.`);
+	process.exit(1);
+}
+
 const prisma = createPrismaClient();
 
 async function main() {

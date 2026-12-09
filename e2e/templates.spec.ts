@@ -13,11 +13,11 @@ test("templates — create a reusable bundle of items persists", async ({ page }
 	await page.goto("/trips/templates");
 	await expect(page.getByRole("heading", { name: "Templates", exact: true })).toBeVisible();
 
-	await page.getByRole("button", { name: "Create template" }).first().click();
+	await page.getByRole("button", { name: "New template" }).first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 
-	await dialog.getByPlaceholder("Enter a name for this template").fill("Toiletry Kit");
+	await dialog.getByLabel("Template name").fill("Toiletry Kit");
 	// Pick a polymorphic item from the gallery (items span the three apps).
 	await dialog
 		.getByRole("button", { name: /Toothbrush/ })

@@ -56,9 +56,9 @@ test("no console errors across the house-inventory apps", async ({ page }) => {
 		await page.waitForTimeout(300);
 	}
 
-	// Bathroom — every nature tab is now its own route (catalog Selects, stock
-	// steppers, unit rows).
-	for (const route of ["/bathroom/consumables", "/bathroom/appliances", "/bathroom/launderables", "/bathroom/catalog"]) {
+	// Inventory's tabs (stock steppers, laundry, what's out, the log), then the
+	// bathroom catalog, which the add-product check below runs on.
+	for (const route of ["/inventory", "/inventory/stock", "/inventory/laundry", "/inventory/out", "/inventory/history", "/bathroom"]) {
 		await page.goto(route);
 		await page.waitForLoadState("networkidle").catch(() => {});
 		await page.waitForTimeout(300);

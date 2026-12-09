@@ -1,11 +1,12 @@
 import { execSync } from "node:child_process";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// The nature tabs are the heart of the bathroom redesign: Catalog only defines
-// products + variants; Consumables/Appliances/Launderables own the stock lifecycle.
+// Bathroom's catalog only defines products + variants. Inventory keeps their
+// state: consumables sit on the board under their place (in use, stored), Stock
+// is what to buy, Laundry washes towels, and appliances are placed like anything.
 // Seeded data (see prisma/seed.ts):
-//   Shampoo (Consumable, Liquid) — "250 mL" variant w/ 3 InStock units, "100 mL Travel" w/ 0
+//   Shampoo (Consumable, Liquid) — "250 mL" variant w/ 3 stored units at Home, "100 mL Travel" w/ 0
 //   Toothbrush (Appliance) — "Standard" variant, 0 units owned
 //   Bath Towel (Launderable) — "Bath" variant, 1 Dirty unit
 
@@ -16,58 +17,131 @@ test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("consumables — on-hand stepper buys, uses, and flags out-of-stock", async ({ page }) => {
-	await page.goto("/bathroom/consumables");
+// The API speaks superjson both ways.
+async function post<T>(page: Page, path: string, body: unknown): Promise<T> {
+	const res = await page.request.post(path, { data: { json: body } });
+	expect(res.ok()).toBe(true);
+	return (await res.json()).json;
+}
 
-	// The full-size Shampoo variant starts with 3 on hand ("how many I have").
-	const full = page.getByRole("listitem").filter({ hasText: "250 mL" });
-	await expect(full.getByLabel(/on hand/)).toHaveText("3");
+async function get<T>(page: Page, path: string): Promise<T> {
+	return (await (await page.request.get(path)).json()).json;
+}
 
-	// Buy one → 4, use one → 3 (server round-trips; toHaveText retries until refetch).
-	await full.getByRole("button", { name: "Buy one 250 mL" }).click();
-	await expect(full.getByLabel(/on hand/)).toHaveText("4");
-	await full.getByRole("button", { name: "Use one 250 mL" }).click();
-	await expect(full.getByLabel(/on hand/)).toHaveText("3");
+// A supply row on the board, under the place that holds it.
+function supply(page: Page, size: string) {
+	return page.getByTestId("supply-row").filter({ hasText: "Shampoo" }).filter({ hasText: size });
+}
 
-	// The empty travel variant is flagged out-of-stock and can't be used down further.
-	const travel = page.getByRole("listitem").filter({ hasText: "100 mL Travel" });
-	await expect(travel.getByText("Out of stock")).toBeVisible();
-	await expect(travel.getByRole("button", { name: "Use one 100 mL Travel" })).toBeDisabled();
+async function placeId(page: Page, name: string) {
+	const places = await get<{ id: string; name: string }[]>(page, "/api/places");
+	return places.find((p) => p.name === name)!.id;
+}
 
-	// Buy a batch of 5 of the travel size → on-hand jumps to 5.
-	await travel.getByRole("button", { name: "Buy batch" }).click();
+test("board — moving supplies, then in use and stored, finishing brings the next into use", async ({ page }) => {
+	// The seeded Shampoo is stored at Home: move all three to the Dorm.
+	await page.goto(`/inventory?place=${await placeId(page, "Home")}`);
+	const atHome = supply(page, "250 mL");
+	await expect(atHome).toContainText("None in use · 3 stored");
+	await atHome.getByRole("button", { name: "More for Shampoo" }).click();
+	await page.getByRole("menuitem", { name: "Move stored…" }).click();
 	const dialog = page.getByRole("dialog");
-	await dialog.locator('input[type="number"]').fill("5");
+	await dialog.getByRole("combobox", { name: "Place" }).click();
+	await page.getByRole("option", { name: "Dorm" }).click();
+	await dialog.getByRole("button", { name: "Move 3" }).click();
+	await expect(dialog).not.toBeVisible();
+	await expect(atHome).toHaveCount(0);
+
+	// At the Dorm: none in use yet, three stored.
+	await page.goto(`/inventory?place=${await placeId(page, "Dorm")}`);
+	const full = supply(page, "250 mL");
+	await expect(full).toContainText("None in use · 3 stored");
+
+	await full.getByRole("button", { name: "Start one" }).click();
+	await expect(page.getByText("2 stored left at Dorm")).toBeVisible();
+	await expect(full).toContainText("1 in use · 2 stored");
+
+	// Finished: it's used up and the next stored one comes into use by itself.
+	await full.getByRole("button", { name: "Finished" }).click();
+	await expect(page.getByText("Finished Shampoo · the next one is in use")).toBeVisible();
+	await expect(full).toContainText("1 in use · 1 stored");
+
+	// History logs the start and the finish.
+	await page.goto("/inventory/history");
+	await expect(page.getByTestId("history-line").filter({ hasText: "Started using 1 · 250 mL" }).first()).toBeVisible();
+	await expect(page.getByTestId("history-line").filter({ hasText: "Used up 1 · 250 mL" })).toBeVisible();
+});
+
+test("board — the next one comes out of the place's spots", async ({ page }) => {
+	const products = await get<{ id: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const travel = products.find((p) => p.name === "Shampoo")!.variants.find((v) => v.label === "100 mL Travel")!;
+	const dorm = await placeId(page, "Dorm");
+	const storage = await post<{ id: string }>(page, "/api/places", { name: "Storage", parentId: dorm });
+	await post(page, `/api/bathroom-variants/${travel.id}/batches`, { quantity: 2, placeId: storage.id });
+
+	await page.goto(`/inventory?place=${dorm}`);
+	const row = supply(page, "100 mL Travel");
+	await expect(row).toContainText("In Storage");
+	await expect(row).toContainText("None in use · 2 stored");
+	await row.getByRole("button", { name: "Start one" }).click();
+	await expect(row).toContainText("1 in use · 1 stored");
+	await row.getByRole("button", { name: "Finished" }).click();
+	await expect(row).toContainText("1 in use · none stored");
+});
+
+test("stock — out first, and buying asks where the batch goes", async ({ page }) => {
+	await page.goto("/inventory/stock");
+
+	// The empty travel size leads, under Out, with nowhere to be found.
+	const travel = page.getByTestId("stock-out").getByTestId("stock-line").filter({ hasText: "100 mL Travel" });
+	await expect(travel).toContainText("None anywhere");
+
+	// Nothing is picked for it, so adding waits for a place.
+	await travel.getByRole("button", { name: /^Buy Shampoo/ }).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("button", { name: /Add 1 to stock/ })).toBeDisabled();
+	await dialog.getByRole("combobox", { name: "Place" }).click();
+	await page.getByRole("option", { name: "Dorm" }).click();
+	await dialog.getByLabel("Quantity").fill("5");
 	await dialog.getByRole("button", { name: /Add 5 to stock/ }).click();
 	await expect(dialog).not.toBeVisible();
-	await expect(travel.getByLabel(/on hand/)).toHaveText("5");
+
+	// Now stocked, with Dorm named and leading to it on the board.
+	const stocked = page.getByTestId("stock-in").getByTestId("stock-line").filter({ hasText: "100 mL Travel" });
+	await expect(stocked).toContainText("Dorm 5 stored");
+	await stocked.getByRole("link", { name: "Dorm" }).click();
+	await expect(page.getByRole("heading", { name: "Dorm" })).toBeVisible();
+	await expect(supply(page, "100 mL Travel")).toContainText("None in use · 5 stored");
 });
 
-test("appliances — buy a unit then check out, check in, and retire it", async ({ page }) => {
-	await page.goto("/bathroom/appliances");
-	await expect(page.getByText("Toothbrush").first()).toBeVisible();
+test("board — a refill pouch refills the bottle in use and keeps it in use", async ({ page }) => {
+	// The three seeded Shampoo bottles and two refill pouches at Home.
+	const products = await get<{ id: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const shampoo = products.find((p) => p.name === "Shampoo")!;
+	const home = await placeId(page, "Home");
+	const pouch = await post<{ id: string }>(page, `/api/bathroom-products/${shampoo.id}/variants`, { label: "Refill pouch", capacityMl: 500, isRefill: true });
+	await post(page, `/api/bathroom-variants/${pouch.id}/batches`, { quantity: 2, placeId: home });
 
-	// Toothbrush starts with nothing owned — buy one unit.
-	await page.getByRole("button", { name: "Buy", exact: true }).click();
-	const checkOut = page.getByRole("button", { name: "Check out" });
-	await expect(checkOut).toBeVisible();
+	await page.goto(`/inventory?place=${home}`);
+	const row = supply(page, "250 mL");
+	await expect(row).toContainText("None in use · 3 stored · 2 refills");
 
-	// Check out → in use (offers check-in + retire), then check back in.
-	await checkOut.click();
-	await expect(page.getByRole("button", { name: "Check in" })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Retire" })).toBeVisible();
-	await page.getByRole("button", { name: "Check in" }).click();
-	await expect(page.getByRole("button", { name: "Check out" })).toBeVisible();
+	// Nothing in use yet, so there's nothing to refill.
+	await expect(row.getByRole("button", { name: "Refill" })).toHaveCount(0);
+	await row.getByRole("button", { name: "Start one" }).click();
 
-	// Check out again, then retire — the unit is gone and no actions remain.
-	await page.getByRole("button", { name: "Check out" }).click();
-	await page.getByRole("button", { name: "Retire" }).click();
-	await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
-	await expect(page.getByRole("button", { name: "Check in" })).toHaveCount(0);
+	// Refill leads, with Finished beside it; refilling uses a pouch, not a bottle.
+	await row.getByRole("button", { name: "Refill" }).click();
+	await expect(page.getByText("Refilled Shampoo")).toBeVisible();
+	await expect(row).toContainText("1 in use · 2 stored · 1 refill");
+	await expect(row.getByRole("button", { name: "Finished" })).toBeVisible();
+
+	await page.goto("/inventory/history");
+	await expect(page.getByTestId("history-line").filter({ hasText: "Refilled from a refill pouch · 500 mL" })).toBeVisible();
 });
 
-test("launderables — wash then mark dirty cycles the towel", async ({ page }) => {
-	await page.goto("/bathroom/launderables");
+test("laundry — wash then mark dirty cycles the towel", async ({ page }) => {
+	await page.goto("/inventory/laundry");
 
 	const wash = page.getByRole("button", { name: "Wash" });
 	const markDirty = page.getByRole("button", { name: "Mark dirty" });
@@ -84,16 +158,18 @@ test("launderables — wash then mark dirty cycles the towel", async ({ page }) 
 	await expect(wash).toBeEnabled();
 });
 
-test("launderables — mark multiple units dirty at once", async ({ page }) => {
-	await page.goto("/bathroom/launderables");
+test("laundry — mark multiple units dirty at once", async ({ page }) => {
+	await page.goto("/inventory/laundry");
 
-	const buy = page.getByRole("button", { name: "Buy", exact: true });
 	const markDirty = page.getByRole("button", { name: "Mark dirty" });
 	const howMany = page.getByLabel("How many to mark dirty");
 
-	// Buy two clean towels; the dirty-able max reflects both once they land.
-	await buy.click();
-	await buy.click();
+	// Buy two clean towels; the place starts where the towel already is.
+	await page.getByRole("button", { name: "Buy", exact: true }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "2", exact: true }).click();
+	await dialog.getByRole("button", { name: /Add 2 to stock/ }).click();
+	await expect(dialog).not.toBeVisible();
 	await expect(howMany).toHaveAttribute("max", "2");
 
 	// Mark both dirty in a single action → nothing clean left to dirty.
@@ -102,26 +178,29 @@ test("launderables — mark multiple units dirty at once", async ({ page }) => {
 	await expect(markDirty).toBeDisabled();
 });
 
-test("appliances — Remove drops one on-hand unit", async ({ page }) => {
-	await page.goto("/bathroom/appliances");
-	// Toothbrush starts with nothing owned, so Remove is disabled.
+test("laundry — Remove drops one on-hand towel", async ({ page }) => {
+	await page.goto("/inventory/laundry");
 	const remove = page.getByRole("button", { name: "Remove one" });
-	await expect(remove).toBeDisabled();
-
-	// Buy one → Remove enables; click it → back to none owned (Remove disabled).
-	await page.getByRole("button", { name: "Buy", exact: true }).click();
 	await expect(remove).toBeEnabled();
+
+	// The one seeded towel goes, and with none left Remove disables.
 	await remove.click();
 	await expect(remove).toBeDisabled();
 });
 
 test("catalog is add-only and the dialog adapts to the chosen nature", async ({ page }) => {
-	await page.goto("/bathroom/catalog");
+	await page.goto("/bathroom");
 
 	// The Catalog tab defines products — it must NOT show stock steppers/actions.
 	await expect(page.getByTestId("bathroom-product-card").first()).toBeVisible();
 	await expect(page.getByRole("button", { name: /Use one/ })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
+
+	// The editor says how much there is, and leads to Inventory to change it.
+	await page.getByTestId("bathroom-product-card").filter({ hasText: "Shampoo" }).first().click();
+	await expect(page.getByRole("dialog").getByTestId("stock-line")).toContainText("3 stored");
+	await expect(page.getByRole("dialog").getByRole("link", { name: /Manage in Inventory/ })).toHaveAttribute("href", "/inventory");
+	await page.keyboard.press("Escape");
 
 	await page.getByRole("button", { name: "Add product" }).first().click();
 	const dialog = page.getByRole("dialog");

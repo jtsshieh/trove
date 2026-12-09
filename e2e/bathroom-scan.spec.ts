@@ -40,7 +40,7 @@ async function stubPipeline(page: Page): Promise<void> {
 }
 
 async function gotoBathroom(page: Page): Promise<void> {
-	await page.goto("/bathroom/catalog");
+	await page.goto("/bathroom");
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 

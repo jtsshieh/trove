@@ -56,7 +56,7 @@ async function pickOption(page: Page, name: string): Promise<void> {
 
 test("containers bulk add — continue → run → fill → create persists each container", async ({ page }) => {
 	await stubPipeline(page);
-	await page.goto("/closet/packing-gear/containers");
+	await page.goto("/gear/containers");
 
 	await page.getByTestId("container-bulk-add-trigger").click();
 	const dialog = page.getByTestId("container-bulk-add-dialog");
@@ -100,7 +100,7 @@ test("containers bulk add — continue → run → fill → create persists each
 
 test("luggage bulk add — continue → run → fill → create persists each bag", async ({ page }) => {
 	await stubPipeline(page);
-	await page.goto("/closet/packing-gear/luggage");
+	await page.goto("/gear/luggage");
 
 	await page.getByTestId("luggage-bulk-add-trigger").click();
 	const dialog = page.getByTestId("luggage-bulk-add-dialog");

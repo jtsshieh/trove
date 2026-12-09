@@ -37,6 +37,8 @@ async function visit(page: Page, path: string): Promise<void> {
 }
 
 test("every main route renders without errors", async ({ page }) => {
+	// ~30 pages, each compiled on first visit by the dev server: well past the default 30s.
+	test.setTimeout(180_000);
 	const errors = trackErrors(page);
 	const routes = [
 		"/trips",
@@ -45,11 +47,29 @@ test("every main route renders without errors", async ({ page }) => {
 		"/closet/clothing",
 		"/closet/clothing/brands",
 		"/closet/outfits",
-		"/closet/packing-gear/containers",
-		"/closet/packing-gear/luggage",
+		"/gear/containers",
+		"/gear/luggage",
 		"/bathroom",
+		"/bathroom/skincare",
+		"/bathroom/oral-care",
+		"/bathroom/hair-body",
+		"/bathroom/shaving",
+		"/bathroom/eye-care",
+		"/bathroom/other",
+		"/inventory",
+		"/inventory/stock",
+		"/inventory/laundry",
+		"/inventory/out",
+		"/inventory/history",
 		"/electronics",
+		"/home",
+		"/home/kitchen",
+		"/home/appliances",
+		"/home/decor",
+		"/home/tools",
 		"/documents",
+		"/orders",
+		"/orders/gaps",
 	];
 	for (const route of routes) {
 		errors.push(`\n----- ${route} -----`);
@@ -79,8 +99,14 @@ test("every trip-viewer route renders without errors", async ({ page }) => {
 	expect(meaningful, `\n${meaningful.join("\n")}\n`).toEqual([]);
 });
 
-test("packing-gear index redirects into a sub-tab", async ({ page }) => {
+test("old packing-gear links land on Gear's luggage tab", async ({ page }) => {
 	await page.goto("/closet/packing-gear");
 	await page.waitForLoadState("networkidle").catch(() => {});
-	await expect(page).toHaveURL(/\/closet\/packing-gear\/(containers|luggage)/);
+	await expect(page).toHaveURL(/\/gear\/luggage/);
+});
+
+test("old furniture links land in Home", async ({ page }) => {
+	await page.goto("/furniture");
+	await page.waitForLoadState("networkidle").catch(() => {});
+	await expect(page).toHaveURL(/\/home$/);
 });

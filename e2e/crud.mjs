@@ -142,7 +142,7 @@ try {
 	await login();
 
 	await entity("luggage", {
-		url: `${BASE}/closet/packing-gear/luggage`,
+		url: `${BASE}/gear/luggage`,
 		addName: "Add Luggage",
 		placeholder: "Enter a name for this piece of luggage",
 		value: `E2E Luggage ${SUFFIX}`,
@@ -157,7 +157,7 @@ try {
 	});
 
 	await entity("container", {
-		url: `${BASE}/closet/packing-gear/containers`,
+		url: `${BASE}/gear/containers`,
 		addName: "Add Container",
 		placeholder: "Enter a name for this container",
 		value: `E2E Container ${SUFFIX}`,

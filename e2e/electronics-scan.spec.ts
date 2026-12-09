@@ -87,12 +87,9 @@ test("electronics bulk add — continue → run → fill kind + name → create 
 	await dialog.getByTestId("bulk-create-all").click();
 	await expect(dialog).not.toBeVisible({ timeout: 15000 });
 
-	// Both items now live in the catalog and survive a reload.
-	await page.reload();
-	await page.waitForLoadState("networkidle").catch(() => {});
-
-	const buds = page.getByTestId("electronic-card").filter({ hasText: "Pixel Buds X1" });
-	const brick = page.getByTestId("electronic-card").filter({ hasText: "Anker Brick X2" });
-	await expect(buds).toBeVisible();
-	await expect(brick).toBeVisible();
+	// Both items now live in the catalog, each on its kind's tab, and survive a reload.
+	await page.goto("/electronics/accessories");
+	await expect(page.getByTestId("electronic-card").filter({ hasText: "Pixel Buds X1" }).first()).toBeVisible();
+	await page.goto("/electronics/charging");
+	await expect(page.getByTestId("electronic-card").filter({ hasText: "Anker Brick X2" }).first()).toBeVisible();
 });

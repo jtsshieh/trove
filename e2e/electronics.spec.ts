@@ -14,6 +14,8 @@ test("electronics shows the seeded device + cable", async ({ page }) => {
 	await expect(page.getByRole("heading", { name: "Electronics", exact: true })).toBeVisible();
 	await expect(page.getByTestId("electronic-card").first()).toBeVisible();
 	await expect(page.getByText("iPad").first()).toBeVisible();
+	// A cable lives on the Charging tab.
+	await page.goto("/electronics/charging");
 	await expect(page.getByText("Phone Charger").first()).toBeVisible();
 });
 
@@ -29,7 +31,8 @@ test("electronics — add an item with a kind persists", async ({ page }) => {
 	await dialog.getByRole("button", { name: "Add item" }).click();
 	await expect(dialog).not.toBeVisible();
 
-	await page.reload();
+	// A power bank lives on the Charging tab.
+	await page.goto("/electronics/charging");
 	await expect(page.getByTestId("electronic-card").filter({ hasText: "Anker Battery" }).first()).toBeVisible();
 });
 

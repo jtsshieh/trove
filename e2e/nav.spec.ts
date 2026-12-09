@@ -41,7 +41,7 @@ test("header — the app name opens the app switcher", async ({ page }) => {
 	await page.goto("/closet/clothing");
 	await page.getByRole("button", { name: "Closet: switch app" }).click();
 
-	await expect(page.getByText("Inventory", { exact: true })).toBeVisible();
+	await expect(page.getByRole("link", { name: /^Inventory/ })).toBeVisible();
 	await page.getByRole("link", { name: /^Electronics/ }).click();
 	await expect(page).toHaveURL(/\/electronics/);
 });

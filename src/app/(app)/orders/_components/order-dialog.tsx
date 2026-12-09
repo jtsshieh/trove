@@ -207,7 +207,7 @@ function OrderLineRow({ line }: { line: OrderLine }) {
 					<Thumb content={tile} className="size-14 rounded-xl" />
 					<span className="flex min-w-0 flex-1 flex-col">
 						<span className="text-label truncate font-semibold group-hover:underline">{name}</span>
-						<span className="text-meta text-muted-foreground truncate">{variant ?? tile.subtitle}</span>
+						<span className="text-meta text-muted-foreground truncate">{variant && name.includes(variant) ? tile.subtitle : (variant ?? tile.subtitle)}</span>
 						<span className="text-meta text-muted-foreground mt-0.5 flex items-center gap-1.5">
 							<AppChip app={app} className="size-4 rounded-[5px]" />
 							{app.name}

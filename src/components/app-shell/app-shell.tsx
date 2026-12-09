@@ -45,6 +45,7 @@ export function AppShell({
 	children,
 	contentClassName,
 	fill = false,
+	desktopFillPaths,
 }: {
 	appId: string;
 	sections?: AppSection[];
@@ -65,7 +66,15 @@ export function AppShell({
 	 * the frosted header still blurs what scrolls under it.
 	 */
 	fill?: boolean;
+	/**
+	 * Pages that fill the screen on a desktop only, so their side-by-side panes
+	 * can scroll on their own (the Inventory board's places and items). On a
+	 * phone they stack and the page scrolls as a whole.
+	 */
+	desktopFillPaths?: readonly string[];
 }) {
+	const pathname = usePathname();
+	const desktopFill = !fill && !!desktopFillPaths?.includes(pathname);
 	const app = getApp(appId);
 	const [metaEl, setMetaEl] = useState<HTMLElement | null>(null);
 	const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
@@ -74,7 +83,10 @@ export function AppShell({
 	return (
 		<HeaderSlotsContext value={slots}>
 			{app && <style>{accentRootCss(app.accent)}</style>}
-			<div className={cn("flex w-full flex-col", fill ? "h-svh overflow-hidden" : "min-h-svh")} style={app ? accentStyle(app.accent) : undefined}>
+			<div
+				className={cn("flex w-full flex-col", fill ? "h-svh overflow-hidden" : "min-h-svh", desktopFill && "lg:h-svh lg:overflow-hidden")}
+				style={app ? accentStyle(app.accent) : undefined}
+			>
 				<header data-tone={tone} className="app-header glass-bar sticky top-0 z-[var(--z-sticky)] shrink-0">
 					<div className="flex h-13 items-center gap-2 px-4 sm:px-5">
 						{app ? (
@@ -103,7 +115,7 @@ export function AppShell({
 						/>
 					</div>
 				</header>
-				<div className={contentClassName ?? "app-canvas flex flex-1 p-4 sm:p-8"}>{children}</div>
+				<div className={contentClassName ?? cn("app-canvas flex flex-1 p-4 sm:p-8", desktopFill && "lg:min-h-0 lg:pb-0")}>{children}</div>
 			</div>
 		</HeaderSlotsContext>
 	);

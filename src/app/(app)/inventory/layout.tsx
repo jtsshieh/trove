@@ -12,6 +12,8 @@ export default async function InventoryLayout({ children }: PropsWithChildren) {
 			appId="inventory"
 			username={user.username}
 			isAdmin={isAdmin(user)}
+			// The board's place list and items scroll on their own, side by side.
+			desktopFillPaths={["/inventory"]}
 			sections={[
 				{ name: "Board", href: "/inventory", icon: <MapPin className="size-4" /> },
 				{ name: "Stock", href: "/inventory/stock", icon: <SprayCan className="size-4" /> },

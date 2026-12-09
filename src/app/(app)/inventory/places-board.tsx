@@ -257,11 +257,13 @@ export function PlacesBoard() {
 
 	return (
 		<DragBoard onDragStart={onDragStart} onDragEnd={onDragEnd}>
-			<div className="flex flex-col gap-5 pb-24 lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+			{/* On a desktop the place list and the items each scroll on their own, so a drag
+			    can travel the long list of items while the places stay in reach. */}
+			<div className="flex flex-col gap-5 pb-24 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-10 lg:pb-0">
 				<HeaderMeta>{things(counts.total)}</HeaderMeta>
 				<ItemPlacesDialog entry={openEntry} places={places} open={dialogOpen} onOpenChange={setDialogOpen} />
 
-				<aside className="hidden lg:sticky lg:top-28 lg:block">
+				<aside className="hidden lg:-mx-2 lg:block lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-8">
 					<PlaceRail places={places} paths={paths} counts={counts} view={view} onView={setView} draggingPlace={draggingPlace} />
 				</aside>
 				<div className="flex items-start gap-2 lg:hidden">
@@ -292,7 +294,7 @@ export function PlacesBoard() {
 					</Dialog>
 				</div>
 
-				<section aria-labelledby="board-view-title" className="flex min-w-0 flex-col gap-4">
+				<section aria-labelledby="board-view-title" className="flex min-w-0 flex-col gap-4 lg:-mx-2 lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-24">
 					<ViewHeading view={view} paths={paths} counts={counts} onView={setView} />
 
 					{(rows.length + allSupplies.length > 0 || spotsOfView.length > 0) && (

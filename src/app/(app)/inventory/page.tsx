@@ -11,8 +11,8 @@ import { PlacesHeader } from "./places-header";
 
 export default function PlacesPage() {
 	return (
-		<div className="flex w-full flex-1 justify-center">
-			<div className="flex w-full max-w-screen-2xl flex-1 flex-col">
+		<div className="flex w-full flex-1 justify-center lg:min-h-0">
+			<div className="flex w-full max-w-screen-2xl flex-1 flex-col lg:min-h-0">
 				<PlacesData />
 			</div>
 		</div>

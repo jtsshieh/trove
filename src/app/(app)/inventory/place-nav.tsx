@@ -115,8 +115,9 @@ export function PlaceRail({
 
 	return (
 		<nav ref={setNav} aria-label="Places" {...hover.handlers} className="relative flex flex-col gap-0.5">
-			<Glider state={hoverBox} className="bg-brand/[0.07] rounded-[10px]" />
-			<Glider state={pill} className="pill rounded-[10px]" />
+			{/* Mid-drag the highlights would stay behind at the dragged place's old spot. */}
+			<Glider state={draggingPlace ? NO_GLIDE : hoverBox} className="bg-brand/[0.07] rounded-[10px]" />
+			<Glider state={draggingPlace ? NO_GLIDE : pill} className="pill rounded-[10px]" />
 			{shown.map((p) => {
 				const c = counts.at.get(p.id);
 				const place = byId.get(p.id);
@@ -165,7 +166,9 @@ export function PlaceRail({
 				<button
 					type="button"
 					onClick={() => setAdding({ parentId: null })}
-					className="text-label text-muted-foreground hover:text-foreground flex min-h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-left outline-none focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4"
+					// Its icon lines up with the places', past the fold arrows' gutter.
+					style={{ paddingLeft: `${10 + TREE_GUTTER}px` }}
+					className="text-label text-muted-foreground hover:text-foreground flex min-h-9 items-center gap-2.5 rounded-[10px] pr-2.5 text-left outline-none focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-4"
 				>
 					<Plus />
 					New place
@@ -177,6 +180,7 @@ export function PlaceRail({
 				onClick={() => onView({ kind: "unplaced" })}
 				icon={<CircleDashed />}
 				label="Not placed"
+				gutter
 				count={counts.unplaced}
 				attention={counts.unplaced > 0}
 			/>
@@ -210,7 +214,7 @@ function PlaceGap({ before }: { before: PlacePath }) {
 		<DropZone zone={gapZone(before.id)} accepts={TOP_ACCEPTS} className="group/gap absolute inset-x-0 -top-1.5 z-10 h-2.5">
 			<span
 				aria-hidden
-				style={{ marginLeft: `${before.depth * 16 + 10}px` }}
+				style={{ marginLeft: `${before.depth * 16 + 10 + TREE_GUTTER}px` }}
 				className="bg-brand absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 rounded-full opacity-0 transition-opacity group-data-drop-target/gap:opacity-100"
 			/>
 		</DropZone>
@@ -260,7 +264,8 @@ function PlaceNode({
 						ref={ref}
 						data-testid="place-node"
 						data-name={path.name}
-						className={cn("group/node relative", isDragging && "z-50 rounded-[10px] bg-card shadow-[var(--shadow-card-hover)]")}
+						// dnd-kit leaves a copy of the dragged row at its old spot, lifted card and all; hide it.
+						className={cn("group/node relative data-dnd-placeholder:invisible", isDragging && "z-50 rounded-[10px] bg-card shadow-[var(--shadow-card-hover)]")}
 					>
 						<NavItem
 							ref={handleRef}
@@ -270,6 +275,7 @@ function PlaceNode({
 							label={path.name}
 							count={count}
 							indent={path.depth}
+							gutter
 							sub={sub}
 							hideCount
 						/>
@@ -279,7 +285,7 @@ function PlaceNode({
 								aria-label={folder === "open" ? `Fold ${path.name}` : `Unfold ${path.name}`}
 								aria-expanded={folder === "open"}
 								onClick={onFold}
-								style={{ left: `${path.depth * 16 - 8}px` }}
+								style={{ left: `${path.depth * 16 + 4}px` }}
 								className="text-muted-foreground hover:text-foreground absolute top-1/2 z-10 grid size-5 -translate-y-1/2 place-items-center rounded outline-none focus-visible:shadow-[var(--focus-ring)] [&_svg]:size-3.5"
 							>
 								<ChevronRight className={cn("transition-transform duration-(--dur-fast)", folder === "open" && "rotate-90")} />
@@ -360,7 +366,7 @@ function RenameInput({ path, onDone }: { path: PlacePath; onDone: () => void }) 
 		onDone();
 	};
 	return (
-		<div style={{ paddingLeft: `${4 + path.depth * 16}px` }} className="py-0.5 pr-1">
+		<div style={{ paddingLeft: `${4 + path.depth * 16 + TREE_GUTTER}px` }} className="py-0.5 pr-1">
 			<Input
 				autoFocus
 				aria-label={`Rename ${path.name}`}
@@ -393,7 +399,7 @@ function NewPlaceInput({ parentId, depth, onDone }: { parentId: string | null; d
 		}
 	};
 	return (
-		<form onSubmit={submit} style={{ paddingLeft: `${4 + depth * 16}px` }} className="py-0.5 pr-1">
+		<form onSubmit={submit} style={{ paddingLeft: `${4 + depth * 16 + TREE_GUTTER}px` }} className="py-0.5 pr-1">
 			<Input
 				autoFocus
 				aria-label={parentId ? "New spot" : "New place"}
@@ -517,6 +523,12 @@ function DeletePlaceForm({
 /** The Select value for "Not placed". */
 const NOWHERE = "__nowhere";
 
+/** A highlight with nothing to cover: it fades out. */
+const NO_GLIDE = { box: null, appearing: false };
+
+/** Room on a tree row's left for its fold arrow. */
+const TREE_GUTTER = 18;
+
 function NavItem({
 	ref,
 	current,
@@ -525,6 +537,7 @@ function NavItem({
 	label,
 	count,
 	indent = 0,
+	gutter = false,
 	sub,
 	attention,
 	hideCount,
@@ -536,6 +549,8 @@ function NavItem({
 	label: string;
 	count: number;
 	indent?: number;
+	/** A tree row keeps room on its left for the fold arrow, so the arrow sits inside the row. */
+	gutter?: boolean;
 	sub?: string;
 	attention?: boolean;
 	/** The tree draws its own count, so it can make way for the menu. */
@@ -548,7 +563,7 @@ function NavItem({
 			data-nav-item
 			aria-current={current}
 			onClick={onClick}
-			style={{ paddingLeft: `${10 + indent * 16}px` }}
+			style={{ paddingLeft: `${10 + indent * 16 + (gutter ? TREE_GUTTER : 0)}px` }}
 			className={cn(
 				"group relative flex min-h-9 w-full items-center gap-2.5 rounded-[10px] py-1.5 pr-9 text-left outline-none focus-visible:shadow-[var(--focus-ring)]",
 				"[&_svg]:size-4 [&_svg]:shrink-0",

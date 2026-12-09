@@ -1,232 +1,385 @@
 "use client";
 
-import { PackagePlus } from "lucide-react";
-import Link from "next/link";
-import { Fragment, useState } from "react";
+import { CircleCheck, PackagePlus } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import type { Route } from "next";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Button } from "@/components/ui/button";
-import { Segmented } from "@/components/segmented";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useVolumeUnit } from "@/components/volume-unit";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
-import { generateBathroomName } from "@/lib/generate-bathroom-name";
-import { usePlacePaths } from "@/lib/places";
+import { PlaceIcon } from "@/lib/place-icons";
+import type { PlacePath } from "@/lib/place-paths";
+import { usePlacePaths, usePlaces } from "@/lib/places";
 import { cn } from "@/lib/utils";
 
-import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
-import { ShelfEmpty, levelText, shelfLevel, stockLevel, variantName, type StockLevel } from "@/app/(app)/bathroom/_components/stock-ui";
+import type { BathroomProductWithVariants } from "@/app/(app)/bathroom/_data/api";
+import { ShelfEmpty, variantName } from "@/app/(app)/bathroom/_components/stock-ui";
 
 import { AddInBathroom } from "../_components/add-in-bathroom";
-import { BuyUnits } from "../_components/buy-units";
-import { usePlaceCounts } from "../_components/unit-places";
+import { BuyForm } from "../_components/buy-units";
 import { supplyDetail } from "../board-model";
 import { Thumb } from "../place-row";
+import { locationStock, type LocationStock, type StockEntry } from "./stock-model";
 
-type Show = "all" | "restock";
-
-interface Section {
-	key: string;
-	level: StockLevel;
-	title: string;
-}
-
-/** What a place filter shows: everywhere, or one top-level place and its spots. */
-const EVERYWHERE = "";
+const EASE = [0.23, 1, 0.32, 1] as const;
 
 /**
- * What to buy. Every consumable size, the ones that are out first, then the ones
- * running low, with where each one is (every place named, Home too) and Buy.
- * Pick a place to see it from there: what's out everywhere apart from what's only
- * run out there (and could come over from another place), then what's low there.
- * Using them up happens on the board, under the place that holds them; each
- * place here links there.
+ * What to buy, location by location. Each location (Home, the Dorm) is a column
+ * under its own icon: what to buy there first (out, or down to the last one),
+ * each with its units drawn and Buy, then everything stocked as a dense shelf.
+ * Rooms come from each supply's home and stay a caption. Buying one moves it
+ * from To buy onto the shelf in place, so the change is seen, not read.
  */
 export function StockList({ products }: { products: BathroomProductWithVariants[] }) {
 	const paths = usePlacePaths() ?? [];
-	const [placeId, setPlaceId] = useState(EVERYWHERE);
-	const [show, setShow] = useState<Show>("all");
+	const places = usePlaces();
 
 	if (products.length === 0) return <ShelfEmpty nature="Consumable" title="No consumables yet" action={<AddInBathroom />} />;
 
-	const scope = placeId ? new Set(paths.filter((p) => p.chain.includes(placeId)).map((p) => p.id)) : null;
-	const placeName = paths.find((p) => p.id === placeId)?.name ?? "";
-	const inScope = (v: BathroomVariantWithStock) => Object.entries(v.stock.byPlace).filter(([id]) => scope?.has(id));
-	/** On the shelf at the chosen place: open and stored, the product's refills there too. */
-	const levelHere = (product: BathroomProductWithVariants, variant: BathroomVariantWithStock) => {
-		const refills = product.variants.filter((v) => v.isRefill).reduce((n, v) => n + inScope(v).reduce((m, [, s]) => m + s.inStock, 0), 0);
-		return stockLevel(inScope(variant).reduce((n, [, s]) => n + s.inStock + s.open, 0) + refills);
-	};
-	/** Kept at the chosen place, or used up there with none left. */
-	const keptHere = (v: BathroomVariantWithStock) => inScope(v).length > 0 || v.stock.ranOutAt.some((id) => scope?.has(id));
+	const locations = paths
+		.filter((p) => p.depth === 0)
+		.map((location) => locationStock(products, location, paths, places))
+		.filter((l) => l.rooms.length > 0);
+	if (locations.length === 0) return <p className="text-meta text-muted-foreground px-1">No supplies are kept anywhere yet.</p>;
 
-	// A refill shares its bottle's level: it's bought for the bottle.
-	const lines = products.flatMap((product) => {
-		const bottle = product.variants.find((v) => !v.isRefill);
-		return product.variants.flatMap((variant) => {
-			const levelOf = (v: BathroomVariantWithStock) => (scope ? levelHere(product, v) : (shelfLevel(product, v) ?? "out"));
-			const target = variant.isRefill ? bottle : variant;
-			if (scope && !(keptHere(variant) || (variant.isRefill && bottle && keptHere(bottle)))) return [];
-			const level = target ? levelOf(target) : "out";
-			// From a place, "out" splits: none anywhere, or none here but some elsewhere.
-			const everywhere = target ? shelfLevel(product, target) === "out" : true;
-			const section = level === "out" && scope && !everywhere ? "out-here" : level;
-			return [{ product, variant, level, section }];
-		});
-	});
-
-	const sections: Section[] = scope
-		? [
-				{ key: "out", level: "out", title: "Out everywhere" },
-				{ key: "out-here", level: "out", title: `Out at ${placeName}` },
-				{ key: "low", level: "low", title: `Running low at ${placeName}` },
-				{ key: "in", level: "in", title: `Stocked at ${placeName}` },
-			]
-		: [
-				{ key: "out", level: "out", title: "Out" },
-				{ key: "low", level: "low", title: "Running low" },
-				{ key: "in", level: "in", title: "Stocked" },
-			];
-	const count = (level: StockLevel) => lines.filter((l) => l.level === level && !l.variant.isRefill).length;
-	// Places that hold consumables, top-level ones only: a spot is part of its place.
-	const tops = paths.filter(
-		(p) =>
-			p.depth === 0 &&
-			products.some((pr) =>
-				pr.variants.some(
-					(v) =>
-						Object.keys(v.stock.byPlace).some((id) => paths.find((x) => x.id === id)?.topId === p.id) ||
-						v.stock.ranOutAt.some((id) => paths.find((x) => x.id === id)?.topId === p.id),
-				),
-			),
-	);
-	const shown = sections.filter((s) => show === "all" || s.level !== "in");
+	const out = locations.reduce((n, l) => n + l.counts.out, 0);
+	const last = locations.reduce((n, l) => n + l.counts.last, 0);
 
 	return (
 		<>
-			{(count("out") > 0 || count("low") > 0) && (
-				<HeaderMeta>{[count("out") && `${count("out")} out`, count("low") && `${count("low")} running low`].filter(Boolean).join(" · ")}</HeaderMeta>
-			)}
-			<div className="mb-5 flex flex-wrap items-center gap-2">
-				{tops.length > 0 && (
-					<Segmented
-						label="Place"
-						value={placeId}
-						onValueChange={setPlaceId}
-						options={[{ value: EVERYWHERE, label: "Everywhere" }, ...tops.map((p) => ({ value: p.id, label: p.name }))]}
-					/>
-				)}
-				<Segmented<Show>
-					label="Show"
-					value={show}
-					onValueChange={setShow}
-					options={[
-						{ value: "all", label: "All" },
-						{ value: "restock", label: "Needs restock" },
-					]}
-				/>
-			</div>
-			<div className="flex flex-col gap-7 pb-16">
-				{shown.map(({ key, level, title }) => {
-					const here = lines.filter((l) => l.section === key);
-					if (here.length === 0) return null;
-					const id = `stock-${key}`;
-					return (
-						<section key={key} aria-labelledby={id} data-testid={`stock-${key}`}>
-							<div className="mb-2 flex min-h-7 items-center gap-2 px-1">
-								<h2 id={id} className={cn("text-heading", level !== "in" && levelText(level))}>
-									{title}
-								</h2>
-								<span className="text-meta text-muted-foreground tabular-nums">{here.length}</span>
-							</div>
-							<ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-2">
-								{here.map(({ product, variant, level }, i) => (
-									<StockLine key={variant.id} product={product} variant={variant} level={level} placeId={placeId || null} index={i} />
-								))}
-							</ul>
-						</section>
-					);
-				})}
-				{shown.every(({ key }) => !lines.some((l) => l.section === key)) && (
-					<p className="text-meta text-muted-foreground px-1">{show === "restock" ? "Nothing needs restocking here." : "No consumables kept here."}</p>
-				)}
-			</div>
+			{(out > 0 || last > 0) && <HeaderMeta>{[out && `${out} out`, last && `${last} on the last one`].filter(Boolean).join(" · ")}</HeaderMeta>}
+			<LocationSwitch locations={locations} paths={paths} />
 		</>
 	);
 }
 
-function StockLine({
-	product,
-	variant,
-	level,
-	placeId,
-	index,
-}: {
-	product: BathroomProductWithVariants;
-	variant: BathroomVariantWithStock;
-	level: StockLevel;
-	/** The place the list is filtered to: Buy defaults there. */
-	placeId: string | null;
-	index: number;
-}) {
-	const volumeUnit = useVolumeUnit();
-	const { label, volume } = variantName(variant, product.sizeUnit ?? volumeUnit);
-	const places = usePlaceCounts(variant);
-	const content = bathroomTileContent(product);
-	const title = product.line || product.name;
-	const detail = supplyDetail(product, label, volume);
+/**
+ * The locations as tabs, each its icon, name and how many need buying there; the
+ * chosen one's stock below, sliding in from the side it was picked toward.
+ */
+function LocationSwitch({ locations, paths }: { locations: LocationStock[]; paths: PlacePath[] }) {
+	const router = useRouter();
+	const pathname = usePathname();
+	const params = useSearchParams();
+	const reduce = useReducedMotion();
+	const chosen = locations.find((l) => l.location.id === params.get("at")) ?? locations[0];
+	const index = locations.indexOf(chosen);
+	// Which way the pick moved, so the next location slides in from that side.
+	const [shown, setShown] = useState({ index, direction: 0 });
+	if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
+	const direction = shown.index !== index ? (index > shown.index ? 1 : -1) : shown.direction;
+
+	function choose(id: string) {
+		const next = new URLSearchParams(params);
+		next.set("at", id);
+		router.replace(`${pathname}?${next}` as Route, { scroll: false });
+	}
 
 	return (
-		<li
-			data-testid="stock-line"
-			style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}
-			className="raised animate-rise flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl py-2 pr-2 pl-2.5"
-		>
-			<Thumb content={content} />
-			<div className="flex min-w-0 flex-1 flex-col">
-				<p className="text-label truncate font-semibold" title={content.label}>
-					{title}
-					{detail && <span className="text-muted-foreground font-normal"> · {detail}</span>}
-				</p>
-				<p className="text-meta text-muted-foreground flex flex-wrap gap-x-1 tabular-nums">
-					{places.length === 0 ? (
-						<span>{shelfLevel(product, variant) === "out" || variant.isRefill ? "None anywhere" : "None on hand"}</span>
-					) : (
-						places.map((place, i) => (
-							<Fragment key={place.key}>
-								{i > 0 && <span aria-hidden>·</span>}
-								<PlaceCount place={place} refill={variant.isRefill} />
-							</Fragment>
-						))
-					)}
-				</p>
+		<LayoutGroup>
+			<div role="tablist" aria-label="Location" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 py-1">
+				{locations.map(({ location, counts }) => {
+					const current = location.id === chosen.location.id;
+					const needs = counts.out + counts.last;
+					return (
+						<button
+							key={location.id}
+							type="button"
+							role="tab"
+							aria-selected={current}
+							data-testid="stock-tab"
+							onClick={() => choose(location.id)}
+							className={cn(
+								"relative flex shrink-0 items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 outline-none focus-visible:shadow-[var(--focus-ring)]",
+								!current && "hover:bg-foreground/[0.04]",
+							)}
+						>
+							{current && (
+								<motion.span
+									layoutId="stock-tab"
+									transition={{ duration: reduce ? 0 : 0.45, ease: EASE }}
+									className="bg-card absolute inset-0 rounded-full shadow-[0_1px_2px_rgb(0_0_0/0.06),0_4px_14px_-6px_rgb(0_0_0/0.18),0_0_0_0.5px_rgb(0_0_0/0.06)]"
+								/>
+							)}
+							<span
+								className={cn(
+									"relative grid size-8 place-items-center rounded-full transition-colors duration-300 [&_svg]:size-4",
+									current ? "bg-brand text-white" : "bg-brand/10 text-brand",
+								)}
+							>
+								<PlaceIcon place={location} />
+							</span>
+							<span className={cn("text-label relative font-semibold transition-colors", current ? "text-foreground" : "text-muted-foreground")}>
+								{location.name}
+							</span>
+							{needs > 0 && (
+								<span
+									className={cn(
+										"relative rounded-full px-1.5 text-[11px] leading-[18px] font-semibold tabular-nums",
+										counts.out ? "bg-destructive/12 text-destructive" : "bg-[oklch(0.94_0.06_80)] text-[oklch(0.48_0.12_60)]",
+									)}
+									aria-label={`${needs} to buy`}
+								>
+									{needs}
+								</span>
+							)}
+						</button>
+					);
+				})}
 			</div>
-			<BuyUnits
-				variant={variant}
-				name={[generateBathroomName(product), detail].filter(Boolean).join(" · ")}
-				placeId={placeId ?? undefined}
-				trigger={<Button size="sm" variant={level === "out" ? "default" : "outline"} aria-label={`Buy ${title}${detail ? ` · ${detail}` : ""}`} />}
-			>
-				<PackagePlus />
-				Buy
-			</BuyUnits>
-		</li>
+			<AnimatePresence mode="popLayout" initial={false} custom={direction}>
+				<motion.div
+					key={chosen.location.id}
+					role="tabpanel"
+					aria-label={chosen.location.name}
+					custom={direction}
+					variants={{
+						enter: (d: number) => ({ opacity: 0, x: reduce ? 0 : d * 28, filter: reduce ? "none" : "blur(4px)" }),
+						center: { opacity: 1, x: 0, filter: "blur(0px)" },
+						exit: (d: number) => ({ opacity: 0, x: reduce ? 0 : d * -28, filter: reduce ? "none" : "blur(4px)" }),
+					}}
+					initial="enter"
+					animate="center"
+					exit="exit"
+					transition={{ duration: reduce ? 0 : 0.32, ease: EASE }}
+					className="max-w-5xl pb-16"
+				>
+					<LocationColumn stock={chosen} paths={paths} />
+				</motion.div>
+			</AnimatePresence>
+		</LayoutGroup>
 	);
 }
 
-/** "Dorm 1 in use, 2 stored", the place linking to it on the board. */
-function PlaceCount({ place, refill }: { place: ReturnType<typeof usePlaceCounts>[number]; refill: boolean }) {
-	const { open, inStock, inUse } = place.stock;
-	const parts = [!refill && open > 0 && `${open} in use`, inStock > 0 && `${inStock} stored`, inUse > 0 && `${inUse} on a trip`].filter(Boolean).join(", ");
-	const name = place.key ? (
-		<Link href={`/inventory?place=${place.key}`} className="text-foreground font-medium hover:underline">
-			{place.name}
-		</Link>
-	) : (
-		<span className="text-foreground font-medium">{place.name}</span>
-	);
+function LocationColumn({ stock, paths }: { stock: LocationStock; paths: PlacePath[] }) {
+	const { location, rooms, counts } = stock;
+	const entries = rooms.flatMap((r) => r.entries);
+	const out = entries.filter((e) => e.status === "out");
+	const last = entries.filter((e) => e.status === "last");
+	const stocked = entries.filter((e) => e.status === "stocked");
+	// A line several of its products share ("Toleriane Double Repair") can't tell them apart on a tile.
+	const lines = new Map<string, number>();
+	for (const e of entries) if (e.product.line) lines.set(e.product.line, (lines.get(e.product.line) ?? 0) + 1);
+	const tileName = (e: StockEntry) => (e.product.line && (lines.get(e.product.line) ?? 0) < 2 ? e.product.line : e.product.name);
+	// One room: naming it on every line says nothing.
+	const manyRooms = rooms.length > 1;
+
 	return (
-		<span className="whitespace-nowrap">
-			{name} {parts}
+		<section data-testid="stock-location" data-name={location.name} className="flex flex-col gap-5">
+			<p className="text-meta text-muted-foreground px-1 tabular-nums">
+				{counts.out > 0 && <span className="text-destructive font-medium">{counts.out} out</span>}
+				{counts.out > 0 && counts.last > 0 && " · "}
+				{counts.last > 0 && <span className="font-medium text-[oklch(0.5_0.13_60)]">{counts.last} on the last one</span>}
+				{counts.out + counts.last === 0 && "Everything's stocked"}
+				{counts.out + counts.last > 0 && ` · ${counts.stocked} stocked`}
+			</p>
+
+			{out.length > 0 ? (
+				<ul className="raised grid gap-x-2 rounded-2xl p-1 md:grid-cols-2 2xl:grid-cols-3" aria-label={`Out at ${location.name}`}>
+					{out.map((entry) => (
+						<OutRow key={entry.product.id} entry={entry} location={location} paths={paths} room={manyRooms ? entry.roomId : null} />
+					))}
+				</ul>
+			) : (
+				<p className="text-meta text-muted-foreground flex items-center gap-2 px-1">
+					<CircleCheck className="size-4 text-[oklch(0.55_0.12_155)]" /> Nothing's out here
+				</p>
+			)}
+
+			<Shelf title="On the last one" tone="text-[oklch(0.5_0.13_60)]" entries={last} location={location} paths={paths} name={tileName} />
+			<Shelf title="Stocked" tone="text-muted-foreground" entries={stocked} location={location} paths={paths} name={tileName} />
+		</section>
+	);
+}
+
+/** Shared by both shapes of a supply: its names, and the Buy dialog with its defaults. */
+function useEntry(entry: StockEntry, paths: PlacePath[]) {
+	const volumeUnit = useVolumeUnit();
+	const { product, bottle } = entry;
+	const { label, volume } = variantName(bottle, product.sizeUnit ?? volumeUnit);
+	const nameOf = (id: string | null) => paths.find((p) => p.id === id)?.name ?? "";
+	// Bought ones wait where its spares do; with none in use at its home, one can start there.
+	const room = entry.home?.placeId ?? entry.roomId;
+	const bottleAt = Object.entries(bottle.stock.byPlace).find(([id, s]) => s.open > 0 && paths.find((p) => p.id === id)?.chain.includes(room))?.[0];
+	return {
+		title: product.line || product.name,
+		detail: supplyDetail(product, label, volume),
+		content: bathroomTileContent(product),
+		nameOf,
+		buy: (onDone: () => void) => (
+			<BuyForm
+				variant={bottle}
+				sizes={product.variants}
+				sizeName={(v) => [v.label?.trim() || "Standard", v.capacityMl && `${Math.round(v.capacityMl)} mL`].filter(Boolean).join(" · ")}
+				name={product.line || product.name}
+				placeId={entry.stockId ?? room}
+				startAt={entry.inUse === 0 ? { id: room, name: nameOf(room) } : null}
+				refillAt={bottleAt ? { id: bottleAt, name: nameOf(bottleAt) } : null}
+				title={<DialogTitle>Buy</DialogTitle>}
+				onDone={onDone}
+			/>
+		),
+	};
+}
+
+/** Moving between To buy and the shelf glides rather than jumps. */
+function useMove(id: string) {
+	const reduce = useReducedMotion();
+	return {
+		layoutId: id,
+		layout: !reduce,
+		transition: { layout: { duration: reduce ? 0 : 0.5, ease: EASE } },
+	} as const;
+}
+
+/** A dense grid of supplies at one status, each a tile that buys more. */
+function Shelf({
+	title,
+	tone,
+	entries,
+	location,
+	paths,
+	name,
+}: {
+	title: string;
+	tone: string;
+	entries: StockEntry[];
+	location: PlacePath;
+	paths: PlacePath[];
+	name: (entry: StockEntry) => string;
+}) {
+	if (entries.length === 0) return null;
+	return (
+		<div className="flex flex-col gap-1.5">
+			<h3 className={cn("text-meta px-1 font-medium tabular-nums", tone)}>
+				{title} <span className="text-muted-foreground font-normal">{entries.length}</span>
+			</h3>
+			<ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1.5" aria-label={`${title} at ${location.name}`}>
+				{entries.map((entry) => (
+					<ShelfTile key={entry.product.id} entry={entry} location={location} paths={paths} name={name(entry)} />
+				))}
+			</ul>
+		</div>
+	);
+}
+
+function OutRow({ entry, location, paths, room }: { entry: StockEntry; location: PlacePath; paths: PlacePath[]; room: string | null }) {
+	const [buying, setBuying] = useState(false);
+	const { title, detail, content, nameOf, buy } = useEntry(entry, paths);
+	const roomPath = room ? paths.find((p) => p.id === room) : null;
+
+	return (
+		<motion.li
+			{...useMove(`${location.id}:${entry.product.id}`)}
+			data-testid="stock-line"
+			data-status={entry.status}
+			className="hover:bg-accent/50 flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 transition-colors"
+		>
+			<Thumb content={content} className="opacity-60 grayscale" />
+			<div className="flex min-w-0 flex-1 flex-col">
+				<p className="text-label truncate font-semibold" title={content.label}>
+					{title}
+				</p>
+				<p className="text-meta text-muted-foreground flex min-w-0 items-center gap-1">
+					{roomPath && roomPath.id !== location.id && (
+						<span className="inline-flex shrink-0 items-center gap-1 [&_svg]:size-3">
+							<PlaceIcon place={roomPath} />
+							{roomPath.name}
+							<span aria-hidden>·</span>
+						</span>
+					)}
+					<span className="truncate">{detail}</span>
+				</p>
+			</div>
+			<span className="text-meta text-destructive shrink-0 font-medium">None left</span>
+			<Button
+				size="icon-sm"
+				variant="default"
+				aria-label={`Buy ${title}`}
+				title={entry.stockId ? `Buy · into ${nameOf(entry.stockId)}` : "Buy"}
+				onClick={() => setBuying(true)}
+			>
+				<PackagePlus />
+			</Button>
+			<Dialog open={buying} onOpenChange={setBuying}>
+				<DialogContent className="sm:max-w-xs">{buying && buy(() => setBuying(false))}</DialogContent>
+			</Dialog>
+		</motion.li>
+	);
+}
+
+/** A stocked supply on the shelf: its picture, name and units. Tapping it buys more. */
+function ShelfTile({ entry, location, paths, name }: { entry: StockEntry; location: PlacePath; paths: PlacePath[]; name: string }) {
+	const [buying, setBuying] = useState(false);
+	const { title, content, nameOf, buy } = useEntry(entry, paths);
+	const room = entry.roomId !== location.id ? ` · ${nameOf(entry.roomId)}` : "";
+	const spares = entry.stockId ? ` · spares in ${nameOf(entry.stockId)}` : "";
+	return (
+		<motion.li {...useMove(`${location.id}:${entry.product.id}`)} data-testid="stock-line" data-status={entry.status}>
+			<button
+				type="button"
+				onClick={() => setBuying(true)}
+				aria-label={`Buy ${title}`}
+				title={`${content.label}${room}${spares}`}
+				className="raised group relative flex w-full flex-col items-center gap-1.5 rounded-xl px-1.5 pt-2 pb-1.5 text-center outline-none focus-visible:shadow-[var(--focus-ring)]"
+			>
+				<span
+					aria-hidden
+					className="bg-brand absolute top-1 right-1 grid size-5 scale-75 place-items-center rounded-full text-white opacity-0 transition-[opacity,scale] duration-200 ease-[var(--ease-out)] group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 [&_svg]:size-3"
+				>
+					<PackagePlus />
+				</span>
+				<Thumb content={content} className="transition-transform duration-200 ease-[var(--ease-out)] group-hover:-translate-y-0.5" />
+				<span className="text-meta line-clamp-2 min-h-[2lh] w-full leading-tight font-medium">{name}</span>
+				<UnitMarks entry={entry} />
+			</button>
+			<Dialog open={buying} onOpenChange={setBuying}>
+				<DialogContent className="sm:max-w-xs">{buying && buy(() => setBuying(false))}</DialogContent>
+			</Dialog>
+		</motion.li>
+	);
+}
+
+/**
+ * The units themselves, one mark each: a filled bottle in use, an outlined one
+ * spare, a pouch for a refill. Past eight, the rest is a count.
+ */
+function UnitMarks({ entry }: { entry: StockEntry }) {
+	const marks: ("use" | "spare" | "refill")[] = [
+		...Array<"use">(entry.inUse).fill("use"),
+		...Array<"spare">(entry.spare).fill("spare"),
+		...Array<"refill">(entry.refills).fill("refill"),
+	];
+	const shown = marks.slice(0, 8);
+	const said = [
+		entry.inUse && `${entry.inUse} in use`,
+		entry.spare && `${entry.spare} spare`,
+		entry.refills && `${entry.refills} ${entry.refills === 1 ? "refill" : "refills"}`,
+		entry.away && `${entry.away} on a trip`,
+	]
+		.filter(Boolean)
+		.join(" · ");
+	return (
+		<span className="flex items-center gap-[3px]" title={said}>
+			<span className="sr-only">{said}</span>
+			{shown.map((kind, i) => (
+				<span
+					key={i}
+					aria-hidden
+					className={cn(
+						"block",
+						kind === "use" && "bg-brand h-2.5 w-1.5 rounded-[2px]",
+						kind === "spare" && "border-brand/70 h-2.5 w-1.5 rounded-[2px] border-[1.5px]",
+						kind === "refill" && "border-brand/70 h-2 w-2 rounded-[3px] rounded-t-[1px] border-[1.5px] border-dashed",
+					)}
+				/>
+			))}
+			{marks.length > shown.length && <span className="text-meta text-muted-foreground ml-0.5 tabular-nums">+{marks.length - shown.length}</span>}
+			{entry.away > 0 && <span className="text-meta text-muted-foreground ml-1">{entry.away} away</span>}
 		</span>
 	);
 }

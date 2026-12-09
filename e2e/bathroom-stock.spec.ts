@@ -91,29 +91,38 @@ test("board — the next one comes out of the place's spots", async ({ page }) =
 	await expect(row).toContainText("1 in use · none stored");
 });
 
-test("stock — out first, and buying asks where the batch goes", async ({ page }) => {
-	await page.goto("/inventory/stock");
+test("stock — by location: a supply under its room, with a plain status and Buy into its stock", async ({ page }) => {
+	const products = await get<{ id: string; itemId: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const shampoo = products.find((p) => p.name === "Shampoo")!;
+	const dorm = await placeId(page, "Dorm");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: dorm });
+	const stock = await post<{ id: string }>(page, "/api/places", { name: "Toiletry Stock", parentId: dorm });
+	const res = await page.request.put(`/api/items/${shampoo.itemId}/homes`, { data: { json: { homes: [{ placeId: bathroom.id, stockPlaceId: stock.id }] } } });
+	expect(res.ok()).toBe(true);
 
-	// The empty travel size leads, under Out, with nowhere to be found.
-	const travel = page.getByTestId("stock-out").getByTestId("stock-line").filter({ hasText: "100 mL Travel" });
-	await expect(travel).toContainText("None anywhere");
+	await page.goto(`/inventory/stock?at=${dorm}`);
+	const column = page.locator('[data-testid="stock-location"][data-name="Dorm"]');
+	const line = column.getByTestId("stock-line").filter({ hasText: "Shampoo" });
+	await expect(line).toHaveAttribute("data-status", "out");
+	await expect(line).toContainText("None left");
+	await page.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/stock-out.png", fullPage: true });
 
-	// Nothing is picked for it, so adding waits for a place.
-	await travel.getByRole("button", { name: /^Buy Shampoo/ }).click();
+	// Buying puts them in its stock and, with none in use, starts one in the bathroom.
+	await line.getByRole("button", { name: "Buy Shampoo" }).click();
+	const sizes = page.getByTestId("buy-size");
+	if (await sizes.isVisible()) await sizes.getByRole("button", { name: /250 mL/ }).click();
 	const dialog = page.getByRole("dialog");
-	await expect(dialog.getByRole("button", { name: /Add 1 to stock/ })).toBeDisabled();
-	await dialog.getByRole("combobox", { name: "Place" }).click();
-	await page.getByRole("option", { name: "Dorm" }).click();
-	await dialog.getByLabel("Quantity").fill("5");
-	await dialog.getByRole("button", { name: /Add 5 to stock/ }).click();
+	await expect(dialog.getByRole("combobox", { name: "Place" })).toContainText("Toiletry Stock");
+	await dialog.getByRole("button", { name: "3", exact: true }).click();
+	await expect(dialog.getByText("Start one now at Bathroom")).toBeVisible();
+	await dialog.getByRole("button", { name: "Add 3" }).click();
 	await expect(dialog).not.toBeVisible();
 
-	// Now stocked, with Dorm named and leading to it on the board.
-	const stocked = page.getByTestId("stock-in").getByTestId("stock-line").filter({ hasText: "100 mL Travel" });
-	await expect(stocked).toContainText("Dorm 5 stored");
-	await stocked.getByRole("link", { name: "Dorm" }).click();
-	await expect(page.getByRole("heading", { name: "Dorm" })).toBeVisible();
-	await expect(supply(page, "100 mL Travel")).toContainText("None in use · 5 stored");
+	// It moves onto the shelf, its units drawn and said.
+	await expect(line).toHaveAttribute("data-status", "stocked");
+	await expect(line).toContainText("1 in use · 2 spare");
+	await expect(line.getByRole("button", { name: "Buy Shampoo" })).toHaveAttribute("title", /spares in Toiletry Stock/);
+	await page.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/stock-stocked.png", fullPage: true });
 });
 
 test("board — a refill pouch refills the bottle in use and keeps it in use", async ({ page }) => {

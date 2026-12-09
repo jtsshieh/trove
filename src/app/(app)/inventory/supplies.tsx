@@ -30,7 +30,7 @@ import {
 
 import { BuyForm } from "./_components/buy-units";
 import { supplyTitle, type SupplyRow } from "./board-model";
-import { Thumb } from "./place-row";
+import { SpotTag, Thumb } from "./place-row";
 
 /**
  * Consumables and towels on the board, under the place that holds them. Each
@@ -81,7 +81,7 @@ export const supplyOfDragId = (id: string) => (id.startsWith("supply:") ? id.sli
 
 function RowShell({ row, index, children, counts }: { row: SupplyRow; index: number; children: ReactNode; counts: ReactNode }) {
 	const content = bathroomTileContent(row.product);
-	const detail = [row.spots.length ? `In ${row.spots.join(", ")}` : null, row.detail].filter(Boolean).join(" · ");
+	const detail = row.detail;
 	return (
 		<DragSource id={supplyDragId(row.variant.id)} type="placeRow" zone={SUPPLY_ZONE}>
 			{({ ref, isDragging }) => (
@@ -104,6 +104,7 @@ function RowShell({ row, index, children, counts }: { row: SupplyRow; index: num
 						{detail && <span className="text-meta text-muted-foreground truncate">{detail}</span>}
 						<span className="text-meta text-foreground/75 truncate tabular-nums">{counts}</span>
 					</span>
+					<SpotTag spots={row.spots} />
 					<span className="flex shrink-0 items-center gap-1">{children}</span>
 				</div>
 			)}

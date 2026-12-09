@@ -1,6 +1,6 @@
 "use client";
 
-import { Package } from "lucide-react";
+import { MapPin, Package } from "lucide-react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
 import { DragSource } from "@/components/dnd";
@@ -87,9 +87,10 @@ export function PlaceRow({
 					<Thumb content={tile} />
 					<span className="pointer-events-none flex min-w-0 flex-1 flex-col">
 						<span className="text-label truncate font-semibold">{tile.title}</span>
-						<span className="text-meta text-muted-foreground truncate">{row.spots.length ? row.spots.join(", ") : tile.subtitle}</span>
+						<span className="text-meta text-muted-foreground truncate">{tile.subtitle}</span>
 					</span>
-					<span className="pointer-events-none flex shrink-0 items-center gap-1.5">
+					<span className="pointer-events-none flex min-w-0 shrink-0 items-center gap-1.5">
+						<SpotTag spots={row.spots} />
 						<Facts row={row} />
 					</span>
 				</div>
@@ -117,6 +118,28 @@ function Facts({ row }: { row: Row }) {
 			</span>,
 		);
 	return facts;
+}
+
+/**
+ * Which spot inside the viewed place holds it ("Closet", "Bedroom › Dresser"): a
+ * pin tag of its own, so the row's color and type line stays as it is. More than
+ * one spot reads "Closet +1", with all of them on hover.
+ */
+export function SpotTag({ spots }: { spots: string[] }) {
+	if (spots.length === 0) return null;
+	const [first, ...rest] = spots;
+	return (
+		<span
+			className="text-eyebrow text-muted-foreground inline-flex max-w-36 min-w-0 items-center gap-1 rounded-full bg-(--fill-recessed) py-0.5 pr-2 pl-1.5 whitespace-nowrap"
+			title={spots.join(", ")}
+			data-testid="spot-tag"
+		>
+			<MapPin aria-hidden className="size-3 shrink-0" />
+			<span className="min-w-0 truncate">{first.split(" › ").at(-1)}</span>
+			{rest.length > 0 && <span className="shrink-0 tabular-nums">+{rest.length}</span>}
+			<span className="sr-only">, in {spots.join(", ")}</span>
+		</span>
+	);
 }
 
 export function Chip({ children, tone }: { children: ReactNode; tone: "brand" | "muted" | "late" }) {

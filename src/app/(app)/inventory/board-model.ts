@@ -1,4 +1,4 @@
-import type { Holding } from "@/generated/prisma/client";
+import type { Holding, Place } from "@/generated/prisma/client";
 import { HoldingState, UnitState } from "@/generated/prisma/enums";
 import type { TransitionInput } from "@/lib/domains/places/holding-schemas";
 import type { BoardEntry } from "@/lib/places-board";
@@ -490,3 +490,18 @@ export function homeFor(product: Pick<BathroomProductWithVariants, "homes">, pla
 	const top = topOf(paths, placeId);
 	return product.homes.find((h) => topOf(paths, h.placeId) === top) ?? null;
 }
+
+type RestockPlace = Pick<Place, "id" | "parentId" | "restockFromId">;
+
+/** Where a place restocks from, and which place set it: its own setting, else the nearest parent's. */
+export function restockSource(placeId: string, places: readonly RestockPlace[] | undefined) {
+	const byId = new Map(places?.map((p) => [p.id, p]));
+	for (let at: string | null = placeId; at; at = byId.get(at)?.parentId ?? null) {
+		const from = byId.get(at)?.restockFromId;
+		if (from) return { from, setOn: at };
+	}
+	return null;
+}
+
+/** Where a place restocks from: its own setting, else the nearest parent's. */
+export const restockOf = (placeId: string, places: readonly RestockPlace[] | undefined) => restockSource(placeId, places)?.from ?? null;

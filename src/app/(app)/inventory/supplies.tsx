@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Place } from "@/generated/prisma/client";
 import { getApp } from "@/lib/apps";
 import { usePlaces } from "@/lib/places";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
@@ -33,7 +32,7 @@ import {
 
 import { BuyForm } from "./_components/buy-units";
 import { SupplyHomesForm } from "./supply-homes-dialog";
-import { homeFor, supplyTitle, type SupplyMove, type SupplyRow } from "./board-model";
+import { homeFor, restockOf, supplyTitle, type SupplyMove, type SupplyRow } from "./board-model";
 import { SpotTag, Thumb } from "./place-row";
 
 /**
@@ -170,16 +169,6 @@ const storedLeft = (n: number, at: string) => `${n || "None"} stored left at ${a
 const plural = (word: string, n: number) => (n === 1 ? word : /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : `${word}s`);
 
 type Elsewhere = { placeId: string; name: string; count: number; restock?: boolean };
-
-/** Where a place restocks from: its own setting, else the nearest parent's. */
-export function restockOf(placeId: string, places: readonly Pick<Place, "id" | "parentId" | "restockFromId">[] | undefined) {
-	const byId = new Map(places?.map((p) => [p.id, p]));
-	for (let at: string | null = placeId; at; at = byId.get(at)?.parentId ?? null) {
-		const from = byId.get(at)?.restockFromId;
-		if (from) return from;
-	}
-	return null;
-}
 
 /**
  * The place outside the viewed one to bring some variants' stored units from:

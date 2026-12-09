@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Place } from "@/generated/prisma/client";
 import type { PlacePath } from "@/lib/place-paths";
+import { usePlaces } from "@/lib/places";
 
 import type { BathroomProductWithVariants, SupplyHomeRef } from "@/app/(app)/bathroom/_data/api";
 import { useSetSupplyHomes } from "@/app/(app)/bathroom/_data/mutations";
 
-import { supplyTitle } from "./board-model";
+import { restockSource, supplyTitle } from "./board-model";
 
 const NONE = "none";
 
@@ -29,6 +31,8 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 		Object.fromEntries(locations.map((l) => [l.id, product.homes.find((h) => paths.find((p) => p.id === h.placeId)?.topId === l.id) ?? null])),
 	);
 	const save = useSetSupplyHomes();
+	const places = usePlaces();
+	const inherited = (home: SupplyHomeRef) => home.stockPlaceId === null && !!restockSource(home.placeId, places);
 	const title = supplyTitle(product);
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
@@ -47,7 +51,8 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 			<DialogHeader>
 				<DialogTitle>Where {title} is used</DialogTitle>
 				<DialogDescription>
-					Its row always shows there, even when it runs out, and a new one goes into use there. Spares wait in the same room unless you say otherwise.
+					Its row always shows there, even when it runs out, and a new one goes into use there. Spares wait in the same room, or where that room restocks from,
+					unless you say otherwise.
 				</DialogDescription>
 			</DialogHeader>
 			<div className="flex flex-col gap-2">
@@ -85,14 +90,15 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 							</div>
 							{home && (
 								<div className="flex flex-col gap-2 pl-9">
+									<SparesLine home={home} places={places} paths={paths} />
 									<label htmlFor={`spares-${location.id}`} className="text-meta text-muted-foreground flex items-center gap-2">
 										<Checkbox
 											id={`spares-${location.id}`}
 											checked={home.stockPlaceId !== null}
-											onCheckedChange={(on) => set({ ...home, stockPlaceId: on ? (home.stockPlaceId ?? location.id) : null })}
+											onCheckedChange={(on) => set({ ...home, stockPlaceId: on ? (home.stockPlaceId ?? restockSource(home.placeId, places)?.from ?? location.id) : null })}
 											aria-label={`Spares kept elsewhere in ${location.name}`}
 										/>
-										Spares are kept somewhere else
+										{inherited(home) ? "Keep its spares somewhere else" : "Spares are kept somewhere else"}
 									</label>
 									{home.stockPlaceId !== null && (
 										<PlaceSelect value={home.stockPlaceId} onChange={(id) => set({ ...home, stockPlaceId: id })} placeholder="Where the spares wait" />
@@ -109,5 +115,29 @@ export function SupplyHomesForm({ product, paths, onDone }: { product: BathroomP
 				</Button>
 			</DialogFooter>
 		</form>
+	);
+}
+
+/**
+ * Where a home's spares wait when it has no stock of its own: where its room
+ * restocks from (that room's own setting or a parent's), else the room itself.
+ */
+function SparesLine({ home, places, paths }: { home: SupplyHomeRef; places: readonly Place[] | undefined; paths: PlacePath[] }) {
+	if (home.stockPlaceId !== null) return null;
+	const pathOf = (id: string) => paths.find((p) => p.id === id)?.path ?? "";
+	const source = restockSource(home.placeId, places);
+	return (
+		<p className="text-meta text-muted-foreground" data-testid="spares-line">
+			{source ? (
+				<>
+					Spares wait in <span className="text-foreground font-medium">{pathOf(source.from)}</span>
+					{source.setOn === home.placeId ? ", where this room restocks from." : `, where ${pathOf(source.setOn)} restocks from.`}
+				</>
+			) : (
+				<>
+					Spares wait in <span className="text-foreground font-medium">{pathOf(home.placeId)}</span> too.
+				</>
+			)}
+		</p>
 	);
 }

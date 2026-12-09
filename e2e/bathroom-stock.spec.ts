@@ -372,3 +372,22 @@ test("board — with none in use at its home, buying can start one there", async
 	await dialog.getByRole("button", { name: "Add 2" }).click();
 	await expect(row).toContainText("1 in use · 1 stored");
 });
+
+test("board — where it's used shows the stock a home inherits from its room", async ({ page }) => {
+	const dorm = await placeId(page, "Dorm");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: dorm });
+	const stock = await post<{ id: string }>(page, "/api/places", { name: "Toiletry Stock", parentId: dorm });
+	// Set on the Dorm itself, so its bathroom inherits it.
+	const res = await page.request.patch(`/api/places/${dorm}`, { data: { json: { restockFromId: stock.id } } });
+	expect(res.ok()).toBe(true);
+
+	await page.goto(`/inventory?place=${await placeId(page, "Home")}`);
+	await supply(page, "250 mL").getByRole("button", { name: "More for Shampoo" }).click();
+	await page.getByRole("menuitem", { name: "Where it's used…" }).click();
+	const homes = page.getByTestId("supply-homes");
+	await homes.getByRole("combobox", { name: "Used in Dorm" }).click();
+	await page.getByRole("option", { name: "Bathroom" }).click();
+	await expect(homes.getByTestId("spares-line")).toHaveText("Spares wait in Dorm › Toiletry Stock, where Dorm restocks from.");
+	await expect(homes.getByText("Keep its spares somewhere else")).toBeVisible();
+	await expect(homes.getByRole("checkbox", { name: "Spares kept elsewhere in Dorm" })).not.toBeChecked();
+});

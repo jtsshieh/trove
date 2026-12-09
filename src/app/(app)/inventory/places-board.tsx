@@ -30,6 +30,7 @@ import {
 	dropChanges,
 	groupRows,
 	partMoves,
+	restockOf,
 	rowsFor,
 	suppliesFor,
 	supplyDropIsClear,
@@ -48,7 +49,7 @@ import { ItemPlacesDialog } from "./item-places-dialog";
 import { beforeOfGap, PlaceChips, PlaceRail, placeOfDragId, TOP_LEVEL } from "./place-nav";
 import { placePaths } from "@/lib/place-paths";
 import { PlaceRow } from "./place-row";
-import { restockOf, SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
+import { SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
 import { MoveSuppliesDialog, type PendingMove } from "./move-supplies-dialog";
 
 const ALL = "all";

@@ -252,6 +252,8 @@ export interface SupplyRow {
 	refillsAt: string[];
 	/** Every place in the scope holding any of this size. */
 	at: string[];
+	/** The home whose spares these are, when the view is that home's separate stock ("Dorm › Bathroom"). */
+	forHome: string | null;
 	/** Spots inside the viewed place holding any of it ("Storage"). */
 	spots: string[];
 	haystack: string;
@@ -288,8 +290,22 @@ export function suppliesFor(
 		const inScope = (v: BathroomVariantWithStock) => Object.entries(v.stock.byPlace).filter(([id]) => scope.has(id));
 		const refillsHere = product.variants.filter((v) => v.isRefill).flatMap((v) => inScope(v).filter(([, s]) => s.inStock > 0));
 		const stocked = product.variants.filter((v) => !v.isRefill && inScope(v).length > 0);
-		// A size that ran out here keeps its row ("None left"), unless another size of it took its place.
-		const ranOut = consumable && !stocked.length ? product.variants.filter((v) => !v.isRefill && v.stock.ranOutAt.some((id) => scope.has(id))) : [];
+		// A supply with a home here always has its row there, "None left" included, in
+		// the size it last had. One with homes shows nowhere else when it's out; one
+		// without keeps a size that ran out here, unless another size took its place.
+		const homeHere = product.homes.some((h) => scope.has(h.placeId));
+		const sizes = product.variants.filter((v) => !v.isRefill);
+		const lastSize = sizes.find((v) => v.stock.onHand > 0) ?? sizes.find((v) => v.stock.ranOutAt.length > 0) ?? sizes[0];
+		const ranOut =
+			!consumable || stocked.length
+				? []
+				: product.homes.length
+					? homeHere && lastSize
+						? [lastSize]
+						: []
+					: sizes.filter((v) => v.stock.ranOutAt.some((id) => scope.has(id)));
+		// Spares kept at a home's separate stock: they're there for that home.
+		const forHome = homeHere ? null : (product.homes.find((h) => h.stockPlaceId && scope.has(h.stockPlaceId))?.placeId ?? null);
 		const bottles = [...stocked, ...ranOut];
 		// Refills ride on the first bottle row; they get rows of their own only where no bottle is.
 		const shown = bottles.length ? bottles : product.variants.filter((v) => v.isRefill && inScope(v).length > 0);
@@ -315,6 +331,7 @@ export function suppliesFor(
 				storedAt: here.filter(([, s]) => s.inStock > 0).map(([id, s]) => ({ placeId: id, count: s.inStock })),
 				refillsAt: refills.map(([id]) => id),
 				at: here.map(([id]) => id),
+				forHome: forHome ? (paths.find((p) => p.id === forHome)?.path ?? null) : null,
 				spots,
 				haystack: [product.name, product.line, product.scent, product.brandName, product.typeName, label, ...spots].filter(Boolean).join(" ").toLowerCase(),
 			});
@@ -466,4 +483,10 @@ export function checkOutChanges(rows: Row[], outTo: string, dueAt: Date | null, 
 /** Checked-out units come back to the place they went out from. */
 export function checkInChanges(rows: OutRow[]): TransitionInput[] {
 	return rows.map(({ entry, holding: h }) => ({ action: "checkIn", itemId: entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId: h.placeId }));
+}
+
+/** The supply's home in the same top-level place as `placeId`: where one goes into use. */
+export function homeFor(product: Pick<BathroomProductWithVariants, "homes">, placeId: string, paths: PlacePath[]) {
+	const top = topOf(paths, placeId);
+	return product.homes.find((h) => topOf(paths, h.placeId) === top) ?? null;
 }

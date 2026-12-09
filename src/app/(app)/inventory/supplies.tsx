@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightLeft, ChevronRight, CircleCheck, Ellipsis, Minus, PackagePlus, Play, Plus, RefreshCw, Truck, WashingMachine } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, CircleCheck, Ellipsis, House, Minus, PackagePlus, Play, Plus, RefreshCw, Truck, WashingMachine } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -32,7 +32,8 @@ import {
 } from "@/app/(app)/bathroom/_data/mutations";
 
 import { BuyForm } from "./_components/buy-units";
-import { supplyTitle, type SupplyMove, type SupplyRow } from "./board-model";
+import { SupplyHomesForm } from "./supply-homes-dialog";
+import { homeFor, supplyTitle, type SupplyMove, type SupplyRow } from "./board-model";
 import { SpotTag, Thumb } from "./place-row";
 
 /**
@@ -107,7 +108,7 @@ type Selection = { selected: boolean; dragCount: number; onToggle: () => void };
 
 function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; index: number; pick: Selection; children: ReactNode; counts: ReactNode }) {
 	const content = bathroomTileContent(row.product);
-	const detail = row.detail;
+	const detail = [row.detail, row.forHome && `for ${row.forHome}`].filter(Boolean).join(" · ");
 	const title = supplyTitle(row.product);
 	return (
 		<DragSource id={supplyDragId(row.variant.id)} type="placeRow" zone={SUPPLY_ZONE}>
@@ -260,7 +261,7 @@ function ConsumableRow({
 	const refill = useRefillBathroomUnit();
 	const removeOne = useUseOneBathroomVariant();
 	const move = useMoveBathroomUnits();
-	const [dialog, setDialog] = useState<"buy" | "move" | null>(null);
+	const [dialog, setDialog] = useState<"buy" | "move" | "homes" | null>(null);
 
 	const { product, variant } = row;
 	const title = supplyTitle(product);
@@ -268,7 +269,17 @@ function ConsumableRow({
 	const isRefill = variant.isRefill;
 	const refillVariants = product.variants.filter((v) => v.isRefill);
 	const refillWord = refillVariants[0]?.label?.trim().toLowerCase() || "refill";
-	const restockFrom = placed ? restockOf(placeId, places) : null;
+	// Its home in this top-level place, where one goes into use, and that home's stock.
+	const home = placed ? homeFor(product, placeId, paths) : null;
+	const atHome = !!home && paths.find((p) => p.id === placeId)?.chain.includes(home.placeId);
+	const restockFrom = home ? (home.stockPlaceId ?? restockOf(home.placeId, places)) : placed ? restockOf(placeId, places) : null;
+	// Away from its home (its stock, or elsewhere in the place), starting one puts it in use at home.
+	const startAt = home && !atHome ? home.placeId : placeId;
+	const homeInUse = home
+		? paths
+				.filter((p) => p.chain.includes(home.placeId))
+				.reduce((n, p) => n + product.variants.filter((v) => !v.isRefill).reduce((m, v) => m + (v.stock.byPlace[p.id]?.open ?? 0), 0), 0)
+		: 0;
 	const storedElsewhere = isRefill || !placed ? null : bestElsewhere([variant], placeId, paths, restockFrom);
 	const refillElsewhere = !isRefill && placed && row.refills === 0 ? bestElsewhere(refillVariants, placeId, paths, restockFrom) : null;
 	const nameOf = (id: string | null) => paths.find((p) => p.id === id)?.path ?? "";
@@ -276,11 +287,18 @@ function ConsumableRow({
 	const bottleAt = row.inUseAt.includes(placeId) ? placeId : (row.inUseAt[0] ?? placeId);
 	const busy = start.isPending || finish.isPending || refill.isPending || removeOne.isPending || move.isPending;
 
+	// Where bought ones go (the home's stock, else the home, else here), and where one goes into use.
+	const buyInto = restockFrom ?? home?.placeId ?? placeId;
+	const useAt = home?.placeId ?? placeId;
+	const inUseAtUse = home ? homeInUse : row.inUse;
+
 	const canRefill = placed && !isRefill && row.inUse > 0 && (row.refills > 0 || !!refillElsewhere);
 	const canFinish = placed && !isRefill && row.inUse > 0;
-	const canStart = placed && !isRefill && row.inUse === 0 && row.stored > 0;
+	// Spares in the home's stock count as at hand: starting one brings one from there.
+	const spareInStock = storedElsewhere?.restock ? storedElsewhere.count : 0;
+	const canStart = placed && !isRefill && row.inUse === 0 && (row.stored > 0 || spareInStock > 0) && (atHome || !home || homeInUse === 0);
 	// Ran out here: the row stays, so what's missing shows, with buying more as its step.
-	const empty = !isRefill && row.inUse + row.stored + row.away + row.refills === 0;
+	const empty = !isRefill && row.inUse + row.stored + row.away + row.refills + spareInStock === 0;
 
 	const restock = { label: "Restock", onClick: () => router.push("/inventory/stock") };
 
@@ -297,12 +315,15 @@ function ConsumableRow({
 
 	function startOne() {
 		start.mutate(
-			{ variantId: variant.id, input: { placeId } },
+			// At home it comes from home or its stock; from elsewhere, from right here.
+			{ variantId: variant.id, input: startAt === placeId ? { placeId } : { placeId: startAt, fromPlaceId: row.storedAt[0]?.placeId || null } },
 			{
 				onSuccess: ({ sealedLeft, broughtFromId }) =>
-					toast.success(broughtFromId ? `Brought ${title} from ${nameOf(broughtFromId)} into use` : `Started a ${title}`, {
-						description: storedLeft(sealedLeft, broughtFromId ? nameOf(broughtFromId) : here),
-					}),
+					startAt !== placeId
+						? toast.success(`Started a ${title} at ${nameOf(startAt)}`, { description: storedLeft(sealedLeft, here) })
+						: toast.success(broughtFromId ? `Brought ${title} from ${nameOf(broughtFromId)} into use` : `Started a ${title}`, {
+								description: storedLeft(sealedLeft, broughtFromId ? nameOf(broughtFromId) : here),
+							}),
 			},
 		);
 	}
@@ -365,7 +386,12 @@ function ConsumableRow({
 	const ACTIONS = {
 		refill: { label: "Refill", icon: RefreshCw, run: refillOne, pending: refill.isPending },
 		finish: { label: "Finished", icon: CircleCheck, run: finishOne, pending: finish.isPending },
-		start: { label: "Start one", icon: Play, run: startOne, pending: start.isPending },
+		start: {
+			label: startAt === placeId ? "Start one" : `Start one at ${paths.find((p) => p.id === startAt)?.name}`,
+			icon: Play,
+			run: startOne,
+			pending: start.isPending,
+		},
 		restock: { label: "Restock", icon: PackagePlus, run: () => setDialog("buy"), pending: false },
 	};
 
@@ -376,10 +402,12 @@ function ConsumableRow({
 	) : (
 		<Counts
 			inUse={row.inUse}
-			noneInUse={row.stored > 0 ? "None in use" : undefined}
+			noneInUse={row.stored + spareInStock > 0 ? "None in use" : undefined}
 			rest={[
 				row.stored > 0 ? `${row.stored} stored` : storedElsewhere?.restock ? `${storedElsewhere.count} spare in ${storedElsewhere.name}` : "none stored",
-				row.refills > 0 && `${row.refills} ${row.refills === 1 ? "refill" : "refills"}`,
+				row.refills > 0
+					? `${row.refills} ${row.refills === 1 ? "refill" : "refills"}`
+					: !!refillElsewhere?.restock && `${refillElsewhere.count} ${refillElsewhere.count === 1 ? "refill" : "refills"} in ${refillElsewhere.name}`,
 				row.away > 0 && `${row.away} on a trip`,
 			]}
 		/>
@@ -434,6 +462,9 @@ function ConsumableRow({
 								<PackagePlus /> Buy more for {here}
 							</DropdownMenuItem>
 						)}
+						<DropdownMenuItem onClick={() => setDialog("homes")}>
+							<House /> Where it's used…
+						</DropdownMenuItem>
 						{row.stored > 0 && (
 							<>
 								<DropdownMenuItem onClick={() => setDialog("move")}>
@@ -452,8 +483,23 @@ function ConsumableRow({
 			<Dialog open={dialog === "buy"} onOpenChange={(open) => !open && setDialog(null)}>
 				<DialogContent className="sm:max-w-xs">
 					{dialog === "buy" && (
-						<BuyForm variant={variant} name={name} placeId={placeId} title={<DialogTitle>Buy</DialogTitle>} onDone={() => setDialog(null)} />
+						<BuyForm
+							variant={variant}
+							sizes={product.variants}
+							sizeName={(v) => [v.label?.trim() || "Standard", v.capacityMl && `${Math.round(v.capacityMl)} mL`].filter(Boolean).join(" · ")}
+							name={title}
+							placeId={buyInto}
+							startAt={placed && inUseAtUse === 0 ? { id: useAt, name: nameOf(useAt) } : null}
+							refillAt={placed && row.inUse > 0 && (atHome || !home) ? { id: bottleAt, name: nameOf(bottleAt) } : null}
+							title={<DialogTitle>Buy</DialogTitle>}
+							onDone={() => setDialog(null)}
+						/>
 					)}
+				</DialogContent>
+			</Dialog>
+			<Dialog open={dialog === "homes"} onOpenChange={(open) => !open && setDialog(null)}>
+				<DialogContent className="sm:max-w-md">
+					{dialog === "homes" && <SupplyHomesForm product={product} paths={paths} onDone={() => setDialog(null)} />}
 				</DialogContent>
 			</Dialog>
 			<Dialog open={dialog === "move"} onOpenChange={(open) => !open && setDialog(null)}>

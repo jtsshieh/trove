@@ -298,3 +298,77 @@ test("board — a place restocks from where its spares are kept", async ({ page 
 	await expect(page.getByText("Finished Shampoo · the next one came from Cabinet")).toBeVisible();
 	await expect(row).toContainText("1 in use · 1 spare in Cabinet");
 });
+
+test("board — a supply's home: spares wait in its stock, start one brings one home, buy defaults there", async ({ page }) => {
+	const products = await get<{ id: string; itemId: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const shampoo = products.find((p) => p.name === "Shampoo")!;
+	const bottle = shampoo.variants.find((v) => v.label === "250 mL")!;
+	const home = await placeId(page, "Home");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: home });
+	const underBed = await post<{ id: string }>(page, "/api/places", { name: "Under bed", parentId: home });
+	await post(page, `/api/variants/${bottle.id}/move`, { fromPlaceId: home, toPlaceId: underBed.id, count: 3 });
+	const pouch = await post<{ id: string }>(page, `/api/bathroom-products/${shampoo.id}/variants`, { label: "Refill pouch", capacityMl: 500, isRefill: true });
+	await post(page, `/api/variants/${pouch.id}/batches`, { quantity: 2, placeId: underBed.id });
+
+	// Set where it's used from the row's menu: Home's bathroom, spares under the bed.
+	await page.goto(`/inventory?place=${underBed.id}`);
+	const stocked = supply(page, "250 mL");
+	await stocked.getByRole("button", { name: "More for Shampoo" }).click();
+	await page.getByRole("menuitem", { name: "Where it's used…" }).click();
+	const homes = page.getByTestId("supply-homes");
+	await homes.getByRole("combobox", { name: "Used in Home" }).click();
+	await page.getByRole("option", { name: "Bathroom" }).click();
+	await homes.getByRole("checkbox", { name: "Spares kept elsewhere in Home" }).click();
+	await homes.getByRole("combobox", { name: "Place" }).click();
+	await page.getByRole("option", { name: "Under bed" }).click();
+	await homes.getByRole("button", { name: "Save" }).click();
+	await expect(homes).not.toBeVisible();
+	await expect(stocked).toContainText("for Home › Bathroom");
+
+	// The bathroom has its row though nothing's there, and starting one brings one from under the bed.
+	await page.goto(`/inventory?place=${bathroom.id}`);
+	const row = supply(page, "250 mL");
+	await expect(row).toContainText("None in use · 3 spare in Home › Under bed");
+	await row.getByRole("button", { name: "Start one" }).click();
+	await expect(row).toContainText("1 in use · 2 spare in Home › Under bed · 2 refills in Home › Under bed");
+
+	// Buying asks which one, then puts them under the bed.
+	await row.getByRole("button", { name: "More for Shampoo" }).click();
+	await page.getByRole("menuitem", { name: /^Buy more/ }).click();
+	await page
+		.getByTestId("buy-size")
+		.getByRole("button", { name: /Refill pouch/ })
+		.click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("combobox", { name: "Place" })).toContainText("Home › Under bed");
+	await dialog.getByRole("button", { name: "Add 1 to stock" }).click();
+	await expect(row).toContainText("3 refills in Home › Under bed");
+
+	// Finishing brings the next from under the bed, too.
+	await row.getByRole("button", { name: "Finished" }).click();
+	await expect(page.getByText("Finished Shampoo · the next one came from Home › Under bed")).toBeVisible();
+	await expect(row).toContainText("1 in use · 1 spare in Home › Under bed");
+});
+
+test("board — with none in use at its home, buying can start one there", async ({ page }) => {
+	const products = await get<{ id: string; itemId: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const shampoo = products.find((p) => p.name === "Shampoo")!;
+	const dorm = await placeId(page, "Dorm");
+	const bathroom = await post<{ id: string }>(page, "/api/places", { name: "Bathroom", parentId: dorm });
+	const res = await page.request.put(`/api/items/${shampoo.itemId}/homes`, { data: { json: { homes: [{ placeId: bathroom.id, stockPlaceId: null }] } } });
+	expect(res.ok()).toBe(true);
+
+	await page.goto(`/inventory?place=${bathroom.id}`);
+	const row = supply(page, "250 mL");
+	await expect(row).toContainText("None left");
+	await row.getByRole("button", { name: "Restock" }).click();
+	await page
+		.getByTestId("buy-size")
+		.getByRole("button", { name: /250 mL/ })
+		.click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "2", exact: true }).click();
+	await expect(dialog.getByText("Start one now at Dorm › Bathroom")).toBeVisible();
+	await dialog.getByRole("button", { name: "Add 2" }).click();
+	await expect(row).toContainText("1 in use · 1 stored");
+});

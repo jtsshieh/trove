@@ -79,6 +79,9 @@ export const reorderBathroomVariant = (id: string, order: string) => api.patch<{
 
 export const addBathroomBatch = (variantId: string, input: AddBatchInput) => api.post<ItemBatch>(`/api/variants/${variantId}/batches`, input);
 
+/** Replace a supply's homes (one per top-level place) and their stock places. */
+export const setSupplyHomes = (itemId: string, homes: SupplyHomeRef[]) => api.put<SupplyHomeRef[]>(`/api/items/${itemId}/homes`, { homes });
+
 /** Retire one on-hand unit of a variant ("use one"), from one place when given. */
 export const useOneBathroomVariant = (variantId: string, input: UseOneInput = {}) => api.post<{ id: string }>(`/api/variants/${variantId}/use`, input);
 

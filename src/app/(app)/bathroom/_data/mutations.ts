@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api/errors";
 import { boardKeys } from "@/lib/places-board-keys";
 
 import * as api from "./api";
+import type { SupplyHomeRef } from "./api";
 import { bathroomKeys } from "./queries";
 import type { CreateBathroomProductInput, EditBathroomProductInput, EditBathroomTypeInput } from "./schemas";
 import type {
@@ -114,6 +115,16 @@ export function useAddBathroomBatch() {
 	const invalidate = useInvalidateStock();
 	return useMutation({
 		mutationFn: ({ variantId, input }: { variantId: string; input: AddBatchInput }) => api.addBathroomBatch(variantId, input),
+		onSuccess: invalidate,
+		onError: onMutationError,
+	});
+}
+
+/** Setting where a supply is used and where its spares wait. */
+export function useSetSupplyHomes() {
+	const invalidate = useInvalidateStock();
+	return useMutation({
+		mutationFn: ({ itemId, homes }: { itemId: string; homes: SupplyHomeRef[] }) => api.setSupplyHomes(itemId, homes),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

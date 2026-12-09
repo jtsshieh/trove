@@ -391,3 +391,33 @@ test("board — where it's used shows the stock a home inherits from its room", 
 	await expect(homes.getByText("Keep its spares somewhere else")).toBeVisible();
 	await expect(homes.getByRole("checkbox", { name: "Spares kept elsewhere in Dorm" })).not.toBeChecked();
 });
+
+test("orders — a supply's line takes a list price and a new count, sealed ones only", async ({ page }) => {
+	const products = await get<{ id: string; name: string; variants: { id: string; label: string }[] }[]>(page, "/api/bathroom-products");
+	const bottle = products.find((p) => p.name === "Shampoo")!.variants.find((v) => v.label === "250 mL")!;
+	const home = await placeId(page, "Home");
+	const batch = await post<{ id: string }>(page, `/api/variants/${bottle.id}/batches`, {
+		quantity: 2,
+		placeId: home,
+		retailer: "Target",
+		orderNumber: "R-1",
+		unitPriceCents: 1259,
+	});
+	const edit = (input: object) => page.request.patch(`/api/orders/lines/bathroom/${batch.id}`, { data: { json: input } });
+	const units = async () =>
+		(await get<{ variants: { id: string; stock: { inStock: number; open: number } }[] }[]>(page, "/api/bathroom-products"))
+			.flatMap((p) => p.variants)
+			.find((v) => v.id === bottle.id)!.stock;
+
+	const before = await units();
+	expect((await edit({ quantity: 3, unitPriceCents: 1259, listPriceCents: 1799 })).ok()).toBe(true);
+	expect((await units()).inStock).toBe(before.inStock + 1);
+
+	// Fewer takes sealed ones off.
+	expect((await edit({ quantity: 1, unitPriceCents: 1259, listPriceCents: 1799 })).ok()).toBe(true);
+	expect((await units()).inStock).toBe(before.inStock - 1);
+
+	const orders = await get<{ lines: { id: string; quantity: number; listPriceCents: number | null }[] }[]>(page, "/api/orders");
+	const line = orders.flatMap((o) => o.lines).find((l) => l.id === batch.id)!;
+	expect(line).toMatchObject({ quantity: 1, listPriceCents: 1799 });
+});

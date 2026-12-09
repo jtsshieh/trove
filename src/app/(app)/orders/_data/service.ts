@@ -1,5 +1,6 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
+import { resizeBatch } from "@/lib/domains/supplies/service";
 
 import type { AddLineInput, EditHeaderInput, EditLineInput, LineRef } from "./schemas";
 
@@ -68,14 +69,14 @@ async function requireBatch(userId: string, id: string) {
 }
 
 /**
- * A line's quantity and prices. A bathroom line's quantity is its units, bought
- * and used in Inventory, so only its price changes here; it has no original price.
+ * A line's quantity and prices. A bathroom line's quantity is its units: more
+ * adds sealed ones, fewer takes sealed ones off (see resizeBatch).
  */
 export async function editOrderLine(userId: string, ref: LineRef, input: EditLineInput) {
 	if (ref.app === "bathroom") {
 		await requireBatch(userId, ref.id);
-		if (input.quantity !== undefined) throw new ApiError(400, "A bathroom line's count is its units: change it in Inventory");
-		return prisma.itemBatch.update({ where: { id: ref.id }, data: { unitPriceCents: input.unitPriceCents } });
+		if (input.quantity !== undefined) await resizeBatch(userId, ref.id, input.quantity);
+		return prisma.itemBatch.update({ where: { id: ref.id }, data: { unitPriceCents: input.unitPriceCents, listPriceCents: input.listPriceCents } });
 	}
 	const { table, owned } = lineTable(ref.app, userId)!;
 	// Every app's order table has the same line shape; only closet has packs.

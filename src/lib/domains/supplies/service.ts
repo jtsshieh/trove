@@ -147,6 +147,59 @@ export async function addBatch(userId: string, variantId: string, input: AddBatc
 	});
 }
 
+/**
+ * Change how many a batch bought. More adds sealed units where its sealed ones
+ * already wait (else where its others are, else its home's stock); fewer takes off
+ * only sealed ones not away on a trip, newest first, so nothing opened or used
+ * up loses its history.
+ */
+export async function resizeBatch(userId: string, id: string, quantity: number) {
+	const batch = await requireBatch(userId, id);
+	if (quantity === batch.quantity) return batch;
+	return prisma.$transaction(async (tx) => {
+		const units = await tx.itemUnit.findMany({ where: { batchId: batch.id }, select: { id: true, state: true, placeId: true, tripId: true } });
+		if (quantity > batch.quantity) {
+			const placeId =
+				mostCommon(units.filter((u) => u.state === "InStock").map((u) => u.placeId)) ??
+				mostCommon(units.map((u) => u.placeId)) ??
+				(await stockOf(tx, batch.variantId));
+			await tx.itemUnit.createMany({
+				data: Array.from({ length: quantity - batch.quantity }, () => ({
+					state: "InStock" as const,
+					variantId: batch.variantId,
+					batchId: batch.id,
+					placeId,
+					userId,
+				})),
+			});
+		} else {
+			const drop = batch.quantity - quantity;
+			const sealed = units.filter((u) => u.state === "InStock" && !u.tripId).reverse();
+			if (sealed.length < drop)
+				throw new ApiError(
+					409,
+					sealed.length
+						? `Only ${sealed.length} of these ${sealed.length === 1 ? "is" : "are"} still sealed; the rest are opened or used up`
+						: "All of these are opened or used up, so none can come off",
+				);
+			await tx.itemUnit.deleteMany({ where: { id: { in: sealed.slice(0, drop).map((u) => u.id) } } });
+		}
+		return tx.itemBatch.update({ where: { id: batch.id }, data: { quantity } });
+	});
+}
+
+function mostCommon(ids: (string | null)[]) {
+	const counts = new Map<string, number>();
+	for (const id of ids) if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+	return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/** Where a supply's spares wait: its first home's stock, else that home. */
+async function stockOf(tx: Prisma.TransactionClient, variantId: string) {
+	const home = await tx.supplyHome.findFirst({ where: { item: { variants: { some: { id: variantId } } } } });
+	return home ? (home.stockPlaceId ?? home.placeId) : null;
+}
+
 export async function deleteBatch(userId: string, id: string) {
 	const batch = await requireBatch(userId, id);
 	await prisma.itemBatch.delete({ where: { id: batch.id } });

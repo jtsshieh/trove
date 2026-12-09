@@ -41,7 +41,7 @@ export const getOrders = cache(async (): Promise<Order[]> => {
 			quantity: b.quantity,
 			packSize: 1,
 			unitPriceCents: b.unitPriceCents,
-			listPriceCents: null,
+			listPriceCents: b.listPriceCents,
 			currency: b.currency,
 			app: "bathroom" as const,
 			item: (({ item, ...variant }) => ({ ...variant, product: { ...item.bathroomProduct!, nature: item.nature } }))(b.variant),

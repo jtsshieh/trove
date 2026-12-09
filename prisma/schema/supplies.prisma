@@ -53,6 +53,8 @@ model ItemBatch {
   retailer       String?
   orderNumber    String? @map("order_number")
   unitPriceCents Int?    @map("unit_price_cents")
+  // Its price before discounts, per unit: a receipt's "Regular Price".
+  listPriceCents Int?    @map("list_price_cents")
   currency       String  @default("USD")
 
   variantId String      @map("variant_id")

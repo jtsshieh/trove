@@ -253,7 +253,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 		try {
 			await edit.mutateAsync({
 				ref,
-				input: bathroom ? { unitPriceCents } : { quantity, unitPriceCents, listPriceCents, ...(line.app === "closet" && { packSize }) },
+				input: { quantity, unitPriceCents, listPriceCents, ...(line.app === "closet" && { packSize }) },
 			});
 			onDone();
 		} catch {
@@ -273,7 +273,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 	return (
 		<form onSubmit={submit} className="bg-muted/40 flex flex-col gap-2.5 px-4 pt-1 pb-3">
 			<div className="flex flex-wrap items-center gap-2">
-				{!bathroom && (
+				{
 					<InputGroup className="w-24">
 						<InputGroupAddon>
 							<InputGroupText>Qty</InputGroupText>
@@ -287,7 +287,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 							onChange={(e) => setQuantity(Math.max(1, Math.round(Number(e.target.value) || 1)))}
 						/>
 					</InputGroup>
-				)}
+				}
 				{line.app === "closet" && (
 					<InputGroup className="w-32">
 						<InputGroupAddon>
@@ -304,7 +304,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 					</InputGroup>
 				)}
 				<PriceInput label={pack ? "Price paid per pack" : "Price paid per unit"} cents={unitPriceCents} onChange={setUnitPrice} />
-				{!bathroom && (
+				{
 					<>
 						<span className="text-meta text-muted-foreground">{pack ? "a pack, was" : "each, was"}</span>
 						<PriceInput
@@ -314,9 +314,15 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 							onChange={setListPrice}
 						/>
 					</>
-				)}
+				}
 			</div>
-			{bathroom && <p className="text-meta text-muted-foreground">How many is the units bought; change those in Inventory.</p>}
+			{bathroom && quantity !== line.quantity && (
+				<p className="text-meta text-muted-foreground">
+					{quantity > line.quantity
+						? `${quantity - line.quantity} more go into stock, sealed.`
+						: `${line.quantity - quantity} sealed ${line.quantity - quantity === 1 ? "one comes" : "ones come"} off stock. Opened or used-up ones stay.`}
+				</p>
+			)}
 			<div className="flex items-center gap-2">
 				<Button type="button" size="sm" variant="ghost" className="text-destructive" loading={remove.isPending} onClick={takeOff}>
 					<Trash /> Take off the order

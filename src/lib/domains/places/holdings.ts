@@ -219,7 +219,7 @@ async function adjustTotal(tx: Tx, item: BoardItem, delta: number) {
  * An assembled piece takes its parts along: when the desk moves, its desktop and
  * cable tray go to the same place, each logged with the reason "With its …".
  */
-async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: string, toState: HoldingState) {
+async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: string) {
 	const parts = item.furniture?.accessories ?? [];
 	if (!parts.length) return;
 	const toLabel = await requirePlaceName(tx, userId, toPlaceId);
@@ -229,14 +229,14 @@ async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: str
 		if (!partId) continue;
 		const holdings = await tx.holding.findMany({ where: { itemId: partId } });
 		const quantity = holdings.reduce((n, h) => n + h.quantity, 0);
-		if (!quantity || holdings.every((h) => h.placeId === toPlaceId && h.state === toState)) continue;
+		if (!quantity || holdings.every((h) => h.placeId === toPlaceId && h.state === HoldingState.Stored)) continue;
 		const from = holdings[0];
 		const fromPlace = await tx.place.findUnique({ where: { id: from.placeId }, select: { name: true } });
 		await tx.holding.deleteMany({ where: { itemId: partId } });
-		await tx.holding.create({ data: { itemId: partId, placeId: toPlaceId, state: toState, quantity } });
+		await tx.holding.create({ data: { itemId: partId, placeId: toPlaceId, state: HoldingState.Stored, quantity } });
 		await tx.movement.create({
 			data: {
-				kind: from.placeId === toPlaceId ? MovementKind.StateChange : MovementKind.Move,
+				kind: MovementKind.Move,
 				itemId: partId,
 				userId,
 				quantity,
@@ -246,7 +246,7 @@ async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: str
 				fromState: from.state,
 				toPlaceId,
 				toLabel,
-				toState,
+				toState: HoldingState.Stored,
 			},
 		});
 	}
@@ -281,20 +281,21 @@ async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
 
 	switch (input.action) {
 		case "move": {
+			const holding = item.holdings.find((h) => h.id === input.holdingId);
+			if (holding?.placeId === input.toPlaceId && holding.state !== HoldingState.Out) throw new ApiError(400, "It's already there");
 			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
 			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
-			await putUnits(tx, item.id, input.toPlaceId, input.toState, input.quantity);
-			const samePlace = from.placeId === input.toPlaceId;
+			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
 			await tx.movement.create({
 				data: {
 					...log,
-					kind: from.placeId === null ? MovementKind.Initial : samePlace ? MovementKind.StateChange : MovementKind.Move,
+					kind: from.placeId === null ? MovementKind.Initial : MovementKind.Move,
 					fromPlaceId: from.placeId,
 					fromLabel: from.placeName,
 					fromState: from.state,
 					toPlaceId: input.toPlaceId,
 					toLabel,
-					toState: input.toState,
+					toState: HoldingState.Stored,
 				},
 			});
 			break;
@@ -356,13 +357,12 @@ async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
 		}
 		case "found": {
 			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
-			await putUnits(tx, item.id, input.toPlaceId, input.toState, input.quantity);
+			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
 			await adjustTotal(tx, item, input.quantity);
-			await tx.movement.create({ data: { ...log, kind: MovementKind.Found, toPlaceId: input.toPlaceId, toLabel, toState: input.toState } });
+			await tx.movement.create({ data: { ...log, kind: MovementKind.Found, toPlaceId: input.toPlaceId, toLabel, toState: HoldingState.Stored } });
 			break;
 		}
 	}
 
-	if (input.action === "move" || input.action === "checkIn")
-		await moveParts(tx, userId, item, input.toPlaceId, input.action === "move" ? input.toState : HoldingState.Stored);
+	if (input.action === "move" || input.action === "checkIn") await moveParts(tx, userId, item, input.toPlaceId);
 }

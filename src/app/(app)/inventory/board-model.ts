@@ -29,7 +29,6 @@ export interface Row {
 	/** The holdings a change to this row acts on; empty for not-placed units. */
 	holdings: Holding[];
 	quantity: number;
-	inUse: number;
 	/** Spots inside the viewed place ("Bedroom › Closet"). */
 	spots: string[];
 	/** Lowercased text the search matches. */
@@ -113,7 +112,6 @@ export function rowsFor(view: View, entries: BoardEntry[], paths: PlacePath[], n
 					section,
 					holdings: [],
 					quantity: entry.unsorted,
-					inUse: 0,
 					spots: [],
 					haystack: base.join(" ").toLowerCase(),
 				});
@@ -143,7 +141,6 @@ export function rowsFor(view: View, entries: BoardEntry[], paths: PlacePath[], n
 			section,
 			holdings,
 			quantity: units(holdings),
-			inUse: units(holdings.filter((h) => h.state === HoldingState.InUse)),
 			spots,
 			haystack: [...base, ...spots].join(" ").toLowerCase(),
 		});
@@ -207,13 +204,13 @@ export function groupRows(rows: Row[]): Group[] {
 
 export interface Counts {
 	/** Units kept at each place, its spots included (out units count where they went, not here). */
-	at: Map<string, { units: number; inUse: number }>;
+	at: Map<string, { units: number }>;
 	unplaced: number;
 	total: number;
 }
 
 export function countBoard(entries: BoardEntry[], paths: PlacePath[]): Counts {
-	const at = new Map(paths.map((p) => [p.id, { units: 0, inUse: 0 }]));
+	const at = new Map(paths.map((p) => [p.id, { units: 0 }]));
 	const chainOf = new Map(paths.map((p) => [p.id, p.chain]));
 	let unplaced = 0;
 	let total = 0;
@@ -223,9 +220,7 @@ export function countBoard(entries: BoardEntry[], paths: PlacePath[]): Counts {
 		for (const h of entry.holdings) {
 			if (h.state === HoldingState.Out) continue;
 			for (const id of chainOf.get(h.placeId) ?? []) {
-				const c = at.get(id)!;
-				c.units += h.quantity;
-				if (h.state === HoldingState.InUse) c.inUse += h.quantity;
+				at.get(id)!.units += h.quantity;
 			}
 		}
 	}
@@ -339,29 +334,28 @@ export function supplyDetail(product: Pick<BathroomProductWithVariants, "line" |
 }
 
 /** Moving everything selected: each holding goes whole, and not-placed units get placed. */
-export function moveChanges(rows: Row[], toPlaceId: string, toState: "Stored" | "InUse", reason: string | null): TransitionInput[] {
+export function moveChanges(rows: Row[], toPlaceId: string, reason: string | null): TransitionInput[] {
 	return rows.flatMap((row): TransitionInput[] =>
 		row.holdings.length === 0
-			? [{ action: "move", itemId: row.entry.id, holdingId: null, quantity: row.quantity, toPlaceId, toState, reason }]
+			? [{ action: "move", itemId: row.entry.id, holdingId: null, quantity: row.quantity, toPlaceId, reason }]
 			: row.holdings
-					.filter((h) => !(h.placeId === toPlaceId && h.state === toState))
-					.map((h) => ({ action: "move", itemId: row.entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId, toState, reason })),
+					.filter((h) => !(h.placeId === toPlaceId && h.state === HoldingState.Stored))
+					.map((h) => ({ action: "move", itemId: row.entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId, reason })),
 	);
 }
 
 /**
- * A drag onto a place: everything comes along as it is. Stored stays stored, in use
- * stays in use, and units that are out come back to that place. Units already there
- * stay put.
+ * A drag onto a place: everything comes along, and units that are out come back
+ * to that place. Units already there stay put.
  */
 export function dropChanges(rows: Row[], toPlaceId: string): TransitionInput[] {
 	return rows.flatMap((row): TransitionInput[] =>
 		row.holdings.length === 0
-			? [{ action: "move", itemId: row.entry.id, holdingId: null, quantity: row.quantity, toPlaceId, toState: "Stored", reason: null }]
+			? [{ action: "move", itemId: row.entry.id, holdingId: null, quantity: row.quantity, toPlaceId, reason: null }]
 			: row.holdings.flatMap((h): TransitionInput[] => {
 					if (h.state === "Out") return [{ action: "checkIn", itemId: row.entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId }];
 					if (h.placeId === toPlaceId) return [];
-					return [{ action: "move", itemId: row.entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId, toState: h.state, reason: null }];
+					return [{ action: "move", itemId: row.entry.id, holdingId: h.id, quantity: h.quantity, toPlaceId, reason: null }];
 				}),
 	);
 }

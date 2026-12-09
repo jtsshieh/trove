@@ -49,7 +49,6 @@ model Item {
 
 enum HoldingState {
   Stored
-  InUse
   Out
 }
 
@@ -84,7 +83,6 @@ enum MovementKind {
   Move
   CheckOut
   CheckIn
-  StateChange
   Found
   Missing
   // A consumable finished: a screen protector that broke, a filter worn out.

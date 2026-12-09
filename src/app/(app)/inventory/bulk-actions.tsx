@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -98,11 +97,10 @@ function MoveDialog({
 }) {
 	const here = view.kind === "place" ? view.placeId : null;
 	const [toPlaceId, setToPlaceId] = useState<string | null>(null);
-	const [toState, setToState] = useState<"Stored" | "InUse">("Stored");
 	const [reason, setReason] = useState("");
 	const bulk = useBulkTransition();
 	const target = paths.find((p) => p.id === toPlaceId) ?? null;
-	const changes = target ? moveChanges(rows, target.id, toState, reason.trim() || null) : [];
+	const changes = target ? moveChanges(rows, target.id, reason.trim() || null) : [];
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -154,18 +152,6 @@ function MoveDialog({
 								</button>
 							);
 						})}
-					</div>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-label text-muted-foreground">Once there</span>
-						<Segmented
-							label="State"
-							value={toState}
-							onValueChange={setToState}
-							options={[
-								{ value: "Stored", label: "Stored" },
-								{ value: "InUse", label: "In use" },
-							]}
-						/>
 					</div>
 					<Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (optional), e.g. Moving in for the semester" aria-label="Reason" />
 					<DialogFooter>

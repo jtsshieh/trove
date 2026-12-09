@@ -1,22 +1,19 @@
 import { z } from "zod";
 
-import { HoldingState } from "@/generated/prisma/enums";
-
 /**
- * One change to where an item is or what state it's in, made from the Places
+ * One change to where an item is, made from the Places
  * board. Every action takes some units from one holding (or from the item's
  * unsorted units, `holdingId` null) and either puts them somewhere else or takes
  * them off the books (used up, missing). Found adds units back.
  */
 export const transitionSchema = z.discriminatedUnion("action", [
-	// Put units somewhere: a move between places, or a change between stored and in use.
+	// Put units somewhere else.
 	z.object({
 		action: z.literal("move"),
 		itemId: z.string(),
 		holdingId: z.string().nullable(),
 		quantity: z.number().int().min(1),
 		toPlaceId: z.string(),
-		toState: z.enum([HoldingState.Stored, HoldingState.InUse]),
 		reason: z.string().trim().max(120).nullish(),
 	}),
 	// Lend or take units out: on a trip, lent to a friend, at the cleaner's.
@@ -52,7 +49,6 @@ export const transitionSchema = z.discriminatedUnion("action", [
 		itemId: z.string(),
 		quantity: z.number().int().min(1),
 		toPlaceId: z.string(),
-		toState: z.enum([HoldingState.Stored, HoldingState.InUse]),
 		reason: z.string().trim().max(120).nullish(),
 	}),
 ]);

@@ -3,7 +3,6 @@
 import { ArrowRightLeft, CircleCheck, LogIn, LogOut, PackagePlus, SearchX } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 
-import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,8 +17,6 @@ import { cn } from "@/lib/utils";
 
 import { entryTile } from "./entry-tile";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
-
-const STATE_LABEL: Record<HoldingState, string> = { Stored: "Stored", InUse: "In use", Out: "Out" };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -149,7 +146,7 @@ function HoldingRow({
 						{out
 							? [`Out from ${where}`, holding.dueAt ? `due ${dateFormat.format(holding.dueAt)}` : null].filter(Boolean).join(" · ")
 							: holding
-								? `${STATE_LABEL[holding.state]} since ${dateFormat.format(holding.since)}`
+								? `Here since ${dateFormat.format(holding.since)}`
 								: "Not in any place"}
 					</p>
 				</div>
@@ -195,13 +192,11 @@ function ActionForm({
 	const [toPlaceId, setToPlaceId] = useState(
 		() => (action === "move" && holding ? paths.find((p) => p.id !== holding.placeId)?.id : holding?.placeId) ?? paths[0]?.id ?? "",
 	);
-	const [toState, setToState] = useState<"Stored" | "InUse">(holding?.state === HoldingState.InUse ? "InUse" : "Stored");
 	const [outTo, setOutTo] = useState("");
 	const [dueAt, setDueAt] = useState("");
 	const [reason, setReason] = useState("");
 
 	const needsPlace = action === "move" || action === "checkIn" || action === "found";
-	const needsState = action === "move" || action === "found";
 	const amount = Math.min(Math.max(1, quantity), Math.max(1, max));
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
@@ -209,11 +204,11 @@ function ActionForm({
 		const base = { itemId: entry.id, quantity: amount, reason: reason || null };
 		const holdingId = holding?.id ?? null;
 		try {
-			if (action === "move") await transition.mutateAsync({ ...base, action, holdingId, toPlaceId, toState });
+			if (action === "move") await transition.mutateAsync({ ...base, action, holdingId, toPlaceId });
 			else if (action === "checkOut") await transition.mutateAsync({ ...base, action, holdingId, outTo, dueAt: dueAt ? new Date(`${dueAt}T12:00:00`) : null });
 			else if (action === "checkIn" && holdingId) await transition.mutateAsync({ ...base, action, holdingId, toPlaceId });
 			else if (action === "usedUp" || action === "missing") await transition.mutateAsync({ ...base, action, holdingId });
-			else if (action === "found") await transition.mutateAsync({ ...base, action, toPlaceId, toState });
+			else if (action === "found") await transition.mutateAsync({ ...base, action, toPlaceId });
 			onDone();
 		} catch {
 			// onError toast already shown; keep the form for a retry.
@@ -273,17 +268,6 @@ function ActionForm({
 					</>
 				)}
 			</div>
-			{needsState && (
-				<Segmented
-					label="State"
-					value={toState}
-					onValueChange={setToState}
-					options={[
-						{ value: "Stored", label: "Stored" },
-						{ value: "InUse", label: "In use" },
-					]}
-				/>
-			)}
 			<Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={REASON_HINT[action]} aria-label="Reason" />
 			<Button type="submit" size="sm" loading={transition.isPending} className="self-end">
 				{SUBMIT[action]}

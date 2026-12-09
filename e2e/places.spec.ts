@@ -23,7 +23,7 @@ test("places — move an item to another place, then archive it", async ({ page 
 	const entry = board.entries.find((e: { clothingId: string | null; total: number }) => e.clothingId && e.total === 1);
 	const dorm = board.places.find((p: { name: string }) => p.name === "Dorm");
 	const moved = await page.request.post("/api/places/transitions", {
-		data: { json: { action: "move", itemId: entry.id, holdingId: entry.holdings[0].id, quantity: 1, toPlaceId: dorm.id, toState: "Stored" } },
+		data: { json: { action: "move", itemId: entry.id, holdingId: entry.holdings[0].id, quantity: 1, toPlaceId: dorm.id } },
 	});
 	expect(moved.ok()).toBe(true);
 

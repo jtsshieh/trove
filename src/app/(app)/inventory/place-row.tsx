@@ -102,15 +102,9 @@ export function PlaceRow({
 /** Rows only leave the list; nothing drops back into it. */
 const ROW_ZONE: Zone = { kind: "place", ownerId: "" };
 
-/** The short facts at a row's end: in use, how many. */
+/** The short facts at a row's end: how many. */
 function Facts({ row }: { row: Row }) {
 	const facts: ReactNode[] = [];
-	if (row.inUse > 0)
-		facts.push(
-			<Chip key="use" tone="brand">
-				{row.inUse === row.quantity ? "In use" : `${row.inUse} in use`}
-			</Chip>,
-		);
 	if (row.quantity > 1)
 		facts.push(
 			<span key="qty" className="text-label text-muted-foreground min-w-6 text-right tabular-nums">

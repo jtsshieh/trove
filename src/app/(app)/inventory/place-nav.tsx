@@ -126,7 +126,6 @@ export function PlaceRail({
 							path={p}
 							current={current === p.id}
 							count={c?.units ?? 0}
-							sub={c?.inUse ? `${c.inUse} in use` : undefined}
 							folder={hasKids.has(p.id) ? (collapsed.has(p.id) ? "closed" : "open") : null}
 							onFold={() => toggleFold(p.id)}
 							onOpen={() => onView({ kind: "place", placeId: p.id })}

@@ -37,7 +37,6 @@ const ALL = "all";
 const SUPPLIES = "Supplies";
 const NESTED_KEY = "inventory.places.scope";
 
-type StateFilter = typeof ALL | "Stored" | "InUse";
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 
@@ -69,9 +68,7 @@ export function PlacesBoard() {
 						continue;
 					}
 					for (const at of chainOf.get(id) ?? []) {
-						const c = board.at.get(at)!;
-						c.units += consumable ? s.onHand - s.inUse : s.onHand;
-						c.inUse += consumable ? s.open : s.inUse;
+						board.at.get(at)!.units += consumable ? s.onHand - s.inUse : s.onHand;
 					}
 				}
 		}
@@ -88,7 +85,6 @@ export function PlacesBoard() {
 	});
 	const [query, setQuery] = useState("");
 	const [section, setSection] = useState(ALL);
-	const [state, setState] = useState<StateFilter>(ALL);
 	const [selected, setSelected] = useState<Set<string>>(() => new Set());
 	const [anchor, setAnchor] = useState<string | null>(null);
 	const [openId, setOpenId] = useState<string | null>(null);
@@ -111,7 +107,6 @@ export function PlacesBoard() {
 		setSelected(new Set());
 		setAnchor(null);
 		setSection(ALL);
-		setState(ALL);
 	}, []);
 
 	const rows = useMemo(() => rowsFor(view, entries, paths, nested), [view, entries, paths, nested]);
@@ -120,10 +115,9 @@ export function PlacesBoard() {
 		() =>
 			rows.filter(
 				(r) =>
-					(!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))) &&
-					(state === ALL || (state === "InUse" ? r.inUse > 0 : r.quantity > r.inUse)),
+					!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)),
 			),
-		[rows, needle, state],
+		[rows, needle],
 	);
 	const allGroups = useMemo(() => groupRows(searched), [searched]);
 	const groups = section === ALL ? allGroups : allGroups.filter((g) => g.key === section);
@@ -133,9 +127,7 @@ export function PlacesBoard() {
 		[view, products, paths, sizeName, nested],
 	);
 	const searchedSupplies = allSupplies.filter(
-		(r) =>
-			(!needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))) &&
-			(state === ALL || (state === "InUse" ? r.inUse > 0 : r.stored + r.refills > 0)),
+		(r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word)),
 	);
 	const supplies = section === ALL || section === SUPPLIES ? searchedSupplies : [];
 	const supplyUnits = (list: typeof allSupplies) => list.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
@@ -271,7 +263,7 @@ export function PlacesBoard() {
 		...allGroups.map((g) => ({ value: g.key, label: g.label, count: g.rows.reduce((n, r) => n + r.quantity, 0) })),
 		...(searchedSupplies.length ? [{ value: SUPPLIES, label: SUPPLIES, count: supplyUnits(searchedSupplies) }] : []),
 	];
-	const filtering = !!needle || state !== ALL || section !== ALL;
+	const filtering = !!needle || section !== ALL;
 
 	return (
 		<DragBoard onDragStart={onDragStart} onDragEnd={onDragEnd}>
@@ -347,19 +339,6 @@ export function PlacesBoard() {
 										]}
 									/>
 								)}
-								{view.kind === "place" && (rows.some((r) => r.inUse > 0) || allSupplies.some((r) => r.inUse > 0)) && (
-									<Segmented
-										className="max-sm:hidden"
-										label="State"
-										value={state}
-										onValueChange={setState}
-										options={[
-											{ value: ALL, label: "All" },
-											{ value: "Stored", label: "Stored" },
-											{ value: "InUse", label: "In use" },
-										]}
-									/>
-								)}
 							</div>
 							{sections.length > 1 && (
 								<FilterChips
@@ -399,8 +378,7 @@ export function PlacesBoard() {
 									onClick={() => {
 										setQuery("");
 										setSection(ALL);
-										setState(ALL);
-									}}
+																	}}
 								>
 									Clear filters
 								</Button>
@@ -460,7 +438,7 @@ function ViewHeading({
 	const icon = view.kind === "unplaced" ? <CircleDashed /> : <MapPin />;
 	const summary =
 		view.kind === "place"
-			? [things(at?.units ?? 0), at?.inUse ? `${at.inUse} in use` : null, spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null]
+			? [things(at?.units ?? 0), spots ? `${spots} ${spots === 1 ? "spot" : "spots"}` : null]
 			: [things(counts.unplaced)];
 
 	return (

@@ -5,6 +5,22 @@ const nextConfig: NextConfig = {
 	// The e2e dev server builds into its own folder so it can run beside `next dev`.
 	distDir: process.env.NEXT_DIST_DIR ?? ".next",
 	typedRoutes: true,
+	// Packing gear moved from the closet into Gear: keep old links working.
+	async redirects() {
+		return [
+			{ source: "/closet/packing-gear", destination: "/gear/luggage", permanent: true },
+			{ source: "/closet/packing-gear/:tab(luggage|containers)", destination: "/gear/:tab", permanent: true },
+			// Places became Inventory, and Bathroom's stock screens moved into it,
+			// leaving the catalog at the top of Bathroom.
+			{ source: "/places", destination: "/inventory", permanent: true },
+			{ source: "/bathroom/catalog", destination: "/bathroom", permanent: true },
+			{ source: "/bathroom/consumables", destination: "/inventory/stock", permanent: true },
+			{ source: "/bathroom/launderables", destination: "/inventory/laundry", permanent: true },
+			{ source: "/bathroom/appliances", destination: "/inventory", permanent: true },
+			// Furniture grew into Home, which holds the rest of a home's things too.
+			{ source: "/furniture/:path*", destination: "/home/:path*", permanent: true },
+		];
+	},
 	// The CI image build skips the typecheck for speed (SKIP_TYPECHECK=1); run
 	// `npx tsc --noEmit` locally instead.
 	typescript: { ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1" },

@@ -3,7 +3,7 @@ import React from "react";
 import { AccountMenu } from "@/components/app-shell/account-menu";
 import { getCurrentUserSafe, isAdmin } from "@/lib/auth";
 
-import { AttentionChip, InventoryGrid, MoreLinks, attentionItems } from "./_home/app-cards";
+import { AttentionChip, CatalogGrid, MoreLinks, InventoryLink, attentionItems } from "./_home/app-cards";
 import { NextTripCard, NoTripCard } from "./_home/next-trip";
 import { getHomeSummary } from "./_home/summary";
 
@@ -41,11 +41,18 @@ export default async function HomePage() {
 
 				<div className="animate-rise [animation-delay:40ms]">{summary.nextTrip ? <NextTripCard trip={summary.nextTrip} /> : <NoTripCard />}</div>
 
-				<section aria-labelledby="home-inventory">
-					<h2 id="home-inventory" className="text-muted-foreground mb-3 text-[12.5px] font-semibold">
-						Your things
+				<section aria-labelledby="home-state">
+					<h2 id="home-state" className="text-muted-foreground mb-3 text-[12.5px] font-semibold">
+						Inventory <span className="font-normal">· where things are, stock, laundry</span>
 					</h2>
-					<InventoryGrid counts={summary.counts} />
+					<InventoryLink />
+				</section>
+
+				<section aria-labelledby="home-catalogs">
+					<h2 id="home-catalogs" className="text-muted-foreground mb-3 text-[12.5px] font-semibold">
+						Your things <span className="font-normal">· what you own and its details</span>
+					</h2>
+					<CatalogGrid counts={summary.counts} />
 				</section>
 
 				<section aria-labelledby="home-more">

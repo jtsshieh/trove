@@ -101,7 +101,8 @@ export function AppShell({
 	);
 }
 
-function SectionTabs({ sections }: { sections: AppSection[] }) {
+/** The app's section tabs; an app that picks its tabs at runtime renders this through `tabs`. */
+export function SectionTabs({ sections }: { sections: AppSection[] }) {
 	const pathname = usePathname();
 	// The longest matching href wins, so /trips/templates doesn't also light up /trips.
 	const active = sections.filter((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href;

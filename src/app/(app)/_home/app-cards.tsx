@@ -19,7 +19,7 @@ interface Attention {
 	tone: "warn" | "info";
 }
 
-interface InventoryCard {
+interface CatalogCard {
 	app: AppDef;
 	figure: number;
 	unit: string;
@@ -27,7 +27,7 @@ interface InventoryCard {
 	attention: Attention[];
 }
 
-function inventoryCards(counts: HomeSummary["counts"]): InventoryCard[] {
+function catalogCards(counts: HomeSummary["counts"]): CatalogCard[] {
 	const { closet, bathroom } = counts;
 	return [
 		{
@@ -41,12 +41,13 @@ function inventoryCards(counts: HomeSummary["counts"]): InventoryCard[] {
 			app: getApp("bathroom")!,
 			figure: bathroom.products,
 			unit: bathroom.products === 1 ? "product" : "products",
+			// Stock and laundry are kept in Inventory, so that's where these lead.
 			attention: [
 				...(bathroom.outOfStock
-					? [{ app: getApp("bathroom")!, label: `${bathroom.outOfStock} out of stock`, href: "/bathroom/consumables" as Route, tone: "warn" as const }]
+					? [{ app: getApp("inventory")!, label: `${bathroom.outOfStock} out of stock`, href: "/inventory/stock" as Route, tone: "warn" as const }]
 					: []),
 				...(bathroom.toWash
-					? [{ app: getApp("bathroom")!, label: `${bathroom.toWash} to wash`, href: "/bathroom/launderables" as Route, tone: "info" as const }]
+					? [{ app: getApp("inventory")!, label: `${bathroom.toWash} to wash`, href: "/inventory/laundry" as Route, tone: "info" as const }]
 					: []),
 			],
 		},
@@ -63,17 +64,38 @@ function inventoryCards(counts: HomeSummary["counts"]): InventoryCard[] {
 			attention: [],
 		},
 		{
+			app: getApp("home")!,
+			figure: counts.homeItems,
+			unit: counts.homeItems === 1 ? "item" : "items",
+			attention: [],
+		},
+		{
 			app: getApp("documents")!,
 			figure: counts.documents,
 			unit: counts.documents === 1 ? "document" : "documents",
 			attention: [],
 		},
+		{
+			app: getApp("orders")!,
+			figure: counts.orders.count,
+			unit: counts.orders.count === 1 ? "order" : "orders",
+			detail: spentLine(counts.orders),
+			attention: [],
+		},
 	];
+}
+
+/** "$1,240 in 2026", each currency on its own, never added together. */
+function spentLine({ year, thisYear }: HomeSummary["counts"]["orders"]) {
+	const amounts = Object.entries(thisYear).map(([currency, cents]) =>
+		new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100),
+	);
+	return amounts.length ? `${amounts.join(" + ")} in ${year}` : `Nothing yet in ${year}`;
 }
 
 /** Everything that wants doing across the apps, for the line under the greeting. */
 export function attentionItems(counts: HomeSummary["counts"]): Attention[] {
-	return inventoryCards(counts).flatMap((c) => c.attention);
+	return catalogCards(counts).flatMap((c) => c.attention);
 }
 
 /** Tinted square with the app's icon, lit from above. */
@@ -86,9 +108,9 @@ export function AppGlyph({ icon: Icon, className }: { icon: LucideIcon; classNam
 }
 
 /**
- * One inventory app: what it holds at a glance. The whole card is the link.
+ * One catalog app: what it holds at a glance. The whole card is the link.
  */
-function InventoryAppCard({ card, index }: { card: InventoryCard; index: number }) {
+function CatalogAppCard({ card, index }: { card: CatalogCard; index: number }) {
 	const { app } = card;
 	return (
 		<li className="animate-rise relative" style={{ ...accentStyle(app.accent), animationDelay: `${80 + index * 45}ms` }}>
@@ -136,13 +158,34 @@ export function AttentionChip({ item, className }: { item: Attention; className?
 	);
 }
 
-export function InventoryGrid({ counts }: { counts: HomeSummary["counts"] }) {
+export function CatalogGrid({ counts }: { counts: HomeSummary["counts"] }) {
 	return (
 		<ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-			{inventoryCards(counts).map((card, i) => (
-				<InventoryAppCard key={card.app.id} card={card} index={i} />
+			{catalogCards(counts).map((card, i) => (
+				<CatalogAppCard key={card.app.id} card={card} index={i} />
 			))}
 		</ul>
+	);
+}
+
+/** Inventory on its own: the one app that changes the state of things, apart from the catalogs. */
+export function InventoryLink() {
+	const inventory = getApp("inventory")!;
+	return (
+		<Link
+			href={inventory.href}
+			style={accentStyle(inventory.accent)}
+			className="app-row group animate-rise flex items-center gap-3 rounded-[14px] p-3 pr-3.5 outline-none focus-visible:shadow-[var(--focus-ring)]"
+		>
+			<AppChip app={inventory} className="size-10" />
+			<span className="min-w-0 flex-1">
+				<span className="block truncate text-[14px] font-semibold">{inventory.name}</span>
+				<span className="text-muted-foreground block truncate text-[12.5px]">
+					Where everything is, what's in stock, what needs washing and what's checked out, with every change logged.
+				</span>
+			</span>
+			<ChevronRight className="text-muted-foreground size-4 shrink-0 transition-transform duration-(--dur-fast) group-hover:translate-x-0.5" />
+		</Link>
 	);
 }
 

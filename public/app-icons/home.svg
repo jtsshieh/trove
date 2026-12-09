@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+	<!-- Trove · Home: Armchair. Open Box family: rx 14/48 tile, gloss, hairline. -->
+	<defs>
+		<clipPath id="home-clip"><rect width="48" height="48" rx="14"/></clipPath>
+		<linearGradient id="home-tile" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#b08a5a"/><stop offset=".55" stop-color="#8f6b3f"/><stop offset="1" stop-color="#7a5830"/>
+		</linearGradient>
+		<linearGradient id="home-gloss" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+		</linearGradient>
+		<filter id="home-drop" x="-20%" y="-20%" width="140%" height="150%">
+			<feDropShadow dx="0" dy="1.5" stdDeviation="1.1" flood-color="#3a2408" flood-opacity=".45"/>
+		</filter>
+	</defs>
+	<g clip-path="url(#home-clip)">
+		<rect width="48" height="48" fill="url(#home-tile)"/>
+		<rect width="48" height="48" fill="url(#home-gloss)"/>
+	</g>
+	<g filter="url(#home-drop)">
+		<rect x="15" y="12" width="18" height="14" rx="4" fill="#ffffff"/>
+		<rect x="15" y="12" width="18" height="4" rx="2" fill="#f2e6d6"/>
+		<rect x="10" y="21" width="7" height="13" rx="3.5" fill="#ffffff"/>
+		<rect x="31" y="21" width="7" height="13" rx="3.5" fill="#ffffff"/>
+		<rect x="15" y="25" width="18" height="8" rx="2.5" fill="#f2e6d6"/>
+		<rect x="12.5" y="33" width="3" height="4.5" rx="1.2" fill="#ffffff"/>
+		<rect x="32.5" y="33" width="3" height="4.5" rx="1.2" fill="#ffffff"/>
+	</g>
+	<rect x=".5" y=".5" width="47" height="47" rx="13.5" fill="none" stroke="#000" stroke-opacity=".14"/>
+</svg>

@@ -61,8 +61,9 @@ function RecentTrips({ enabled, onNavigate }: { enabled: boolean; onNavigate: ()
 
 /**
  * The app's name is the way out of the app: clicking "Closet ⌄" opens a frosted
- * panel headed Trove that lists every app, grouped into Inventory and Planner,
- * with the next few trips under Trips.
+ * panel headed Trove that lists every app by role: the state of things (Inventory)
+ * first, then the catalogs of what you own, then plans that use them, with the
+ * next few trips under Trips.
  */
 /** `compact` hides the name on phones, to leave room for a title after it (Trips' trip). */
 export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; isAdmin: boolean; compact?: boolean }) {
@@ -70,7 +71,8 @@ export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; is
 	const close = () => setOpen(false);
 	const apps = LAUNCHER_APPS.filter((a) => !a.adminOnly || isAdmin);
 	const inventory = apps.filter((a) => a.group === "inventory");
-	const planner = apps.filter((a) => a.group === "planner");
+	const catalogs = apps.filter((a) => a.group === "catalog");
+	const plans = apps.filter((a) => a.group === "plans");
 	const system = apps.filter((a) => a.group === "system");
 
 	return (
@@ -103,12 +105,16 @@ export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; is
 						<Home className="size-3.5" /> All apps
 					</Link>
 				</div>
-				<GroupLabel>Inventory</GroupLabel>
+				<GroupLabel hint="Where things are, stock, laundry">Inventory</GroupLabel>
 				{inventory.map((a) => (
 					<AppRow key={a.id} app={a} current={a.id === app.id} onNavigate={close} />
 				))}
-				<GroupLabel>Planner</GroupLabel>
-				{planner.map((a) => (
+				<GroupLabel hint="What you own and its details">Your things</GroupLabel>
+				{catalogs.map((a) => (
+					<AppRow key={a.id} app={a} current={a.id === app.id} onNavigate={close} />
+				))}
+				<GroupLabel hint="Put your things to use">Plans</GroupLabel>
+				{plans.map((a) => (
 					<React.Fragment key={a.id}>
 						<AppRow app={a} current={a.id === app.id} onNavigate={close} />
 						<div style={accentStyle(a.accent)}>
@@ -129,6 +135,11 @@ export function AppSwitcher({ app, isAdmin, compact = false }: { app: AppDef; is
 	);
 }
 
-function GroupLabel({ children }: { children: React.ReactNode }) {
-	return <div className="text-muted-foreground px-2 pt-2.5 pb-1 text-[11.5px] font-semibold">{children}</div>;
+function GroupLabel({ children, hint }: { children: React.ReactNode; hint: string }) {
+	return (
+		<div className="flex items-baseline justify-between gap-2 px-2 pt-2.5 pb-1">
+			<span className="text-muted-foreground text-[11.5px] font-semibold">{children}</span>
+			<span className="text-muted-foreground/70 truncate text-[11px]">{hint}</span>
+		</div>
+	);
 }

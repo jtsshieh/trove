@@ -3,8 +3,10 @@ import "server-only";
 import { BathroomNature, BathroomUnitState } from "@/generated/prisma/enums";
 import { startOfToday } from "date-fns";
 
+import { purchasedBatch } from "@/app/(app)/orders/_data/includes";
 import { getCurrentUserSafe } from "@/lib/auth";
 import { prisma } from "@/lib/db.server";
+import { orderKey } from "@/lib/orders";
 
 /**
  * Everything the home page shows, in one round of parallel reads: the trip that's
@@ -16,7 +18,7 @@ export async function getHomeSummary() {
 	const userId = user.id;
 	const today = startOfToday();
 
-	const [nextTrip, upcomingTrips, pieces, outfits, gear, products, outOfStock, toWash, electronics, gearItems, documents] = await Promise.all([
+	const [nextTrip, upcomingTrips, pieces, outfits, gear, products, outOfStock, toWash, electronics, gearItems, homeItems, documents] = await Promise.all([
 		prisma.trip.findFirst({
 			where: { userId, end: { gte: today } },
 			orderBy: { start: "asc" },
@@ -27,20 +29,30 @@ export async function getHomeSummary() {
 		prisma.outfit.count({ where: { userId } }),
 		Promise.all([prisma.luggage.count({ where: { userId } }), prisma.container.count({ where: { userId } })]),
 		prisma.bathroomProduct.count({ where: { userId } }),
-		// Consumable variants with nothing left on the shelf.
+		// Consumable variants with nothing left on the shelf, open or sealed, as the
+		// Stock tab counts them: refills stand in for a bottle, and aren't counted
+		// on their own while the product has a bottle to refill.
 		prisma.bathroomVariant.count({
 			where: {
-				product: { userId, nature: BathroomNature.Consumable },
-				units: { none: { state: BathroomUnitState.InStock } },
+				isRefill: false,
+				product: {
+					userId,
+					nature: BathroomNature.Consumable,
+					archivedAt: null,
+					variants: { none: { isRefill: true, units: { some: { state: BathroomUnitState.InStock } } } },
+				},
+				units: { none: { state: { in: [BathroomUnitState.InStock, BathroomUnitState.Open] } } },
 			},
 		}),
 		prisma.bathroomUnit.count({ where: { userId, state: BathroomUnitState.Dirty } }),
 		prisma.electronic.count({ where: { userId } }),
 		prisma.gear.count({ where: { userId } }),
+		// Parts (a desktop, a filter) count with their piece, as Home lists them.
+		prisma.furniture.count({ where: { userId, forId: null } }),
 		prisma.document.count({ where: { userId } }),
 	]);
 
-	const progress = nextTrip ? await getPackingProgress(nextTrip.id) : null;
+	const [progress, orders] = await Promise.all([nextTrip ? getPackingProgress(nextTrip.id) : null, getOrderCounts(userId)]);
 
 	return {
 		username: user.username,
@@ -50,7 +62,9 @@ export async function getHomeSummary() {
 			bathroom: { products, outOfStock, toWash },
 			electronics,
 			gearItems,
+			homeItems,
 			documents,
+			orders,
 			trips: upcomingTrips,
 		},
 	};
@@ -65,6 +79,33 @@ async function getPackingProgress(tripId: string) {
 		prisma.essentialProvision.count({ where: { tripId, packed: true } }),
 	]);
 	return { items: clothing + essentials, packed: clothingPacked + essentialsPacked };
+}
+
+/**
+ * How many orders there are, grouped the way the Orders app groups them, and what
+ * this year's came to in each currency.
+ */
+async function getOrderCounts(userId: string) {
+	const fields = { id: true, retailer: true, orderNumber: true, quantity: true, unitPriceCents: true, currency: true } as const;
+	const select = { ...fields, orderedAt: true } as const;
+	const lineSets = await Promise.all([
+		prisma.clothingOrder.findMany({ where: { clothing: { userId } }, select }),
+		prisma.electronicOrder.findMany({ where: { electronic: { userId } }, select }),
+		prisma.gearOrder.findMany({ where: { gear: { userId } }, select }),
+		prisma.furnitureOrder.findMany({ where: { furniture: { userId } }, select }),
+		prisma.bathroomBatch
+			.findMany({ where: { userId, ...purchasedBatch }, select: { ...fields, acquiredAt: true } })
+			.then((batches) => batches.map(({ acquiredAt, ...b }) => ({ ...b, orderedAt: acquiredAt }))),
+	]);
+	const year = new Date().getUTCFullYear();
+	const keys = new Set<string>();
+	const thisYear: Record<string, number> = {};
+	for (const line of lineSets.flat()) {
+		keys.add(orderKey(line) ?? line.id);
+		if (line.unitPriceCents != null && line.orderedAt?.getUTCFullYear() === year)
+			thisYear[line.currency] = (thisYear[line.currency] ?? 0) + line.unitPriceCents * line.quantity;
+	}
+	return { count: keys.size, year, thisYear };
 }
 
 export type HomeSummary = Awaited<ReturnType<typeof getHomeSummary>>;

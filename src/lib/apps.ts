@@ -1,4 +1,4 @@
-import { Backpack, Bath, Cpu, FileText, Map, Settings, Shield, Shirt, type LucideIcon } from "lucide-react";
+import { Backpack, Bath, Cpu, FileText, Map, MapPin, Receipt, Settings, Shield, Shirt, Sofa, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import type { CSSProperties } from "react";
 
@@ -18,18 +18,22 @@ export interface AppDef {
 	icon: LucideIcon;
 	href: Route;
 	accent: AppAccent;
-	/** Where the app sits in the switcher: things you own, the trip planner, or system. */
+	/**
+	 * Where the app sits in the switcher. Catalogs hold what you own and its details;
+	 * Inventory is the one app that changes its state (where it is, how much is left,
+	 * what's dirty, what's out); Plans use your things.
+	 */
 	group: AppGroup;
 	adminOnly?: boolean;
 	launcher?: boolean;
 }
 
-export type AppGroup = "inventory" | "planner" | "system";
+export type AppGroup = "catalog" | "inventory" | "plans" | "system";
 
 export const APPS: AppDef[] = [
 	{
 		id: "closet",
-		group: "inventory",
+		group: "catalog",
 		name: "Closet",
 		description: "Your clothing, outfits, and packing gear.",
 		icon: Shirt,
@@ -38,16 +42,16 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "bathroom",
-		group: "inventory",
+		group: "catalog",
 		name: "Bathroom",
-		description: "Toiletries, appliances, and towels — with stock tracking.",
+		description: "Toiletries, appliances, and towels.",
 		icon: Bath,
 		href: "/bathroom",
 		accent: { base: "oklch(0.62 0.11 230)", subtle: "oklch(0.95 0.03 230)" },
 	},
 	{
 		id: "electronics",
-		group: "inventory",
+		group: "catalog",
 		name: "Electronics",
 		description: "Devices, cables, power banks, and accessories.",
 		icon: Cpu,
@@ -56,7 +60,7 @@ export const APPS: AppDef[] = [
 	},
 	{
 		id: "gear",
-		group: "inventory",
+		group: "catalog",
 		name: "Gear",
 		description: "Water bottles, sunglasses, umbrellas, and other everyday things.",
 		icon: Backpack,
@@ -64,8 +68,26 @@ export const APPS: AppDef[] = [
 		accent: { base: "oklch(0.6 0.13 55)", subtle: "oklch(0.95 0.035 60)" },
 	},
 	{
-		id: "documents",
+		id: "home",
+		group: "catalog",
+		name: "Home",
+		description: "Furniture, kitchenware, appliances, linens, and tools.",
+		icon: Sofa,
+		href: "/home",
+		accent: { base: "oklch(0.5 0.08 75)", subtle: "oklch(0.95 0.02 75)" },
+	},
+	{
+		id: "inventory",
 		group: "inventory",
+		name: "Inventory",
+		description: "Where everything is, what's in stock, what needs washing, and what's checked out.",
+		icon: MapPin,
+		href: "/inventory",
+		accent: { base: "oklch(0.52 0.11 160)", subtle: "oklch(0.95 0.03 160)" },
+	},
+	{
+		id: "documents",
+		group: "catalog",
 		name: "Documents",
 		description: "Your important documents to pack.",
 		icon: FileText,
@@ -73,8 +95,17 @@ export const APPS: AppDef[] = [
 		accent: { base: "oklch(0.58 0.16 25)", subtle: "oklch(0.95 0.03 25)" },
 	},
 	{
+		id: "orders",
+		group: "catalog",
+		name: "Orders",
+		description: "What you bought, where and for how much, and what's missing a receipt.",
+		icon: Receipt,
+		href: "/orders",
+		accent: { base: "oklch(0.54 0.14 330)", subtle: "oklch(0.95 0.03 330)" },
+	},
+	{
 		id: "trips",
-		group: "planner",
+		group: "plans",
 		name: "Trips",
 		description: "Plan, provision, and pack for your trips.",
 		icon: Map,

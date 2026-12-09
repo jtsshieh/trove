@@ -54,10 +54,13 @@ export function ArchivedCheckbox({
 	checked,
 	onCheckedChange,
 	disabled,
+	description = "You no longer have it. It stays on record, but leaves your lists and trips.",
 }: {
 	checked: boolean;
 	onCheckedChange: (archived: boolean) => void;
 	disabled?: boolean;
+	/** What archiving means for this kind of thing. */
+	description?: string;
 }) {
 	const id = useId();
 	return (
@@ -65,7 +68,7 @@ export function ArchivedCheckbox({
 			<Checkbox id={id} disabled={disabled} checked={checked} onCheckedChange={(c) => onCheckedChange(c === true)} className="mt-0.5" />
 			<label htmlFor={id} className="flex flex-col gap-0.5">
 				<span className="text-sm font-medium">Archived</span>
-				<span className="text-meta text-muted-foreground">You no longer have it. It stays on record, but leaves your lists and trips.</span>
+				<span className="text-meta text-muted-foreground">{description}</span>
 			</label>
 		</div>
 	);

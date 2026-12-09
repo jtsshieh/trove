@@ -244,7 +244,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 					type: v.type || null,
 					brand: v.brand || null,
 					images: v.images,
-					archived: v.nature === "Consumable" ? undefined : v.archived,
+					archived: v.archived,
 					forId: v.forId ?? null,
 					sizeUnit: v.nature === "Consumable" ? v.sizeUnit : null,
 				},
@@ -424,11 +424,23 @@ function ProductBody({
 						showVolume={nature === "Consumable"}
 					/>
 				)}
-				{archivable && nature && nature !== "Consumable" && (
+				{archivable && nature && (
 					<FormField
 						control={form.control}
 						name="archived"
-						render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={disabled} />}
+						render={({ field }) => (
+							<ArchivedCheckbox
+								checked={!!field.value}
+								onCheckedChange={field.onChange}
+								disabled={disabled}
+								// A supply you've stopped buying: it's out of mind, not out of the house.
+								description={
+									nature === "Consumable"
+										? "You no longer buy or use it. Its orders and prices stay on record, but it leaves Stock, the board and the catalog."
+										: undefined
+								}
+							/>
+						)}
 					/>
 				)}
 			</div>

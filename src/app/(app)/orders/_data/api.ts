@@ -37,6 +37,8 @@ export type OrderLine = {
 	unitPriceCents: number | null;
 	listPriceCents: number | null;
 	currency: string;
+	/** A supply's purchase, kept as a batch of its units rather than an order row. */
+	batch?: boolean;
 } & AppItem;
 
 /** Lines bought together: one retailer, one order number (or one day, for a receipt with none). */

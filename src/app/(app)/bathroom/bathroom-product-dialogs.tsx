@@ -269,7 +269,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 					</p>
 				)}
 				<VariantManager product={product} disabled={isPending} />
-				<ProductOrders productId={product.id} />
+				<ProductOrders app="bathroom" itemId={product.id} />
 				<DialogFooter className="sm:justify-between">
 					<DeleteBathroomProductDialog product={product} onDeleted={onDone} />
 					<Button type="submit" loading={isPending}>

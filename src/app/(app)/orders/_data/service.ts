@@ -1,13 +1,14 @@
 import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
-import { resizeBatch } from "@/lib/domains/supplies/service";
+import { addBatch, resizeBatch } from "@/lib/domains/supplies/service";
 
 import type { AddLineInput, EditHeaderInput, EditLineInput, LineRef } from "./schemas";
 
 /**
  * Orders are kept where their items are: each app has its own order table, and a
- * bathroom line is a bought batch. These write them from the Orders app, every
- * call scoped by the caller's id.
+ * supply's line (every bathroom line, and a used-up item's in any app) is a
+ * bought batch. These write them from the Orders app, every call scoped by the
+ * caller's id.
  */
 
 type Header = { retailer: string; orderNumber?: string | null; orderedAt?: Date | null };
@@ -18,6 +19,27 @@ export async function addOrderLine(userId: string, input: AddLineInput) {
 	const { app, itemId, quantity, packSize, unitPriceCents, listPriceCents } = input;
 	const data = { ...header(input), quantity, unitPriceCents: unitPriceCents ?? null, listPriceCents: listPriceCents ?? null };
 	const dated = input.orderedAt ?? null;
+	const supply = await prisma.item.findFirst({
+		where: {
+			userId,
+			nature: "Consumable",
+			...{ closet: { clothingId: itemId }, electronics: { electronicId: itemId }, gear: { gearId: itemId }, home: { furnitureId: itemId } }[app],
+		},
+		include: { variants: { orderBy: { order: "asc" }, take: 1, include: { units: { where: { state: "InStock" }, select: { placeId: true } } } } },
+	});
+	// A used-up item is bought as a batch of units, like on Stock: they wait with its sealed ones.
+	if (supply?.variants[0]) {
+		const [variant] = supply.variants;
+		return addBatch(userId, variant.id, {
+			quantity,
+			acquiredAt: dated ?? undefined,
+			retailer: input.retailer,
+			orderNumber: input.orderNumber || null,
+			unitPriceCents: unitPriceCents ?? null,
+			listPriceCents: listPriceCents ?? null,
+			placeId: variant.units[0]?.placeId ?? null,
+		});
+	}
 	switch (app) {
 		case "closet": {
 			const item = await prisma.clothing.findFirst({ where: { id: itemId, userId } });
@@ -62,19 +84,19 @@ function lineTable(app: LineRef["app"], userId: string) {
 	}
 }
 
-async function requireBatch(userId: string, id: string) {
-	const batch = await prisma.itemBatch.findFirst({ where: { id, userId } });
-	if (!batch) throw new ApiError(404, "Line not found");
+/** The batch a line is, if it's a supply's purchase; a bathroom line always is one. */
+async function lineBatch(userId: string, ref: LineRef) {
+	const batch = await prisma.itemBatch.findFirst({ where: { id: ref.id, userId } });
+	if (!batch && ref.app === "bathroom") throw new ApiError(404, "Line not found");
 	return batch;
 }
 
 /**
- * A line's quantity and prices. A bathroom line's quantity is its units: more
+ * A line's quantity and prices. A supply's line's quantity is its units: more
  * adds sealed ones, fewer takes sealed ones off (see resizeBatch).
  */
 export async function editOrderLine(userId: string, ref: LineRef, input: EditLineInput) {
-	if (ref.app === "bathroom") {
-		await requireBatch(userId, ref.id);
+	if (await lineBatch(userId, ref)) {
 		if (input.quantity !== undefined) await resizeBatch(userId, ref.id, input.quantity);
 		return prisma.itemBatch.update({ where: { id: ref.id }, data: { unitPriceCents: input.unitPriceCents, listPriceCents: input.listPriceCents } });
 	}
@@ -88,12 +110,11 @@ export async function editOrderLine(userId: string, ref: LineRef, input: EditLin
 }
 
 /**
- * Take a line off its order. A bathroom batch stays as stock, just no longer
+ * Take a line off its order. A supply's batch stays as stock, just no longer
  * from an order (its units are still owned); any other line is deleted.
  */
 export async function removeOrderLine(userId: string, ref: LineRef) {
-	if (ref.app === "bathroom") {
-		await requireBatch(userId, ref.id);
+	if (await lineBatch(userId, ref)) {
 		await prisma.itemBatch.update({ where: { id: ref.id }, data: { retailer: null, orderNumber: null } });
 		return { ok: true as const };
 	}
@@ -109,7 +130,7 @@ export async function editOrderHeader(userId: string, input: EditHeaderInput) {
 	const h = header(input);
 	await prisma.$transaction(async (tx) => {
 		for (const ref of input.lines) {
-			if (ref.app === "bathroom") {
+			if (ref.app === "bathroom" || (await tx.itemBatch.count({ where: { id: ref.id, userId } }))) {
 				const { count } = await tx.itemBatch.updateMany({
 					where: { id: ref.id, userId },
 					// A batch's date is when it came; an order with no date leaves it be.

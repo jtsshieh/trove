@@ -60,8 +60,7 @@ function GapsView({ gaps }: { gaps: OrderGaps }) {
 				<TileStyleToggle />
 			</HeaderActions>
 			<p className="text-body text-muted-foreground max-w-2xl">
-				Things you own that no order line points to. Add the order in the item's own app and it leaves this list. A bathroom consumable counts once it has any
-				batch.
+				Things you own that no order line points to. Add the order in the item's own app and it leaves this list. A used-up supply counts once it has any batch.
 			</p>
 			{total === 0 && <EmptyState icon={<CircleCheck />} title="Every item has an order" />}
 			{sections.map(([appId, items]) => {

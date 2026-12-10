@@ -230,7 +230,8 @@ function OrderLineRow({ line }: { line: OrderLine }) {
 function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 	const edit = useEditOrderLine();
 	const remove = useRemoveOrderLine();
-	const bathroom = line.app === "bathroom";
+	// A supply's line is a batch: its count is units in stock.
+	const batch = !!line.batch;
 	const [quantity, setQuantity] = useState(line.quantity);
 	const [packSize, setPackSize] = useState(line.packSize);
 	const [unitPriceCents, setUnitPrice] = useState(line.unitPriceCents);
@@ -254,7 +255,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 	async function takeOff() {
 		try {
 			await remove.mutateAsync(ref);
-			toast.success(bathroom ? "Taken off the order · its units are still in stock" : "Taken off the order");
+			toast.success(batch ? "Taken off the order · its units are still in stock" : "Taken off the order");
 		} catch {
 			// The mutation already showed a toast.
 		}
@@ -306,7 +307,7 @@ function LineForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
 					</>
 				}
 			</div>
-			{bathroom && quantity !== line.quantity && (
+			{batch && quantity !== line.quantity && (
 				<p className="text-meta text-muted-foreground">
 					{quantity > line.quantity
 						? `${quantity - line.quantity} more go into stock, sealed.`

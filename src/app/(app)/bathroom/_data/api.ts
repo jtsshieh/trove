@@ -88,6 +88,12 @@ export const reorderBathroomProduct = (id: string, order: string) => api.patch<{
 export const addBathroomVariant = (productId: string, input: CreateVariantInput) =>
 	api.post<ItemVariant>(`/api/bathroom-products/${productId}/variants`, input);
 
+/** Add a size to a supply outside Bathroom, by its item. */
+export const addItemVariant = (itemId: string, input: CreateVariantInput) => api.post<ItemVariant>(`/api/items/${itemId}/variants`, input);
+
+/** Delete a size never bought or used (409s otherwise). */
+export const deleteUnusedVariant = (id: string) => api.del<{ ok: true }>(`/api/variants/${id}?unused=1`);
+
 export const editBathroomVariant = (id: string, input: EditVariantInput) => api.patch<ItemVariant>(`/api/variants/${id}`, input);
 
 export const deleteBathroomVariant = (id: string) => api.del<{ ok: true }>(`/api/variants/${id}`);

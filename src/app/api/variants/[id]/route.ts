@@ -14,5 +14,7 @@ export const PATCH = authedRoute({
 
 export const DELETE = authedRoute({
 	params: paramsSchema,
-	handler: ({ user, params }) => service.deleteVariant(user.id, params.id),
+	// `?unused=1`: only a size never bought or used.
+	query: z.object({ unused: z.literal("1").optional() }),
+	handler: ({ user, params, query }) => service.deleteVariant(user.id, params.id, { unusedOnly: !!query.unused }),
 });

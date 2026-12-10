@@ -85,8 +85,19 @@ export async function editVariant(userId: string, id: string, input: EditVariant
 	});
 }
 
-export async function deleteVariant(userId: string, id: string) {
+/**
+ * Delete a size. With `unusedOnly`, only one never bought or used (no batches, no
+ * units), so no purchase or history goes with it.
+ */
+export async function deleteVariant(userId: string, id: string, { unusedOnly = false } = {}) {
 	const variant = await requireVariant(userId, id);
+	if (unusedOnly) {
+		const [batches, units] = await Promise.all([
+			prisma.itemBatch.count({ where: { variantId: variant.id } }),
+			prisma.itemUnit.count({ where: { variantId: variant.id } }),
+		]);
+		if (batches + units > 0) throw new ApiError(409, "It has been bought, so it stays");
+	}
 	await prisma.itemVariant.delete({ where: { id: variant.id } });
 	return { ok: true as const };
 }

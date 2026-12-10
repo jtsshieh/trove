@@ -113,6 +113,26 @@ export function useDeleteBathroomVariant() {
 	});
 }
 
+/** A size for a supply outside Bathroom, added by its item. */
+export function useAddItemVariant() {
+	const invalidate = useInvalidateProducts();
+	return useMutation({
+		mutationFn: ({ itemId, input }: { itemId: string; input: CreateVariantInput }) => api.addItemVariant(itemId, input),
+		onSuccess: invalidate,
+		onError: onMutationError,
+	});
+}
+
+/** Deleting a size never bought or used; one that was stays, with its history. */
+export function useDeleteUnusedVariant() {
+	const invalidate = useInvalidateProducts();
+	return useMutation({
+		mutationFn: (id: string) => api.deleteUnusedVariant(id),
+		onSuccess: invalidate,
+		onError: onMutationError,
+	});
+}
+
 export function useAddBathroomBatch() {
 	const invalidate = useInvalidateStock();
 	return useMutation({

@@ -9,7 +9,7 @@ const cents = z.number().int().min(0).max(10_000_000).nullish();
 
 /** Where a receipt's line goes: an item in an app that keeps orders, or a size of a supply (bought as a batch). */
 const lineTargetSchema = z.discriminatedUnion("app", [
-	z.object({ app: z.enum(["closet", "electronics", "gear", "home"]), itemId: z.string().min(1) }),
+	z.object({ app: z.enum(["closet", "containers", "electronics", "gear", "home"]), itemId: z.string().min(1) }),
 	z.object({ app: z.literal("supply"), variantId: z.string().min(1) }),
 ]);
 

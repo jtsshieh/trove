@@ -9,6 +9,7 @@ import { FormEvent, useEffect, useId, useState } from "react";
 import { FurnitureKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
+import { SupplyPanel } from "@/app/(app)/inventory/_components/supply-panel";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
@@ -206,6 +207,7 @@ export function EditFurnitureDialog({
 							supply={!!furniture?.item && furniture.item.nature !== "Durable"}
 						/>
 						{furniture?.item && <ItemNatureField itemId={furniture.item.id} nature={furniture.item.nature} options={["Launderable", "Consumable"]} />}
+						{furniture?.item && <SupplyPanel itemId={furniture.item.id} disabled={isPending} />}
 						{!!furniture?.accessories.length && (
 							<section aria-labelledby="furniture-parts" className="flex flex-col gap-2">
 								<h3 id="furniture-parts" className="text-label">

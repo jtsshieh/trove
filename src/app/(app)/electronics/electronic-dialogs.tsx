@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
+import { SupplyPanel } from "@/app/(app)/inventory/_components/supply-panel";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
@@ -205,6 +206,7 @@ export function EditElectronicDialog({
 						</DialogHeader>
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} supply={electronic?.item?.nature === "Consumable"} />
 						{electronic?.item && <ItemNatureField itemId={electronic.item.id} nature={electronic.item.nature} options={["Consumable"]} />}
+						{electronic?.item && <SupplyPanel itemId={electronic.item.id} disabled={isPending} />}
 						{parts.length > 0 && (
 							<section aria-labelledby="electronic-parts" className="flex flex-col gap-2">
 								<h3 id="electronic-parts" className="text-label">

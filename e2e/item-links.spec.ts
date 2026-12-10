@@ -148,6 +148,70 @@ test("attach — a host's move carries what's attached, and detach puts it in a 
 	expect(electronic(after, "Phone Case").holdings.map((h) => h.placeId)).toEqual([dorm]);
 });
 
+test("put on — a supply goes on a thing, the next one replaces it, and Take off uses it up", async ({ page }) => {
+	const phone = await addElectronic(page, "Pixel Phone", "Device", "Home");
+	// Three screen protectors at Home, used up rather than kept: a supply.
+	await post(page, "/api/electronics", { name: "Glass Screen Protector", kind: "ScreenProtector", quantity: 3 });
+	const b = await board(page);
+	const home = placeId(b, "Home");
+	const protector = electronic(b, "Glass Screen Protector");
+	await post(page, "/api/places/transitions", { action: "move", itemId: protector.id, holdingId: null, quantity: 3, toPlaceId: home });
+	const nature = await page.request.put(`/api/items/${protector.id}/nature`, { data: { json: { nature: "Consumable" } } });
+	expect(nature.ok()).toBe(true);
+	type Units = { units: { id: string; hostId: string; itemId: string }[] };
+	const onPhone = async () => ((await (await page.request.get("/api/items/links")).json()).json as Units).units.filter((u) => u.hostId === phone);
+
+	const putOneOn = async () => {
+		await page
+			.getByTestId("supply-row")
+			.filter({ hasText: "Glass Screen Protector" })
+			.getByRole("button", { name: /^More for / })
+			.click();
+		await page.getByRole("menuitem", { name: "Put one on…" }).click();
+		const picker = page.getByTestId("item-picker");
+		await picker.getByRole("combobox").fill("Pixel");
+		await picker.getByRole("option", { name: /Pixel Phone/ }).click();
+		const dialog = page.getByTestId("put-on-dialog");
+		await expect(dialog).toContainText("Put a Glass Screen Protector on Pixel Phone");
+		// A sealed one from where the phone is, to start with.
+		await expect(dialog.getByRole("radio", { name: /A sealed one at Home/ })).toHaveAttribute("aria-checked", "true");
+		return dialog;
+	};
+
+	await page.goto(`/inventory?place=${home}`);
+	await page.waitForLoadState("networkidle").catch(() => {});
+
+	// The first: nothing on it yet, so nothing to replace.
+	let dialog = await putOneOn();
+	await expect(dialog.getByText("Replace the one on it now")).toHaveCount(0);
+	await shot(page, "put-on-dialog");
+	await dialog.getByRole("button", { name: "Put it on" }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(row(page, phone).getByTestId("row-attached")).toContainText("with Glass Screen Protector");
+	const [first] = await onPhone();
+	expect(first).toBeTruthy();
+
+	// The second: it replaces the one on it, which is used up.
+	dialog = await putOneOn();
+	const replace = dialog.getByRole("checkbox", { name: /Replace the one on it now/ });
+	await expect(replace).toBeChecked();
+	await shot(page, "put-on-replace");
+	await dialog.getByRole("button", { name: "Put it on" }).click();
+	await expect(dialog).toHaveCount(0);
+	const second = await onPhone();
+	expect(second).toHaveLength(1);
+	expect(second[0].id).not.toBe(first.id);
+
+	// Take off, from the phone's row: it's used up, and the phone has nothing on it.
+	await row(page, phone).getByTestId("row-attached").click();
+	const part = row(page, phone).getByTestId("attached-part").filter({ hasText: "Glass Screen Protector" });
+	await expect(part).toContainText("on since");
+	await part.getByRole("button", { name: "Take off" }).click();
+	await expect(page.getByText("Took the Glass Screen Protector off")).toBeVisible();
+	await expect(row(page, phone).getByTestId("row-attached")).toHaveCount(0);
+	expect(await onPhone()).toHaveLength(0);
+});
+
 test("set — a member wears a chip, says when another is apart, and a move asks to bring the set", async ({ page }) => {
 	// Seeded: the iPad and the Phone Charger are a set, both at Home. Take the charger to the Dorm.
 	const b = await board(page);

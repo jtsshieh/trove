@@ -41,6 +41,8 @@ export function describeMovement(m: Movement, names: MovementNames = {}): string
 			return asHost ? `${names.item ?? "Something"} attached` : `Attached to ${host}`;
 		case MovementKind.Detached:
 			return asHost ? `${names.item ?? "Something"} detached, to ${to}` : `Detached from ${host}, to ${to}`;
+		case MovementKind.Counted:
+			return `Counted at ${to}: ${m.fromQuantity ?? 0} → ${m.toQuantity ?? m.quantity}`;
 	}
 }
 

@@ -139,6 +139,9 @@ enum MovementKind {
   // Attached to a host (`hostId`), or detached from it to a place.
   Attached
   Detached
+  // A stock count corrected what's on hand at a place (`toPlaceId`): how many there
+  // were (`fromQuantity`) and how many were counted (`toQuantity`).
+  Counted
 }
 
 /// The audit log: one row per change of where something is or what state it's in.
@@ -146,8 +149,11 @@ model Movement {
   id String   @id @default(cuid())
   at DateTime @default(now())
 
-  kind     MovementKind
-  quantity Int          @default(1)
+  kind         MovementKind
+  quantity     Int          @default(1)
+  // A count's before and after (Counted only).
+  fromQuantity Int?         @map("from_quantity")
+  toQuantity   Int?         @map("to_quantity")
 
   itemId       String  @map("item_id")
   item         Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)

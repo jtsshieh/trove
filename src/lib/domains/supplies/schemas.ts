@@ -111,6 +111,33 @@ export const bulkMarkUnitsSchema = z.object({
 	count: z.number().int().min(1).max(999),
 });
 
+const counted = z.number().int().min(0).max(999);
+
+/**
+ * A stock count at a location (a top-level place and everything in it): for each
+ * supply counted, how many of each size are in use and spare there (a refill is
+ * only ever spare). New ones go where its in-use ones are used (`inUseAt`) and
+ * where its spares wait (`spareAt`), both inside the location.
+ */
+export const countStockSchema = z.object({
+	locationId: z.string(),
+	supplies: z
+		.array(
+			z.object({
+				itemId: z.string(),
+				inUseAt: z.string(),
+				spareAt: z.string(),
+				sizes: z
+					.array(z.object({ variantId: z.string(), inUse: counted.optional(), spare: counted }))
+					.min(1)
+					.max(50),
+			}),
+		)
+		.min(1)
+		.max(1000),
+});
+
+export type CountStockInput = z.infer<typeof countStockSchema>;
 export type VariantInput = z.infer<typeof variantInputSchema>;
 export type CreateVariantInput = z.infer<typeof createVariantSchema>;
 export type EditVariantInput = z.infer<typeof editVariantSchema>;

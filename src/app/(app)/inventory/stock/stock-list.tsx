@@ -1,12 +1,13 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, ListChecks, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useId, useState } from "react";
 
-import { HeaderMeta } from "@/components/app-shell/header-slots";
+import { HeaderActions, HeaderMeta } from "@/components/app-shell/header-slots";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useVolumeUnit } from "@/components/volume-unit";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
@@ -22,6 +23,7 @@ import { ShelfEmpty, variantName } from "@/app/(app)/bathroom/_components/stock-
 import { AddInBathroom } from "../_components/add-in-bathroom";
 import { BuyForm } from "../_components/buy-units";
 import { supplyDetail } from "../board-model";
+import { StockCount } from "./stock-count";
 import { locationStock, type LocationStock, type StockEntry } from "./stock-model";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
@@ -66,6 +68,9 @@ function LocationSwitch({ locations, paths }: { locations: LocationStock[]; path
 	// Picking is local and instant (the URL follows without a navigation), and the
 	// panel renders a beat behind it, so the tab pill moves at once.
 	const [picked, setPicked] = useState(params.get("at"));
+	// Count mode, kept in the URL (?count=1) like the location; an unsaved count asks before it's dropped.
+	const [counting, setCounting] = useState(params.get("count") === "1");
+	const [countDirty, setCountDirty] = useState(false);
 	const tab = locations.find((l) => l.location.id === picked) ?? locations[0];
 	const shownId = useDeferredValue(tab.location.id);
 	const chosen = locations.find((l) => l.location.id === shownId) ?? tab;
@@ -75,15 +80,41 @@ function LocationSwitch({ locations, paths }: { locations: LocationStock[]; path
 	if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
 	const direction = shown.index !== index ? (index > shown.index ? 1 : -1) : shown.direction;
 
+	const discardCount = () => !countDirty || window.confirm(`Drop the unsaved count at ${chosen.location.name}?`);
+
 	function choose(id: string) {
+		if (id === tab.location.id || !discardCount()) return;
+		setCountDirty(false);
 		setPicked(id);
 		const next = new URLSearchParams(window.location.search);
 		next.set("at", id);
 		window.history.replaceState(null, "", `?${next}`);
 	}
 
+	/** Into or out of Count mode; out asks first when the count isn't saved (`saved`: it just was). */
+	function count(on: boolean, saved = false) {
+		if (!on && !saved && !discardCount()) return;
+		setCountDirty(false);
+		setCounting(on);
+		const next = new URLSearchParams(window.location.search);
+		if (on) next.set("count", "1");
+		else next.delete("count");
+		window.history.replaceState(null, "", next.size ? `?${next}` : window.location.pathname);
+	}
+
 	return (
 		<LayoutGroup>
+			<HeaderActions>
+				{counting ? (
+					<Button type="button" variant="outline" onClick={() => count(false)}>
+						<X /> Done counting
+					</Button>
+				) : (
+					<Button type="button" variant="outline" onClick={() => count(true)}>
+						<ListChecks /> Count
+					</Button>
+				)}
+			</HeaderActions>
 			<div role="tablist" aria-label="Location" className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 py-1">
 				{locations.map(({ location, counts }) => {
 					const current = location.id === tab.location.id;
@@ -144,7 +175,11 @@ function LocationSwitch({ locations, paths }: { locations: LocationStock[]; path
 				transition={{ duration: reduce ? 0 : 0.24, ease: EASE }}
 				className="max-w-5xl pb-16 will-change-transform"
 			>
-				<LocationColumn stock={chosen} paths={paths} />
+				{counting ? (
+					<StockCount stock={chosen} paths={paths} onDirtyChange={setCountDirty} onDone={() => count(false, true)} />
+				) : (
+					<LocationColumn stock={chosen} paths={paths} />
+				)}
 			</motion.div>
 		</LayoutGroup>
 	);

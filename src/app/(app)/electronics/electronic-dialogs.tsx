@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { Plus, Trash2, X } from "lucide-react";
 import React, { FormEvent, useEffect, useId, useState } from "react";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
@@ -99,6 +100,11 @@ export function CreateElectronicDialog({ defaultKind }: { defaultKind?: Electron
 	const form = useAppForm({
 		schema: createElectronicSchema,
 		defaultValues: { ...electronicDefaults(null), kind: defaultKind ?? null },
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("electronics", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

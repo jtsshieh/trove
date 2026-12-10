@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useId, useState } from "react";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { FurnitureKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
@@ -89,6 +90,11 @@ export function CreateFurnitureDialog({
 	const form = useAppForm({
 		schema: createFurnitureSchema,
 		defaultValues: defaults(),
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("home", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	// The Add menu picks the kind before opening.

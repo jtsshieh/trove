@@ -1,5 +1,6 @@
 "use client";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { BottleHolds, BottleStyle, ContainerType } from "@/generated/prisma/enums";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -40,6 +41,11 @@ export function CreateContainerDialog() {
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
 		},
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("containers", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

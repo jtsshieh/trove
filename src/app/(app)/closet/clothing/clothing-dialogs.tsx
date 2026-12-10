@@ -1,5 +1,6 @@
 "use client";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import type { Brand, ClothingOrder, ClothingType } from "@/generated/prisma/client";
 import type { ClothingCategory } from "@/generated/prisma/enums";
 import { format } from "date-fns";
@@ -66,6 +67,11 @@ export function CreateClothingDialog({ brands, types, render }: CreateClothingDi
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
 		},
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("closet", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

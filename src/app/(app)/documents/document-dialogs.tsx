@@ -1,5 +1,6 @@
 "use client";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import type { Document } from "@/generated/prisma/client";
 import { Pencil, Plus, ScanLine, Trash } from "lucide-react";
 import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -76,6 +77,11 @@ export function CreateDocumentDialog() {
 	const form = useAppForm({
 		schema: createDocumentSchema,
 		defaultValues: { name: "" },
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("documents", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

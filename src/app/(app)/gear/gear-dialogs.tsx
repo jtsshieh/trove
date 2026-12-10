@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useId, useState } from "react";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { GearKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
@@ -70,6 +71,11 @@ export function CreateGearDialog({ defaultKind }: { defaultKind?: GearKind } = {
 	const form = useAppForm({
 		schema: createGearSchema,
 		defaultValues: { ...gearDefaults(null), kind: defaultKind ?? null },
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("gear", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

@@ -5,6 +5,7 @@ import { ImagePlus, Loader2, Plus, Trash, X } from "lucide-react";
 import { Children, FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
 import { GoesWithField } from "@/components/goes-with-field";
@@ -82,6 +83,11 @@ export function CreateBathroomProductDialog({ defaultType }: { defaultType?: str
 			images: [] as ItemImageInput[],
 			variants: [],
 		},
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("bathroom", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const reset = () => {

@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
+import { fillFromCapture, useCapture } from "@/lib/capture";
 import { GoesWithField } from "@/components/goes-with-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -31,6 +32,11 @@ export function CreateLuggageDialog() {
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
 		},
+	});
+	// Opened from a photo ("Add from photo"): fill in what was read.
+	useCapture("luggage", (capture) => {
+		fillFromCapture(form, capture);
+		setOpen(true);
 	});
 
 	const onSubmit = form.handleSubmit(async (data) => {

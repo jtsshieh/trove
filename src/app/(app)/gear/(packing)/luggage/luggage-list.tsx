@@ -18,6 +18,8 @@ import { useTileListClass } from "@/components/tile";
 import { luggageTileContent } from "@/lib/packing-gear-tile";
 import { reorderLuggage } from "./_data/api";
 import { luggageKeys } from "./_data/queries";
+import { useLinkedItem } from "@/lib/use-linked-item";
+
 import { CreateLuggageDialog, EditLuggageDialog } from "./luggage-dialogs";
 import { type LuggageWithImages } from "@/lib/item-images";
 
@@ -69,6 +71,12 @@ export function LuggageList({ luggage }: { luggage: LuggageWithImages[] }) {
 	const tileList = useTileListClass(true);
 	const [editing, setEditing] = useState<LuggageWithImages | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
+	const openEditor = useCallback((item: LuggageWithImages) => {
+		setEditing(item);
+		setEditOpen(true);
+	}, []);
+	// Find links here with ?item= to open one.
+	useLinkedItem(luggage, openEditor);
 	const live = editing ? (luggage.find((i) => i.id === editing.id) ?? editing) : null;
 
 	if (luggage.length === 0)
@@ -95,6 +103,7 @@ export function LuggageList({ luggage }: { luggage: LuggageWithImages[] }) {
 							<GearCard
 								cardRef={ref}
 								testId="luggage-card"
+								itemId={item.id}
 								content={luggageTileContent(item)}
 								quantity={item.quantity}
 								isDragging={isDragging}

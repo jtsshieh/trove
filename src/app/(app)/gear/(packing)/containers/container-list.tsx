@@ -18,6 +18,8 @@ import { useTileListClass } from "@/components/tile";
 import { containerTileContent } from "@/lib/packing-gear-tile";
 import { reorderContainer } from "./_data/api";
 import { containerKeys } from "./_data/queries";
+import { useLinkedItem } from "@/lib/use-linked-item";
+
 import { CreateContainerDialog, EditContainerDialog } from "./container-dialogs";
 import { type ContainerWithImages } from "@/lib/item-images";
 
@@ -69,6 +71,12 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 	const tileList = useTileListClass(true);
 	const [editing, setEditing] = useState<ContainerWithImages | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
+	const openEditor = useCallback((item: ContainerWithImages) => {
+		setEditing(item);
+		setEditOpen(true);
+	}, []);
+	// Find links here with ?item= to open one.
+	useLinkedItem(containers, openEditor);
 	const live = editing ? (containers.find((i) => i.id === editing.id) ?? editing) : null;
 
 	if (containers.length === 0)
@@ -95,6 +103,7 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 							<GearCard
 								cardRef={ref}
 								testId="container-card"
+								itemId={item.id}
 								content={containerTileContent(item)}
 								quantity={item.quantity}
 								isDragging={isDragging}

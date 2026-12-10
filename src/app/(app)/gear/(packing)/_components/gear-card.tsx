@@ -14,6 +14,7 @@ export function GearCard({
 	isDropTarget,
 	delay,
 	testId,
+	itemId,
 	onOpen,
 }: {
 	cardRef: (node: HTMLElement | null) => void;
@@ -24,6 +25,8 @@ export function GearCard({
 	isDropTarget?: boolean;
 	delay: number;
 	testId: string;
+	/** Marks the card for a link that opens it (`?item=`). */
+	itemId: string;
 	onOpen: () => void;
 }) {
 	const name = content.label ?? content.title;
@@ -37,6 +40,7 @@ export function GearCard({
 			tabIndex={0}
 			aria-label={`Edit ${name}`}
 			data-testid={testId}
+			data-item-id={itemId}
 			data-name={name}
 			onClick={onOpen}
 			onKeyDown={(e) => {

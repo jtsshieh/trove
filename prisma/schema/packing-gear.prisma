@@ -14,6 +14,12 @@ model Container {
   color     String?
   type      ContainerType
 
+  // A travel bottle's size and kind (null unless `type` is Bottle): how much it
+  // holds, how it dispenses, and the thickest product it takes.
+  capacityMl Float?       @map("capacity_ml")
+  style      BottleStyle?
+  holds      BottleHolds?
+
   quantity Int @default(1)
 
   images ItemImage[] // ordered photos; the first is the primary
@@ -26,6 +32,10 @@ model Container {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   provisions ContainerProvision[]
+
+  // Toiletries decanted into this bottle, on trips and in templates.
+  decants         EssentialProvision[]
+  templateDecants EssentialGroupItem[]
 
   @@map("containers")
 }
@@ -65,4 +75,20 @@ model Luggage {
 enum ContainerType {
   Clothes
   Essentials
+  // A travel bottle a toiletry is decanted into for a trip.
+  Bottle
+}
+
+enum BottleStyle {
+  Squeeze
+  Spray
+  CreamJar
+  Pump
+}
+
+// The thickest product a bottle takes: a Cream bottle also takes gels and liquids.
+enum BottleHolds {
+  Liquid
+  Gel
+  Cream
 }

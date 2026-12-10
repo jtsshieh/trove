@@ -58,5 +58,10 @@ model EssentialGroupItem {
   gearId String? @map("gear_id")
   gear   Gear?   @relation(fields: [gearId], references: [id], onDelete: Cascade)
 
+  // The bottle this template decants it into, copied onto a trip that imports it.
+  decantContainerId String?    @map("decant_container_id")
+  decantContainer   Container? @relation(fields: [decantContainerId], references: [id], onDelete: SetNull)
+  fillMl            Float?     @map("fill_ml")
+
   @@map("essential_group_items")
 }

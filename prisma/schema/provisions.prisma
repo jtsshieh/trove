@@ -107,6 +107,14 @@ model EssentialProvision {
   tripEssentialGroupId String?             @map("trip_essential_group_id")
   tripEssentialGroup   TripEssentialGroup? @relation(fields: [tripEssentialGroupId], references: [id], onDelete: SetNull)
 
+  // Decanted for this trip: the travel bottle (a Bottle container) it goes in,
+  // and how much goes in. The product itself stays home; the bottle travels.
+  decantContainerId String?    @map("decant_container_id")
+  decantContainer   Container? @relation(fields: [decantContainerId], references: [id], onDelete: SetNull)
+  fillMl            Float?     @map("fill_ml")
+  // When the bottle was checked out to the trip (its holding went Out).
+  decantOutAt       DateTime?  @map("decant_out_at")
+
   @@index([tripId, section, day])
   @@map("essential_provisions")
 }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { type ComplianceItem, evaluateBag, evaluateTripCarryOn, isLiquidForm } from "./liquids-compliance";
+import {
+	bottleFits,
+	canDecant,
+	type ComplianceItem,
+	type DecantBottle,
+	evaluateBag,
+	evaluateTripCarryOn,
+	isLiquidForm,
+	pickDecantBottle,
+} from "./liquids-compliance";
 
 const item = (over: Partial<ComplianceItem>): ComplianceItem => ({
 	id: "x",
@@ -55,5 +64,69 @@ describe("liquids-compliance", () => {
 			{ luggageProvisionId: "b", luggageName: "Personal", items: [item({ capacityMl: 50 })] },
 		]);
 		expect(r.status).toBe("over");
+	});
+
+	it("a decanted liquid counts as its bottle, not its own size", () => {
+		const r = evaluateBag([item({ id: "cl", name: "Cleanser", capacityMl: 236, bottle: { name: "89 mL bottle", capacityMl: 89 } })]);
+		expect(r.status).toBe("compliant");
+		expect(r.items[0]).toMatchObject({ status: "compliant", capacityMl: 89, decantedInto: "89 mL bottle" });
+		expect(r.totalCompliantLiquidMl).toBe(89);
+	});
+
+	it("a bottle over 100 mL is still over, and one of unknown size is unknown", () => {
+		expect(evaluateBag([item({ capacityMl: 50, bottle: { name: "Big", capacityMl: 120 } })]).status).toBe("over");
+		expect(evaluateBag([item({ capacityMl: 50, bottle: { name: "?", capacityMl: null } })]).items[0].status).toBe("unknownCapacity");
+	});
+
+	it("only consumable liquids can be decanted", () => {
+		expect(canDecant("Consumable", "Cream")).toBe(true);
+		expect(canDecant("Consumable", "Powder")).toBe(false);
+		expect(canDecant("Durable", "Liquid")).toBe(false);
+	});
+
+	it("a bottle takes only the forms it suits", () => {
+		const squeezeCream = { style: "Squeeze", holds: "Cream" } as const;
+		const squeezeLiquid = { style: "Squeeze", holds: "Liquid" } as const;
+		expect(bottleFits(squeezeCream, "Liquid")).toBe(true);
+		expect(bottleFits(squeezeCream, "Cream")).toBe(true);
+		expect(bottleFits(squeezeCream, "Aerosol")).toBe(false);
+		expect(bottleFits(squeezeLiquid, "Gel")).toBe(false);
+		expect(bottleFits({ style: "Spray", holds: "Liquid" }, "Aerosol")).toBe(true);
+		expect(bottleFits({ style: "Spray", holds: "Liquid" }, "Cream")).toBe(false);
+		expect(bottleFits({ style: "CreamJar", holds: "Cream" }, "Aerosol")).toBe(false);
+		expect(bottleFits({ style: "CreamJar", holds: "Cream" }, "Cream")).toBe(true);
+		expect(bottleFits(squeezeCream, "Powder")).toBe(false);
+	});
+
+	const bottle = (over: Partial<DecantBottle>): DecantBottle => ({ id: "b", name: "B", capacityMl: 89, style: "Squeeze", holds: "Cream", free: 1, ...over });
+
+	it("picks the smallest free bottle that fits and is within the limit", () => {
+		const bottles = [
+			bottle({ id: "big", capacityMl: 89 }),
+			bottle({ id: "small", capacityMl: 60 }),
+			bottle({ id: "taken", capacityMl: 30, free: 0 }),
+			bottle({ id: "spray", capacityMl: 20, style: "Spray", holds: "Liquid" }),
+			bottle({ id: "huge", capacityMl: 150 }),
+		];
+		expect(pickDecantBottle("Cream", bottles)?.id).toBe("small");
+		expect(pickDecantBottle("Liquid", bottles)?.id).toBe("spray");
+		expect(pickDecantBottle("Aerosol", [bottle({})])).toBeNull();
+	});
+
+	it("offers each over-limit liquid a free bottle, not the same one twice", () => {
+		const r = evaluateTripCarryOn(
+			[
+				{ luggageProvisionId: "a", luggageName: "Carry-on", items: [item({ id: "sh", capacityMl: 250 }), item({ id: "cd", capacityMl: 250 })] },
+				{ luggageProvisionId: "b", luggageName: "Personal", items: [item({ id: "lo", capacityMl: 250 })] },
+			],
+			[bottle({ id: "small", capacityMl: 60 }), bottle({ id: "big", capacityMl: 89, free: 2 })],
+		);
+		const fixes = r.bags.flatMap((b) => b.result.items.map((i) => i.fix?.bottleId ?? null));
+		expect(fixes).toEqual(["small", "big", "big"]);
+	});
+
+	it("no fix is offered when no bottle is free", () => {
+		const r = evaluateBag([item({ capacityMl: 250 })], [bottle({ free: 0 })]);
+		expect(r.items[0].fix).toBeNull();
 	});
 });

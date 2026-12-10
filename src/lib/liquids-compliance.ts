@@ -1,8 +1,9 @@
 // TSA 3-1-1 carry-on liquids compliance. Only consumable bathroom liquids count;
 // appliances, launderables, non-liquid forms, and non-carry-on bags are exempt.
-// Type-only prisma imports keep this module runtime-pure (easy to unit-test).
+// A liquid decanted into a travel bottle counts as the bottle, not its own
+// container. Type-only prisma imports keep this module runtime-pure (easy to unit-test).
 
-import type { BathroomForm, ItemNature } from "@/generated/prisma/enums";
+import type { BathroomForm, BottleHolds, BottleStyle, ItemNature } from "@/generated/prisma/enums";
 
 import { QUART_BAG_ML, TSA_CONTAINER_LIMIT_ML, formatVolume } from "./units";
 
@@ -12,12 +13,62 @@ export function isLiquidForm(form: BathroomForm | null | undefined): boolean {
 	return form != null && LIQUID_FORMS.has(form);
 }
 
+/** A consumable liquid can go in a travel bottle; nothing else can. */
+export function canDecant(nature: ItemNature, form: BathroomForm | null | undefined): boolean {
+	return nature === "Consumable" && isLiquidForm(form);
+}
+
+/** How thick a form is, to match the thickest a bottle takes (`holds`). */
+const THICKNESS: Partial<Record<BathroomForm, number>> = { Liquid: 0, Gel: 1, Cream: 2, Paste: 2 };
+const HOLDS_THICKNESS: Record<BottleHolds, number> = { Liquid: 0, Gel: 1, Cream: 2 };
+
+export interface BottleKind {
+	style: BottleStyle | null;
+	holds: BottleHolds | null;
+}
+
+/**
+ * Whether a bottle suits a product's form. A spray takes only what sprays
+ * (liquids and aerosols); a cream jar only what scoops (creams, pastes, gels);
+ * a squeeze or pump bottle takes anything up to the thickest it `holds` (a
+ * Cream bottle takes gels and liquids too), never an aerosol.
+ */
+export function bottleFits(bottle: BottleKind, form: BathroomForm | null | undefined): boolean {
+	if (!isLiquidForm(form) || !form) return false;
+	if (bottle.style === "Spray") return form === "Liquid" || form === "Aerosol";
+	if (bottle.style === "CreamJar") return form === "Cream" || form === "Paste" || form === "Gel";
+	const thickness = THICKNESS[form];
+	if (thickness === undefined) return false;
+	return thickness <= HOLDS_THICKNESS[bottle.holds ?? "Liquid"];
+}
+
+/** One of the user's travel bottles, and how many of it are still free on this trip. */
+export interface DecantBottle extends BottleKind {
+	id: string;
+	name: string;
+	capacityMl: number | null;
+	/** Copies not holding another product on this trip (its quantity less its decants). */
+	free: number;
+}
+
+/**
+ * The bottle a carry-on liquid could go in to pass: the smallest free one that
+ * suits its form and is itself within the 100 mL limit. Null when none is.
+ */
+export function pickDecantBottle(form: BathroomForm | null | undefined, bottles: readonly DecantBottle[]): DecantBottle | null {
+	const fitting = bottles.filter((b) => b.free > 0 && b.capacityMl != null && b.capacityMl <= TSA_CONTAINER_LIMIT_ML && bottleFits(b, form));
+	fitting.sort((a, b) => a.capacityMl! - b.capacityMl! || a.name.localeCompare(b.name));
+	return fitting[0] ?? null;
+}
+
 export interface ComplianceItem {
 	id: string;
 	name: string;
 	nature: ItemNature;
 	form: BathroomForm | null;
 	capacityMl: number | null;
+	/** The travel bottle it's decanted into, which is what goes through security. */
+	bottle?: { name: string; capacityMl: number | null } | null;
 }
 
 export type ItemStatus =
@@ -30,7 +81,12 @@ export interface ItemResult {
 	id: string;
 	name: string;
 	status: ItemStatus;
+	/** What counts: the bottle's capacity when decanted, else the product's own. */
 	capacityMl: number | null;
+	/** The bottle it's decanted into, if it is. */
+	decantedInto: string | null;
+	/** For a liquid over the limit: a free bottle it could be decanted into to pass. */
+	fix: { bottleId: string; bottleName: string; capacityMl: number } | null;
 }
 
 export interface BagComplianceResult {
@@ -44,19 +100,35 @@ export interface BagComplianceResult {
 	violations: string[]; // human-readable, conversion-aware
 }
 
+/** The container that goes through security: the bottle when decanted. */
+const countedCapacity = (item: ComplianceItem) => (item.bottle ? item.bottle.capacityMl : item.capacityMl);
+
 function classify(item: ComplianceItem): ItemStatus {
-	if (item.nature !== "Consumable" || !isLiquidForm(item.form)) return "exempt";
-	if (item.capacityMl == null) return "unknownCapacity";
-	return item.capacityMl > TSA_CONTAINER_LIMIT_ML ? "overContainerLimit" : "compliant";
+	if (!canDecant(item.nature, item.form)) return "exempt";
+	const capacityMl = countedCapacity(item);
+	if (capacityMl == null) return "unknownCapacity";
+	return capacityMl > TSA_CONTAINER_LIMIT_ML ? "overContainerLimit" : "compliant";
 }
 
-export function evaluateBag(items: ComplianceItem[]): BagComplianceResult {
-	const results: ItemResult[] = items.map((i) => ({
-		id: i.id,
-		name: i.name,
-		status: classify(i),
-		capacityMl: i.capacityMl,
-	}));
+/**
+ * Judge one bag. With the user's `bottles`, each liquid over the limit is
+ * offered the smallest free bottle that suits it; a bottle offered to one item
+ * isn't offered again past its free copies.
+ */
+export function evaluateBag(items: ComplianceItem[], bottles: readonly DecantBottle[] = []): BagComplianceResult {
+	const offers = bottles.map((b) => ({ ...b }));
+	const results: ItemResult[] = items.map((i) => {
+		const status = classify(i);
+		let fix: ItemResult["fix"] = null;
+		if (status === "overContainerLimit" && !i.bottle) {
+			const bottle = pickDecantBottle(i.form, offers);
+			if (bottle) {
+				bottle.free -= 1;
+				fix = { bottleId: bottle.id, bottleName: bottle.name, capacityMl: bottle.capacityMl! };
+			}
+		}
+		return { id: i.id, name: i.name, status, capacityMl: countedCapacity(i), decantedInto: i.bottle?.name ?? null, fix };
+	});
 
 	const overLimitItems = results.filter((r) => r.status === "overContainerLimit");
 	const compliant = results.filter((r) => r.status === "compliant");
@@ -100,12 +172,17 @@ export interface TripComplianceResult {
 }
 
 // Evaluate only the carry-on bags (callers pre-filter to LuggageProvision.kind = CarryOn).
-export function evaluateTripCarryOn(bags: TripBag[]): TripComplianceResult {
-	const evaluated = bags.map((b) => ({
-		luggageProvisionId: b.luggageProvisionId,
-		luggageName: b.luggageName,
-		result: evaluateBag(b.items),
-	}));
+// The trip's free bottles are shared across its bags: one offered in a bag isn't offered again.
+export function evaluateTripCarryOn(bags: TripBag[], bottles: readonly DecantBottle[] = []): TripComplianceResult {
+	const free = new Map(bottles.map((b) => [b.id, b.free]));
+	const evaluated = bags.map((b) => {
+		const result = evaluateBag(
+			b.items,
+			bottles.map((bottle) => ({ ...bottle, free: free.get(bottle.id) ?? 0 })),
+		);
+		for (const r of result.items) if (r.fix) free.set(r.fix.bottleId, (free.get(r.fix.bottleId) ?? 1) - 1);
+		return { luggageProvisionId: b.luggageProvisionId, luggageName: b.luggageName, result };
+	});
 	return {
 		status: evaluated.some((b) => b.result.status === "over") ? "over" : "compliant",
 		bags: evaluated,

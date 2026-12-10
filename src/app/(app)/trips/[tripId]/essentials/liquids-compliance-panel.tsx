@@ -3,11 +3,13 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { getCarryOnCompliance } from "../_data/compliance";
+import { DecantFixButton } from "./decant-fix-button";
 
 /**
  * Carry-on liquids (TSA 3-1-1) verdict for the bathroom items packed into the
  * trip's carry-on bags. Renders nothing unless a carry-on actually carries a
- * liquid that the rule applies to.
+ * liquid that the rule applies to. A decanted liquid counts as its bottle; one
+ * over the limit gets a one-tap fix when a free bottle suits it.
  */
 export async function LiquidsCompliancePanel({ tripId }: { tripId: string }) {
 	const result = await getCarryOnCompliance(tripId);
@@ -43,6 +45,25 @@ export async function LiquidsCompliancePanel({ tripId }: { tripId: string }) {
 								• {v}
 							</p>
 						))}
+						{b.result.items
+							.filter((i) => i.fix)
+							.map((i) => (
+								<DecantFixButton
+									key={i.id}
+									tripId={tripId}
+									provisionId={i.id}
+									bottleId={i.fix!.bottleId}
+									bottleName={i.fix!.bottleName}
+									capacityMl={i.fix!.capacityMl}
+								/>
+							))}
+						{b.result.items
+							.filter((i) => i.decantedInto && i.status === "compliant")
+							.map((i) => (
+								<p key={i.id} className="text-meta opacity-80" data-testid="decanted-liquid">
+									• {i.name}: in {i.decantedInto}
+								</p>
+							))}
 					</div>
 				))}
 			</div>

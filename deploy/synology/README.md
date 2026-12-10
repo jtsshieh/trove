@@ -52,6 +52,18 @@ cd deploy/synology && sudo docker compose up -d
 
 To go back to an earlier build, set `image: ghcr.io/jtsshieh/trove:<commit sha>` in `compose.yaml` and run `sudo docker compose up -d`. The updater keeps whatever tag the app runs.
 
+## Pushing data
+
+After changing the data on the Mac, mount the NAS's `docker` share in Finder (Go → Connect to Server → `smb://home-nas/docker`), then:
+
+```bash
+npm run data:push
+```
+
+It copies the images the NAS doesn't have yet into `data/images/` (new files only; it never changes or deletes anything there), then a snapshot of `data/trove.db` as `data/trove.db.incoming`, and waits for the app to take it. The running app looks for that file every 3 seconds (and when it starts): it checks it with SQLite's `quick_check`, applies any migrations it's missing, backs up the live database to `data/backups/trove-before-swap-<time>.db` (keeping the last 5), and copies the new data into the live file. It does this without restarting: requests in flight finish on the old data, the next ones read the new. Anything written on the NAS since the last push is replaced (it's in that backup).
+
+A file that fails the check or a migration is kept as `trove.db.incoming.rejected` (the reason is in `sudo docker logs trove-app`), and the old data stays live. If the app isn't running, the push reports "Not picked up"; the app swaps the file in when it starts. To push somewhere else, set `TROVE_NAS_DATA` to the destination folder (and `TROVE_LOCAL_DATA` to the source, default `./data`).
+
 ## Backups
 
 Everything is in `data/`. For a consistent copy of the database while the app runs:
@@ -65,6 +77,6 @@ then back up `data/` (Hyper Backup, or copy it off the NAS).
 ## Logs
 
 ```bash
-sudo docker logs -f trove-app        # server output, migrations at startup
+sudo docker logs -f trove-app        # server output, migrations, data pushes
 sudo docker logs -f trove-updater    # image checks and updates
 ```

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { AdvanceModeButton } from "./_components/advance-mode-button";
 import { ReadyRing } from "./_components/ready-ring";
 import { TripPageHeader } from "./_components/trip-page-header";
+import { UnpackCard } from "./_components/unpack";
 import { getCarryOnCompliance } from "./_data/compliance";
 import { getTripOverview, type TripOverview } from "./_data/fetchers";
 import { primaryImageKey } from "@/lib/item-images";
@@ -40,6 +41,7 @@ async function Overview({ tripId }: { tripId: string }) {
 		<>
 			<TripPageHeader title={trip.name} />
 			<div className="mx-auto flex w-full max-w-6xl flex-col gap-5 sm:gap-6">
+				<UnpackCard tripId={trip.id} />
 				<div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
 					<NextStep trip={trip} facts={facts} />
 					<Attention facts={facts} />

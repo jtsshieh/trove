@@ -12,11 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { EssentialKind, TileStyle } from "@/generated/prisma/enums";
+import { canDecant } from "@/lib/liquids-compliance";
 import { GLIDE, INSTANT } from "@/lib/motion";
+import { decantPhrase } from "@/lib/packing-gear-tile";
 
 import { usePlaceLabel } from "../../[tripId]/_components/place-label";
-import { pickKey, type EssentialItemCatalog } from "../../[tripId]/_data/essential-catalog";
+import { pickKey, type EssentialItemCatalog, type EssentialItemPickOption } from "../../[tripId]/_data/essential-catalog";
 import { essentialTileContent, resolveEssentialItem } from "../../[tripId]/_data/essential-item";
+import { DecantPopover, type BoardBottle } from "../../[tripId]/essentials/decant-picker";
 import type { EssentialGroupWithItems } from "../_data/api";
 import { useCreateEssentialGroup, useEditEssentialGroup } from "../_data/mutations";
 import { KIND_ICON, KINDS } from "./kinds";
@@ -32,6 +35,22 @@ interface Pick {
 	/** Whose place to badge; none for the template's archived items. */
 	placedItemId: string | null;
 	content: TileContent & { label: string };
+	/** A toiletry that can go in a travel bottle. */
+	decantable?: EssentialItemPickOption["decantable"];
+}
+
+/** A template item's travel bottle, and how much goes in. */
+type Decant = { containerId: string; fillMl: number | null };
+
+/** "in 89 mL bottle · 60 mL": the bottle a template's toiletry goes in, and how much. */
+function decantLine({ bottle, fillMl }: { bottle: BoardBottle; fillMl: number | null }) {
+	return [decantPhrase(bottle), fillMl ? `${Math.round(fillMl)} mL` : null].filter(Boolean).join(" · ");
+}
+
+/** A picked toiletry's tile names its bottle under it, the way a trip's does. */
+function withDecant(pick: Pick, at: { bottle: BoardBottle; fillMl: number | null } | null): TileContent {
+	if (!at) return pick.content;
+	return { ...pick.content, subtitle: decantLine(at) };
 }
 
 /** "Bathroom & Electronics": a name from the items' apps, for when the user doesn't give one. */
@@ -57,6 +76,7 @@ function usePicks(catalog: EssentialItemCatalog, template: EssentialGroupWithIte
 				kind: o.kind,
 				itemId: o.itemId,
 				placedItemId: o.placedItemId,
+				decantable: o.decantable,
 				content: {
 					title,
 					subtitle: rest.join(" · ") || undefined,
@@ -70,11 +90,14 @@ function usePicks(catalog: EssentialItemCatalog, template: EssentialGroupWithIte
 			const item = resolveEssentialItem(row);
 			const key = pickKey(item.kind, item.itemId);
 			if (byKey.has(key)) continue;
+			const product = row.variant?.item.bathroomProduct;
 			byKey.set(key, {
 				key,
 				kind: item.kind,
 				itemId: item.itemId,
 				placedItemId: null,
+				decantable:
+					row.variant && product && canDecant(row.variant.item.nature, product.form) ? { form: product.form!, capacityMl: row.variant.capacityMl } : undefined,
 				content: { ...essentialTileContent(item, KIND_ICON[item.kind]), label: item.name },
 			});
 		}
@@ -88,6 +111,8 @@ interface TemplateEditorDialogProps {
 	/** Omit to create; pass to edit an existing template. */
 	template?: EssentialGroupWithItems;
 	catalog: EssentialItemCatalog;
+	/** The user's travel bottles, which the template's toiletries can be decanted into. */
+	bottles: BoardBottle[];
 	/** Edit mode: ask to delete this template (the parent owns the confirmation). */
 	onDelete?: (template: EssentialGroupWithItems) => void;
 }
@@ -98,7 +123,7 @@ interface TemplateEditorDialogProps {
  * assemble on the right, where items can be dragged into order or removed. The
  * name is optional: leave it and the template is named after its apps.
  */
-export function TemplateEditorDialog({ open, onOpenChange, template, catalog, onDelete }: TemplateEditorDialogProps) {
+export function TemplateEditorDialog({ open, onOpenChange, template, catalog, bottles, onDelete }: TemplateEditorDialogProps) {
 	const isEdit = Boolean(template);
 	const reduce = useReducedMotion();
 	const createGroup = useCreateEssentialGroup();
@@ -108,6 +133,8 @@ export function TemplateEditorDialog({ open, onOpenChange, template, catalog, on
 
 	const [name, setName] = useState("");
 	const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+	// Each toiletry's travel bottle, by pick key; none for one that isn't decanted.
+	const [decants, setDecants] = useState<Record<string, Decant>>({});
 	const [query, setQuery] = useState("");
 	const [filter, setFilter] = useState<Filter>("all");
 	const searchRef = useRef<HTMLInputElement>(null);
@@ -118,16 +145,53 @@ export function TemplateEditorDialog({ open, onOpenChange, template, catalog, on
 		setSeededFor({ open, template });
 		if (open) {
 			setName(template?.name ?? "");
+			const seeded: Record<string, Decant> = {};
 			setSelectedKeys(
 				template?.items.map((row) => {
 					const { kind, itemId } = resolveEssentialItem(row);
-					return pickKey(kind, itemId);
+					const key = pickKey(kind, itemId);
+					if (row.decantContainerId) seeded[key] = { containerId: row.decantContainerId, fillMl: row.fillMl };
+					return key;
 				}) ?? [],
 			);
+			setDecants(seeded);
 			setQuery("");
 			setFilter("all");
 		}
 	}
+
+	/** Copies of each bottle holding something in this template, but for `key`'s own. */
+	const takenBesides = (key: string) => {
+		const taken = new Map<string, number>();
+		for (const k of selectedKeys) {
+			const bottle = decants[k]?.containerId;
+			if (k !== key && bottle) taken.set(bottle, (taken.get(bottle) ?? 0) + 1);
+		}
+		return taken;
+	};
+	const bottleOf = (key: string) => {
+		const decant = decants[key];
+		const bottle = decant ? bottles.find((b) => b.id === decant.containerId) : null;
+		return bottle && decant ? { bottle, fillMl: decant.fillMl } : null;
+	};
+	const setDecant = (key: string, decant: Decant | null) => setDecants(({ [key]: _old, ...rest }) => (decant ? { ...rest, [key]: decant } : rest));
+
+	/** The bottle chooser for a picked toiletry: it changes the template being edited, saved with it. */
+	const decantPopover = (pick: Pick) =>
+		pick.decantable && (
+			<DecantPopover
+				id={`template-${pick.key}`}
+				productName={pick.content.title}
+				form={pick.decantable.form}
+				productMl={pick.decantable.capacityMl}
+				current={decants[pick.key] ?? null}
+				bottles={bottles}
+				taken={takenBesides(pick.key)}
+				hint="Each trip that imports this template starts with it in this bottle."
+				pending={pending}
+				onSave={async ({ containerId, fillMl }) => setDecant(pick.key, containerId ? { containerId, fillMl } : null)}
+			/>
+		);
 
 	const byKey = usePicks(catalog, template);
 	const selected = selectedKeys.map((key) => byKey.get(key)).filter((pick): pick is Pick => Boolean(pick));
@@ -172,7 +236,8 @@ export function TemplateEditorDialog({ open, onOpenChange, template, catalog, on
 			return;
 		}
 		const finalName = name.trim() || suggestedName;
-		const items = selected.map((p) => ({ kind: p.kind, itemId: p.itemId }));
+		// A toiletry says which bottle it's in, or that it's in none.
+		const items = selected.map((p) => ({ kind: p.kind, itemId: p.itemId, ...(p.decantable && { decant: decants[p.key] ?? null }) }));
 		try {
 			if (template) {
 				await editGroup.mutateAsync({ id: template.id, input: { name: finalName, items } });
@@ -315,19 +380,24 @@ export function TemplateEditorDialog({ open, onOpenChange, template, catalog, on
 										className="touch-none"
 									>
 										<Tile
-											content={pick.content}
+											content={withDecant(pick, bottleOf(pick.key))}
 											variant={TileStyle.Rows}
+											data-testid="template-item"
+											data-name={pick.content.label}
 											actions={
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon-xs"
-													aria-label={`Remove ${pick.content.label}`}
-													onClick={() => toggle(pick.key)}
-													disabled={pending}
-												>
-													<X />
-												</Button>
+												<>
+													{decantPopover(pick)}
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon-xs"
+														aria-label={`Remove ${pick.content.label}`}
+														onClick={() => toggle(pick.key)}
+														disabled={pending}
+													>
+														<X />
+													</Button>
+												</>
 											}
 										/>
 									</Reorder.Item>
@@ -361,6 +431,25 @@ export function TemplateEditorDialog({ open, onOpenChange, template, catalog, on
 									</Reorder.Item>
 								))}
 							</Reorder.Group>
+						)}
+						{/* A phone has no room for the bottle on each thumbnail: the toiletries that can go in one, under the strip. */}
+						{selected.some((p) => p.decantable) && (
+							<ul aria-label="Travel bottles" className="flex flex-col gap-1 pt-1">
+								{selected
+									.filter((p) => p.decantable)
+									.map((pick) => {
+										const at = bottleOf(pick.key);
+										return (
+											<li key={pick.key} className="text-meta flex min-w-0 items-center gap-2" data-testid="template-decant-row" data-name={pick.content.label}>
+												<span className="min-w-0 flex-1 truncate">
+													<span className="font-medium">{pick.content.title}</span>
+													<span className="text-muted-foreground"> · {at ? decantLine(at) : "full size"}</span>
+												</span>
+												{decantPopover(pick)}
+											</li>
+										);
+									})}
+							</ul>
 						)}
 					</div>
 				</div>

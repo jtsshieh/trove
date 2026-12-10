@@ -3,7 +3,8 @@
 // app — built from the bathroom / electronics / documents / gear reads. A pick is the
 // (kind, itemId) pair the polymorphic create-data needs, plus display fields.
 
-import type { EssentialKind } from "@/generated/prisma/enums";
+import type { BathroomForm, EssentialKind } from "@/generated/prisma/enums";
+import { canDecant } from "@/lib/liquids-compliance";
 
 import type { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
 import type { getAllDocuments } from "@/app/(app)/documents/_data/fetchers";
@@ -23,6 +24,8 @@ export interface EssentialItemPickOption {
 	imageKey: string | null;
 	/** Whose place pickers name, when it isn't the first: the item itself, or a bathroom size's product. */
 	placedItemId: string;
+	/** A toiletry that can go in a travel bottle: its form, and its own size (the most there is to pour). */
+	decantable?: { form: BathroomForm; capacityMl: number | null };
 }
 
 /** The flattened pick-lists, one per app. */
@@ -62,6 +65,7 @@ export function buildEssentialCatalog(bathroom: BathroomProducts, electronics: E
 				// A size with its own photo (the refill pouch) shows that one.
 				imageKey: variant.imageKey ?? primaryImageKey(product),
 				placedItemId: product.id,
+				...(canDecant(product.nature, product.form) && { decantable: { form: product.form!, capacityMl: variant.capacityMl } }),
 			});
 		}
 	}

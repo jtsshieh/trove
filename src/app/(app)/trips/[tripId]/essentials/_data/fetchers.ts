@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db.server";
 
 import { buildEssentialCatalog } from "../../_data/essential-catalog";
 import { essentialItemInclude } from "../../_data/essential-item";
+import { getTravelBottles } from "../../_data/travel-bottles";
 import { getAllEssentialGroups } from "../../../templates/_data/fetchers";
 
 /** Essential provisions for a trip, ordered by section → day → dayOrder. */
@@ -56,16 +57,6 @@ export const getEssentialsBoardData = cache(async (tripId: string) => {
 	]);
 	if (!board) return null;
 	return { board, catalog, groups, bottles };
-});
-
-/** The user's travel bottles a toiletry can be decanted into (Gear › Containers, type Bottle). */
-export const getTravelBottles = cache(async () => {
-	const user = await getCurrentUserSafe();
-	return prisma.container.findMany({
-		where: { userId: user.id, type: "Bottle", archivedAt: null },
-		orderBy: [{ capacityMl: "asc" }, { order: "asc" }],
-		select: { id: true, name: true, line: true, brandName: true, capacityMl: true, style: true, holds: true, quantity: true },
-	});
 });
 
 export type EssentialsBoardData = NonNullable<Awaited<ReturnType<typeof getEssentialsBoardData>>>;

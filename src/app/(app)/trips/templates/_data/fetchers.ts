@@ -10,6 +10,7 @@ import { getAllGear } from "@/app/(app)/gear/_data/fetchers";
 
 import { buildEssentialCatalog } from "../../[tripId]/_data/essential-catalog";
 import { essentialItemInclude } from "../../[tripId]/_data/essential-item";
+import { getTravelBottles } from "../../[tripId]/_data/travel-bottles";
 
 /**
  * Reusable Essential-group templates, ordered by lexorank, with their polymorphic
@@ -40,10 +41,10 @@ export const getEssentialItemCatalog = cache(async () => {
 	return buildEssentialCatalog(bathroom, electronics, documents, gear);
 });
 
-/** The templates page reads the groups + the item catalog in one shot. */
+/** The templates page reads the groups, the item catalog and the travel bottles (for decanting) in one shot. */
 export const getTemplatesPageData = cache(async () => {
-	const [groups, catalog] = await Promise.all([getAllEssentialGroups(), getEssentialItemCatalog()]);
-	return { groups, catalog };
+	const [groups, catalog, bottles] = await Promise.all([getAllEssentialGroups(), getEssentialItemCatalog(), getTravelBottles()]);
+	return { groups, catalog, bottles };
 });
 
 export type TemplatesPageData = Awaited<ReturnType<typeof getTemplatesPageData>>;

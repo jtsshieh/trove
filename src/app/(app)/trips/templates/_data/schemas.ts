@@ -11,6 +11,17 @@ import { EssentialKind } from "@/generated/prisma/enums";
 export const essentialItemPickSchema = z.object({
 	kind: z.nativeEnum(EssentialKind),
 	itemId: z.string(),
+	/**
+	 * A toiletry's travel bottle and how much goes in, which a trip importing the
+	 * template starts with. Null takes it out of its bottle; left out, an edit
+	 * keeps the bottle it had.
+	 */
+	decant: z
+		.object({
+			containerId: z.string(),
+			fillMl: z.number().positive().max(10_000).nullish(),
+		})
+		.nullish(),
 });
 
 export const createEssentialGroupSchema = z.object({

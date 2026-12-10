@@ -8,5 +8,5 @@ import { TemplatesBoard } from "./templates-board";
 /** The templates board, reading groups + catalog from the dehydrated cache. */
 export function TemplatesContent() {
 	const { data } = useSuspenseQuery(templatesQueryOptions);
-	return <TemplatesBoard templates={data.groups} catalog={data.catalog} />;
+	return <TemplatesBoard templates={data.groups} catalog={data.catalog} bottles={data.bottles} />;
 }

@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 
 import type { EssentialItemCatalog } from "../[tripId]/_data/essential-catalog";
+import type { BoardBottle } from "../[tripId]/essentials/decant-picker";
 import { resolveEssentialItem } from "../[tripId]/_data/essential-item";
 import type { EssentialGroupWithItems } from "./_data/api";
 import { DeleteTemplateDialog } from "./_components/delete-template-dialog";
@@ -22,7 +23,15 @@ import { TemplateEditorDialog } from "./_components/template-editor-dialog";
  * (tap to edit, ⋯ for more), New template in the header, and one editor dialog
  * for creating and editing.
  */
-export function TemplatesBoard({ templates, catalog }: { templates: EssentialGroupWithItems[]; catalog: EssentialItemCatalog }) {
+export function TemplatesBoard({
+	templates,
+	catalog,
+	bottles,
+}: {
+	templates: EssentialGroupWithItems[];
+	catalog: EssentialItemCatalog;
+	bottles: BoardBottle[];
+}) {
 	const [editorOpen, setEditorOpen] = useState(false);
 	const [editing, setEditing] = useState<EssentialGroupWithItems | null>(null);
 	const [deleting, setDeleting] = useState<EssentialGroupWithItems | null>(null);
@@ -79,6 +88,7 @@ export function TemplatesBoard({ templates, catalog }: { templates: EssentialGro
 				onOpenChange={setEditorOpen}
 				template={editing ?? undefined}
 				catalog={catalog}
+				bottles={bottles}
 				onDelete={(template) => setDeleting(template)}
 			/>
 			{deleting && <DeleteTemplateDialog open onOpenChange={(open) => !open && setDeleting(null)} onDeleted={() => setEditorOpen(false)} template={deleting} />}

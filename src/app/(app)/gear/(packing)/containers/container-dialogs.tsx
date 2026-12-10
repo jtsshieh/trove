@@ -260,7 +260,7 @@ const STYLE_LABELS: Record<BottleStyle, string> = {
 };
 
 const HOLDS_LABELS: Record<BottleHolds, string> = {
-	[BottleHolds.Liquid]: "Liquids",
+	[BottleHolds.Liquid]: "Liquids only",
 	[BottleHolds.Gel]: "Gels and liquids",
 	[BottleHolds.Cream]: "Creams, gels and liquids",
 };
@@ -268,7 +268,7 @@ const HOLDS_LABELS: Record<BottleHolds, string> = {
 /** A travel bottle's size and kind, which decide what can be decanted into it on a trip. */
 function BottleFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
 	return (
-		<div className="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="bottle-fields">
+		<div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="bottle-fields">
 			<FormField
 				control={form.control}
 				name="capacityMl"
@@ -320,7 +320,7 @@ function BottleFields({ form, disabled }: { form: AppForm<any>; disabled: boolea
 				control={form.control}
 				name="holds"
 				render={({ field }) => (
-					<FormItem className="flex flex-col">
+					<FormItem className="flex flex-col sm:col-span-2">
 						<FormLabel>Holds</FormLabel>
 						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
 							<FormControl>

@@ -58,7 +58,7 @@ test("a container can be a travel bottle, with its capacity, style and what it h
 	await dialog.getByRole("combobox", { name: "Style" }).click();
 	await pickOption(page, "Spray");
 	await dialog.getByRole("combobox", { name: "Holds" }).click();
-	await pickOption(page, "Liquids");
+	await pickOption(page, "Liquids only");
 	await dialog.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(dialog).not.toBeVisible();
 

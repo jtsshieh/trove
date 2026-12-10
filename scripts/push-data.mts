@@ -15,7 +15,9 @@ import Database from "better-sqlite3";
 
 const SOURCE = process.env.TROVE_LOCAL_DATA ?? path.join(process.cwd(), "data");
 const DEST = process.env.TROVE_NAS_DATA ?? "/Volumes/docker/trove/deploy/synology/data";
-const WAIT_SECONDS = 30;
+// The app looks every few seconds, but copying the file off the share, quick_check and
+// the migrations on the NAS can take a minute or more.
+const WAIT_SECONDS = 180;
 
 if (!fs.existsSync(DEST)) {
 	console.error(`${DEST} isn't there. Mount the NAS's docker share (Finder → Go → Connect to Server → smb://home-nas/docker).`);
@@ -56,24 +58,65 @@ snap.pragma("journal_mode = DELETE");
 snap.close();
 
 const incoming = path.join(DEST, "trove.db.incoming");
-fs.rmSync(`${incoming}.rejected`, { force: true });
+// The app renames a file that fails quick_check or a migration to this, and keeps the
+// old data live.
+const rejected = `${incoming}.rejected`;
+const backups = path.join(DEST, "backups");
+
+/** The app's backups of the live data, one taken just before each swap. */
+function swapBackups(): string[] {
+	if (!fs.existsSync(backups)) return [];
+	return fs.readdirSync(backups).filter((f) => f.includes("-before-swap-") && f.endsWith(".db"));
+}
+
+const backupsBefore = new Set(swapBackups());
+fs.rmSync(rejected, { force: true });
 fs.copyFileSync(snapshot, `${incoming}.tmp`);
 fs.renameSync(`${incoming}.tmp`, incoming);
 fs.rmSync(work, { recursive: true });
 console.log(`Copied the database (${(fs.statSync(incoming).size / 1e6).toFixed(1)} MB) to ${incoming}`);
 
-for (let i = 0; i < WAIT_SECONDS; i++) {
+const tty = process.stdout.isTTY;
+/** Rewrites one status line in a terminal; prints a line every 15 s otherwise. */
+let lastLine = 0;
+function progress(elapsed: number, message: string) {
+	if (tty) process.stdout.write(`\r\x1b[2K${message}`);
+	else if (elapsed - lastLine >= 15) {
+		lastLine = elapsed;
+		console.log(message);
+	}
+}
+function clearProgress() {
+	if (tty) process.stdout.write("\r\x1b[2K");
+}
+
+const started = Date.now();
+let backup: string | undefined;
+while (Date.now() - started < WAIT_SECONDS * 1000) {
 	await new Promise((r) => setTimeout(r, 1000));
-	if (fs.existsSync(`${incoming}.rejected`)) {
+	const elapsed = Math.round((Date.now() - started) / 1000);
+	// A rejection also takes trove.db.incoming away (it's renamed), so look for it first.
+	if (fs.existsSync(rejected)) {
+		clearProgress();
 		console.error(
-			"The app rejected it (failed SQLite's quick_check or a migration); see `docker logs trove-app`. It's kept as trove.db.incoming.rejected, and the old data is still live.",
+			`The app rejected it after ${elapsed} s: it failed SQLite's quick_check or a migration (see \`docker logs trove-app\`). It's kept as ${path.basename(rejected)}, and the old data is still live.`,
 		);
 		process.exit(1);
 	}
+	// The app backs up the live data once the pushed file has passed its checks.
+	backup ??= swapBackups().find((f) => !backupsBefore.has(f));
 	if (!fs.existsSync(incoming)) {
-		console.log("Live: the app swapped it in (the data it replaced is in data/backups/).");
+		// Gone, and not renamed between the two looks: swapped in.
+		if (fs.existsSync(rejected)) continue;
+		clearProgress();
+		console.log(`Live after ${elapsed} s: the app swapped it in${backup ? ` (the data it replaced is in backups/${backup})` : ""}.`);
 		process.exit(0);
 	}
+	const stage = backup ? "checked and migrated, going live" : "waiting for the app to check and migrate it";
+	progress(elapsed, `${elapsed} s of up to ${WAIT_SECONDS} s: ${stage}…`);
 }
-console.error(`Not picked up after ${WAIT_SECONDS} s. Is the app running? It swaps the file in when it starts.`);
+clearProgress();
+console.error(
+	`Not picked up after ${WAIT_SECONDS / 60} minutes. Is the app running (\`docker ps\`)? It looks for ${path.basename(incoming)} every few seconds; the file is still there and goes live when the app picks it up.`,
+);
 process.exit(1);

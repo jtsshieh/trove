@@ -330,7 +330,7 @@ export function PlacesBoard() {
 		opts: { reason?: string | null; bySet?: boolean } = {},
 	) {
 		const members = opts.bySet ? [] : setMembersElsewhere(movingRows, to.id);
-		if (members.length) return void setSetPrompt({ rows: movingRows, supplies: movingSupplies, to, fromSelection, reason: opts.reason ?? null, members });
+		if (members.length) return void setSetPrompt({ rows: movingRows, supplies: movingSupplies, to, fromSelection, reason: opts.reason, members });
 		const parts = movingSupplies.map((s) => supplyParts(s, to.id, paths));
 		// Something unclear (the one in use, or more than one kind of a supply): ask.
 		if (parts.some((p) => !supplyDropIsClear(p))) return void setPending({ rows: movingRows, supplies: movingSupplies, to });
@@ -408,7 +408,7 @@ export function PlacesBoard() {
 		supplies: SupplyRow[];
 		to: PlacePath;
 		fromSelection: boolean;
-		reason: string | null;
+		reason: string | null | undefined;
 		members: { entry: BoardEntry; where: string }[];
 	} | null>(null);
 
@@ -644,7 +644,7 @@ export function PlacesBoard() {
 					onMove={(members) => {
 						const p = setPrompt!;
 						setSetPrompt(null);
-						void moveTo([...p.rows, ...members.map(memberRow)], p.supplies, p.to, p.fromSelection, { reason: p.reason ?? undefined, bySet: true });
+						void moveTo([...p.rows, ...members.map(memberRow)], p.supplies, p.to, p.fromSelection, { reason: p.reason, bySet: true });
 					}}
 				/>
 			</div>

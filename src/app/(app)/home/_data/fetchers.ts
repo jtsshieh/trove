@@ -13,9 +13,6 @@ export const getAllFurniture = cache(async () => {
 		include: {
 			...itemImagesInclude,
 			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
-			// What it goes with, and what goes with it (a desk frame, its desktop and cable tray).
-			forPiece: { select: { id: true, name: true, line: true, brandName: true } },
-			accessories: { select: { id: true, name: true, line: true, brandName: true }, orderBy: { order: "asc" } },
 			// How it's tracked: kept, or through the wash on Laundry.
 			item: { select: { id: true, nature: true } },
 		},
@@ -25,5 +22,5 @@ export const getAllFurniture = cache(async () => {
 /** Just enough of each item to tell which of Home's tabs have something in them. */
 export const getHomeTabItems = cache(async () => {
 	const user = await getCurrentUserSafe();
-	return prisma.furniture.findMany({ where: { userId: user.id }, select: { kind: true, forId: true, archivedAt: true } });
+	return prisma.furniture.findMany({ where: { userId: user.id }, select: { kind: true, archivedAt: true } });
 });

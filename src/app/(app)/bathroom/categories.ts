@@ -48,16 +48,12 @@ export function compareTypes(category: BathroomCategory) {
 /** Who goes where: each type name's category. */
 export const categoryMap = (types: readonly { name: string; category: BathroomCategory }[]) => new Map(types.map((t) => [t.name, t.category]));
 
-/**
- * The categories with a product of their own. An accessory files with the
- * product it goes with, so it counts there; archived products don't count.
- */
+/** The categories with a product of their own; archived products don't count. */
 export function usedCategories(
-	products: readonly { id: string; typeName: string | null; forId: string | null; archivedAt: Date | string | null }[],
+	products: readonly { typeName: string | null; archivedAt: Date | string | null }[],
 	categoryByType: ReadonlyMap<string, BathroomCategory>,
 ): Set<BathroomCategory> {
-	const byId = new Map(products.map((p) => [p.id, p]));
-	return new Set(products.filter((p) => !p.archivedAt).map((p) => categoryOf(((p.forId && byId.get(p.forId)) || p).typeName, categoryByType)));
+	return new Set(products.filter((p) => !p.archivedAt).map((p) => categoryOf(p.typeName, categoryByType)));
 }
 
 /** The tabs worth showing: All, any category with products, and the one being looked at. */

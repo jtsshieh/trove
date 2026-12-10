@@ -29,7 +29,7 @@ model BathroomProduct {
   form     BathroomForm? // consumable liquids only
   // The unit its sizes read in, when the label on the bottle differs from the
   // user's own setting (a US product sold as "16 fl oz"); null follows the setting.
-  sizeUnit VolumeUnit?    @map("size_unit")
+  sizeUnit VolumeUnit?   @map("size_unit")
 
   notes  String?
   images ItemImage[] // ordered photos; the first is the primary
@@ -54,12 +54,6 @@ model BathroomProduct {
 
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  // What this goes with: a toothbrush's travel case and charging dock point at
-  // the toothbrush, which lists them as its accessories.
-  forId       String?           @map("for_id")
-  forProduct  BathroomProduct?  @relation("ProductAccessories", fields: [forId], references: [id], onDelete: SetNull)
-  accessories BathroomProduct[] @relation("ProductAccessories")
 
   @@unique([userId, brandName, line, name, scent])
   @@map("bathroom_products")

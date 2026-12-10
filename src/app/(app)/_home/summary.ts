@@ -47,8 +47,7 @@ export async function getHomeSummary() {
 		prisma.itemUnit.count({ where: { userId, state: UnitState.Dirty } }),
 		prisma.electronic.count({ where: { userId } }),
 		prisma.gear.count({ where: { userId } }),
-		// Parts (a desktop, a filter) count with their piece, as Home lists them.
-		prisma.furniture.count({ where: { userId, forId: null } }),
+		prisma.furniture.count({ where: { userId } }),
 		prisma.document.count({ where: { userId } }),
 	]);
 

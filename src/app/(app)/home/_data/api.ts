@@ -9,8 +9,6 @@ export type FurnitureWithOrders = Prisma.FurnitureGetPayload<{
 	include: {
 		images: (typeof itemImagesInclude)["images"];
 		orders: true;
-		forPiece: { select: { id: true; name: true; line: true; brandName: true } };
-		accessories: { select: { id: true; name: true; line: true; brandName: true } };
 		item: { select: { id: true; nature: true } };
 	};
 }>;

@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Shapes, Tag } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Tile, useTileListClass } from "@/components/tile";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
 import { generateBathroomName } from "@/lib/generate-bathroom-name";
@@ -51,24 +51,8 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 	const queryClient = useQueryClient();
 	const categoryByType = useMemo(() => categoryMap(types), [types]);
 
-	// An accessory files with the product it goes with (a toothbrush's dock and
-	// brush heads sit right after it), whatever its own type.
-	const layout = useMemo(() => {
-		const byId = new Map(products.map((p) => [p.id, p]));
-		const host = (p: Product) => (p.forId && byId.get(p.forId)) || p;
-		const onTab = products.filter((p) => !tab || categoryOf(host(p).typeName, categoryByType) === tab);
-		const accessories = new Map<string, Product[]>();
-		for (const p of onTab) {
-			if (host(p) === p) continue;
-			accessories.set(p.forId!, [...(accessories.get(p.forId!) ?? []), p]);
-		}
-		for (const [id, list] of accessories)
-			accessories.set(
-				id,
-				sortByRank(list, (p) => p.order),
-			);
-		return { onTab, accessories, isAccessory: (p: Product) => host(p) !== p };
-	}, [products, tab, categoryByType]);
+	// The tab's products, by their type's category.
+	const layout = useMemo(() => ({ onTab: products.filter((p) => !tab || categoryOf(p.typeName, categoryByType) === tab) }), [products, tab, categoryByType]);
 
 	// Type, brand and place filters from the Filter menu. Consumables have no
 	// place, so a place filter leaves only appliances and launderables kept there;
@@ -98,13 +82,10 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 		[invalidate],
 	);
 
-	// The drag groups hold only the products that stand on their own; their
-	// accessories follow them around.
 	const { groups, props } = useDragBoard<Product>({
 		groups: () => {
 			const record: Record<string, Product[]> = {};
 			for (const p of layout.onTab) {
-				if (layout.isAccessory(p)) continue;
 				(record[encodeZone(typeZone(p.typeName))] ??= []).push(p);
 			}
 			for (const key in record) record[key] = sortByRank(record[key], (p) => p.order);
@@ -118,7 +99,6 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 	const sections = useMemo(() => {
 		const byCategory = new Map<BathroomCategory, (string | null)[]>();
 		for (const p of layout.onTab) {
-			if (layout.isAccessory(p)) continue;
 			const category = categoryOf(p.typeName, categoryByType);
 			const names = byCategory.get(category) ?? [];
 			if (!names.includes(p.typeName)) byCategory.set(category, [...names, p.typeName]);
@@ -149,7 +129,7 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 	const renderType = (typeName: string | null, heading: "h2" | "h3") => {
 		const zone = typeZone(typeName);
 		const all = groups[encodeZone(zone)] ?? [];
-		const count = all.reduce((n, p) => n + (visibleIds.has(p.id) ? 1 : 0) + (layout.accessories.get(p.id) ?? []).filter((a) => visibleIds.has(a.id)).length, 0);
+		const count = all.filter((p) => visibleIds.has(p.id)).length;
 		if (count === 0) return null;
 		const Heading = heading;
 		const id = `bathroom-type-${encodeURIComponent(typeName ?? "")}`;
@@ -178,16 +158,12 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 					accepts={acceptSameZone(zone)}
 					className={cn(tileList, "data-[drop-target]:bg-brand/[0.06] -m-1 rounded-[18px] p-1 transition-colors duration-(--dur-fast)")}
 				>
-					{all.map((product, index) => (
-						<Fragment key={product.id}>
-							{visibleIds.has(product.id) && <BathroomProductCard product={product} index={index} order={order++} zone={zone} onOpen={openEditor} />}
-							{(layout.accessories.get(product.id) ?? [])
-								.filter((a) => visibleIds.has(a.id))
-								.map((accessory) => (
-									<BathroomProductCard key={accessory.id} product={accessory} order={order++} onOpen={openEditor} />
-								))}
-						</Fragment>
-					))}
+					{all.map(
+						(product, index) =>
+							visibleIds.has(product.id) && (
+								<BathroomProductCard key={product.id} product={product} index={index} order={order++} zone={zone} onOpen={openEditor} />
+							),
+					)}
 				</DropZone>
 			</section>
 		);
@@ -229,31 +205,30 @@ export function BathroomCatalogList({ products, types, tab }: BathroomCatalogLis
 /**
  * One product as the shared Tile, read like a clothing tile (see
  * bathroomTileContent). The tile is both the drag source and the button that
- * opens its editor. An accessory (no `zone`) isn't dragged: it follows the
- * product it goes with.
+ * opens its editor.
  */
 function BathroomProductCard({
 	product,
-	index = 0,
+	index,
 	order,
 	zone,
 	onOpen,
 }: {
 	product: Product;
-	index?: number;
+	index: number;
 	order: number;
-	zone?: Zone;
+	zone: Zone;
 	onOpen: (product: Product) => void;
 }) {
 	const unit = useVolumeUnit();
 	const name = generateBathroomName(product);
 
-	const tile = (handles?: { ref: (node: HTMLElement | null) => void; isDragging: boolean; isDropTarget: boolean }) => (
+	const tile = (handles: { ref: (node: HTMLElement | null) => void; isDragging: boolean; isDropTarget: boolean }) => (
 		<Tile
-			ref={handles?.ref}
+			ref={handles.ref}
 			content={bathroomTileContent(product, unit)}
-			isDragging={handles?.isDragging}
-			isDropTarget={handles?.isDropTarget}
+			isDragging={handles.isDragging}
+			isDropTarget={handles.isDropTarget}
 			role="button"
 			tabIndex={0}
 			data-testid="bathroom-product-card"
@@ -269,7 +244,6 @@ function BathroomProductCard({
 		/>
 	);
 
-	if (!zone) return tile();
 	return (
 		<Sortable id={product.id} index={index} type="bathroomProduct" zone={zone} accept={acceptSameZone(zone)}>
 			{({ ref, handleRef, isDragging, isDropTarget }) =>

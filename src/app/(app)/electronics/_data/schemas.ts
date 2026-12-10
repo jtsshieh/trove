@@ -89,15 +89,8 @@ export const scanElectronicImageSchema = z.object({
 	imageKey: z.string(),
 });
 
-/** Associate an accessory with a device — iPad ↔ Apple Pencil / Magic Keyboard. */
-export const createElectronicLinkSchema = z.object({
-	deviceId: z.string(),
-	accessoryId: z.string(),
-});
-
 export type CreateElectronicInput = z.infer<typeof createElectronicSchema>;
 export type EditElectronicInput = z.infer<typeof editElectronicSchema>;
-export type CreateElectronicLinkInput = z.infer<typeof createElectronicLinkSchema>;
 
 /** What the LLM scan returns to prefill the create/edit form. All fields optional. */
 export interface ElectronicScanSuggestion {

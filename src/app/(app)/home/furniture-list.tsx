@@ -40,7 +40,7 @@ const FURNITURE_FILTERS: FilterField<FurnitureWithOrders>[] = [
 ];
 
 interface FurnitureListProps {
-	/** Every Home item, so a piece on this tab can open its parts wherever they're filed. */
+	/** Every Home item; the list shows the tab's. */
 	furniture: FurnitureWithOrders[];
 	/** The tab being shown: its kinds, in the order their sections show. */
 	tab: HomeTab;
@@ -54,8 +54,7 @@ function buildGroups(furniture: FurnitureWithOrders[], kinds: readonly Furniture
 	const groups: Record<string, FurnitureWithOrders[]> = {};
 	for (const kind of kinds) {
 		groups[encodeZone(kindZone(kind))] = sortByRank(
-			// A part (a desktop, a cable tray) shows inside the piece it's part of, not on its own.
-			furniture.filter((g) => g.kind === kind && !g.forId),
+			furniture.filter((g) => g.kind === kind),
 			(g) => g.order,
 		);
 	}
@@ -63,11 +62,8 @@ function buildGroups(furniture: FurnitureWithOrders[], kinds: readonly Furniture
 }
 
 export function FurnitureList({ furniture, tab }: FurnitureListProps) {
-	// The tab's items: its own pieces, and the parts of those pieces whatever their kind.
-	const onTab = useMemo(() => {
-		const byId = new Map(furniture.map((f) => [f.id, f]));
-		return furniture.filter((f) => tabOfKind((f.forId && byId.get(f.forId)?.kind) || f.kind).slug === tab.slug);
-	}, [furniture, tab]);
+	// The tab's items, by their kind.
+	const onTab = useMemo(() => furniture.filter((f) => tabOfKind(f.kind).slug === tab.slug), [furniture, tab]);
 	const queryClient = useQueryClient();
 	const invalidate = useCallback(
 		() =>
@@ -130,15 +126,7 @@ export function FurnitureList({ furniture, tab }: FurnitureListProps) {
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<EditFurnitureDialog
-				furniture={editingLive}
-				open={editOpen}
-				onOpenChange={setEditOpen}
-				onOpenPart={(id) => {
-					const part = furniture.find((f) => f.id === id);
-					if (part) setEditing(part);
-				}}
-			/>
+			<EditFurnitureDialog furniture={editingLive} open={editOpen} onOpenChange={setEditOpen} />
 			<HeaderMeta>
 				{onTab.length} {onTab.length === 1 ? "item" : "items"}
 			</HeaderMeta>

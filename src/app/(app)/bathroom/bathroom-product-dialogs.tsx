@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
-import { GoesWithField as ItemGoesWith } from "@/components/goes-with-field";
+import { GoesWithField } from "@/components/goes-with-field";
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
 import { ArchivedCheckbox } from "@/components/places/place-fields";
@@ -41,7 +41,7 @@ import {
 	useEditBathroomProduct,
 	useEditBathroomVariant,
 } from "./_data/mutations";
-import { bathroomProductsQueryOptions, bathroomTypesQueryOptions } from "./_data/queries";
+import { bathroomTypesQueryOptions } from "./_data/queries";
 import { NATURE } from "./_components/stock-ui";
 import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
 import type { EditVariantInput } from "@/lib/domains/supplies/schemas";
@@ -80,7 +80,6 @@ export function CreateBathroomProductDialog({ defaultType }: { defaultType?: str
 			type: defaultType ?? "",
 			brand: "",
 			images: [] as ItemImageInput[],
-			forId: null as string | null,
 			variants: [],
 		},
 	});
@@ -128,7 +127,6 @@ export function CreateBathroomProductDialog({ defaultType }: { defaultType?: str
 				type: values.type || null,
 				brand: values.brand || null,
 				images: values.images,
-				forId: values.forId ?? null,
 				sizeUnit: values.nature === "Consumable" ? values.sizeUnit : null,
 				variants: cleaned,
 			});
@@ -207,7 +205,6 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 		brand: product.brandName ?? "",
 		images: productImages(product),
 		archived: !!product.archivedAt,
-		forId: product.forId ?? null,
 		sizeUnit: (product.sizeUnit ?? null) as VolumeUnitKey | null,
 	});
 	const form = useAppForm({ schema: editBathroomProductSchema, defaultValues: values() });
@@ -227,7 +224,6 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 		product.brandName,
 		product.images,
 		product.archivedAt,
-		product.forId,
 	]);
 
 	const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -247,7 +243,6 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 					brand: v.brand || null,
 					images: v.images,
 					archived: v.archived,
-					forId: v.forId ?? null,
 					sizeUnit: v.nature === "Consumable" ? v.sizeUnit : null,
 				},
 			});
@@ -264,13 +259,8 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
 					{product.nature !== "Durable" && <StockLink product={product} className="self-start" />}
 				</DialogHeader>
-				<ProductBody form={form} disabled={isPending} archivable selfId={product.id} />
-				{!!product.accessories?.length && (
-					<p className="text-meta text-muted-foreground" data-testid="goes-with-list">
-						Goes with it: {product.accessories.map((a) => generateBathroomName(a)).join(", ")}
-					</p>
-				)}
-				<ItemGoesWith recordId={product.id} />
+				<ProductBody form={form} disabled={isPending} archivable />
+				<GoesWithField recordId={product.id} />
 				<VariantManager product={product} disabled={isPending} />
 				<ProductOrders app="bathroom" itemId={product.id} />
 				<DialogFooter className="sm:justify-between">
@@ -291,10 +281,7 @@ function ProductBody({
 	setVariants,
 	scan,
 	archivable,
-	selfId,
 }: {
-	/** Edit only: the product being edited, left out of "Goes with". */
-	selfId?: string;
 	form: AppForm<any>;
 	disabled: boolean;
 	variants?: VariantDraft[];
@@ -381,7 +368,6 @@ function ProductBody({
 				)}
 				<TypeField form={form} disabled={disabled} />
 				{/* Consumables get used up rather than kept somewhere. */}
-				<GoesWithField form={form} disabled={disabled} selfId={selfId} />
 				{nature === "Consumable" && (
 					<FormField
 						control={form.control}
@@ -469,42 +455,6 @@ function NatureField({ form, disabled }: { form: AppForm<any>; disabled: boolean
 							return { value, label: NATURE[value].label, icon: <Icon /> };
 						})}
 					/>
-					<FormMessage />
-				</FormItem>
-			)}
-		/>
-	);
-}
-
-const NO_PRODUCT = "__none";
-
-/** The product this goes with: a toothbrush, for its travel case or charging dock. */
-function GoesWithField({ form, disabled, selfId }: { form: AppForm<any>; disabled: boolean; selfId?: string }) {
-	const { data: products = [] } = useQuery(bathroomProductsQueryOptions);
-	// Only a top-level product can be gone with, so links stay one level deep.
-	const options = products.filter((p) => p.id !== selfId && !p.forId).map((p) => ({ value: p.id, label: generateBathroomName(p) }));
-	const items = [{ value: NO_PRODUCT, label: "Nothing" }, ...options];
-	return (
-		<FormField
-			control={form.control}
-			name="forId"
-			render={({ field }) => (
-				<FormItem className="flex flex-col">
-					<FormLabel>Goes with</FormLabel>
-					<Select value={field.value ?? NO_PRODUCT} onValueChange={(v) => field.onChange(!v || v === NO_PRODUCT ? null : v)} disabled={disabled} items={items}>
-						<FormControl>
-							<SelectTrigger className="w-full">
-								<SelectValue placeholder="Nothing" />
-							</SelectTrigger>
-						</FormControl>
-						<SelectContent>
-							{items.map((item) => (
-								<SelectItem key={item.value} value={item.value}>
-									{item.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
 					<FormMessage />
 				</FormItem>
 			)}

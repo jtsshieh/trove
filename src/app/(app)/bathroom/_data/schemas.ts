@@ -21,8 +21,6 @@ export const createBathroomProductSchema = z.object({
 	brand: z.string().nullish(),
 	images: itemImagesSchema.optional(),
 	...itemArchiveFields,
-	/** The product this goes with (a toothbrush, for its travel case); null for none. */
-	forId: z.string().nullish(),
 	variants: z.array(variantInputSchema).min(1),
 });
 
@@ -39,7 +37,6 @@ export const editBathroomProductSchema = z.object({
 	brand: z.string().nullish(),
 	images: itemImagesSchema.optional(),
 	...itemArchiveFields,
-	forId: z.string().nullish(),
 });
 
 /**

@@ -15,8 +15,6 @@ export function generateFurnitureName({ brandName, line, name }: Named) {
 
 type TileFurniture = Furniture & {
 	images: readonly { key: string; label: string | null }[];
-	forPiece?: Pick<Furniture, "name" | "line"> | null;
-	accessories?: readonly Pick<Furniture, "name" | "line">[];
 };
 
 /**
@@ -27,10 +25,7 @@ type TileFurniture = Furniture & {
 export function furnitureTileContent(furniture: TileFurniture): TileContent {
 	const { line, name, size, color, brandName } = furniture;
 	const Icon = KIND_META[furniture.kind].icon;
-	// A part says what it's part of ("Part of Pro EC4"); an assembled piece names its parts ("With Desktop, Under Desk Cable Tray").
-	const forLine = furniture.forPiece ? `Part of ${furniture.forPiece.line || furniture.forPiece.name}` : null;
-	const parts = furniture.accessories?.length ? `With ${furniture.accessories.map((p) => p.line || p.name).join(", ")}` : null;
-	const subtitle = [forLine, line ? name : null, size, color, parts].filter(Boolean).join(" · ");
+	const subtitle = [line ? name : null, size, color].filter(Boolean).join(" · ");
 	return {
 		title: line || name,
 		subtitle: subtitle || KIND_META[furniture.kind].label,

@@ -34,8 +34,6 @@ const furnitureFields = {
 	notes: z.string().nullish(),
 	images: itemImagesSchema.optional(),
 	orders: z.array(furnitureOrderSchema).max(50).optional(),
-	/** The piece this goes with (a desk frame, for its desktop); null for none. */
-	forId: z.string().nullish(),
 };
 
 export const createFurnitureSchema = z.object({

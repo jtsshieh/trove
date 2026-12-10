@@ -10,7 +10,7 @@ import { FurnitureKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { SupplySizes } from "@/app/(app)/inventory/_components/supply-sizes";
-import { GoesWithField as ItemGoesWith } from "@/components/goes-with-field";
+import { GoesWithField } from "@/components/goes-with-field";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
@@ -42,7 +42,6 @@ function furnitureDefaults(furniture: FurnitureWithOrders | null) {
 		size: furniture?.size ?? null,
 		acquiredAt: (furniture?.acquiredAt ?? null) as Date | null,
 		archived: (furniture ? !!furniture.archivedAt : undefined) as boolean | undefined,
-		forId: (furniture?.forId ?? null) as string | null,
 		quantity: (furniture?.quantity ?? 1) as number | undefined,
 		notes: furniture?.notes ?? null,
 		images: (furniture?.images ?? []).map(({ key, label }) => ({ key, label })) as ItemImageInput[],
@@ -104,8 +103,7 @@ export function CreateFurnitureDialog({
 			form.reset(defaults());
 			setOpen(false);
 			const href = tabHref(tabOfKind(data.kind).slug);
-			// A part shows inside its piece, wherever that is.
-			if (!data.forId && pathname !== href) router.push(href);
+			if (pathname !== href) router.push(href);
 		} catch {
 			// onError toast already shown; keep the dialog open for a retry.
 		}
@@ -152,13 +150,10 @@ export function EditFurnitureDialog({
 	furniture,
 	open,
 	onOpenChange,
-	onOpenPart,
 }: {
 	furniture: FurnitureWithOrders | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** Opens one of this piece's parts (its desktop, its cable tray) in this dialog. */
-	onOpenPart?: (id: string) => void;
 }) {
 	const editFurniture = useEditFurniture();
 	const isPending = editFurniture.isPending;
@@ -200,30 +195,10 @@ export function EditFurnitureDialog({
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{furniture ? generateFurnitureName(furniture) : "Edit item"}</DialogTitle>
 						</DialogHeader>
-						<FurnitureBody
-							form={form}
-							brandNames={brandNames}
-							disabled={isPending}
-							selfId={furniture?.id}
-							supply={!!furniture?.item && furniture.item.nature !== "Durable"}
-						/>
+						<FurnitureBody form={form} brandNames={brandNames} disabled={isPending} supply={!!furniture?.item && furniture.item.nature !== "Durable"} />
 						{furniture?.item && <ItemNatureField itemId={furniture.item.id} nature={furniture.item.nature} options={["Launderable", "Consumable"]} />}
 						{furniture?.item && <SupplySizes itemId={furniture.item.id} disabled={isPending} />}
-						{!!furniture?.accessories.length && (
-							<section aria-labelledby="furniture-parts" className="flex flex-col gap-2">
-								<h3 id="furniture-parts" className="text-label">
-									Parts
-								</h3>
-								<div className="flex flex-wrap gap-2" data-testid="furniture-parts">
-									{furniture.accessories.map((part) => (
-										<Button key={part.id} type="button" variant="outline" size="sm" onClick={() => onOpenPart?.(part.id)}>
-											{part.line || part.name}
-										</Button>
-									))}
-								</div>
-							</section>
-						)}
-						{furniture && <ItemGoesWith recordId={furniture.id} />}
+						{furniture && <GoesWithField recordId={furniture.id} />}
 						{furniture?.item?.nature === "Consumable" ? (
 							<ProductOrders app="home" itemId={furniture.id} />
 						) : (
@@ -243,23 +218,11 @@ export function EditFurnitureDialog({
 }
 
 /** The dialog body: a large photo on one side and the item's fields on the other. */
-function FurnitureBody({
-	form,
-	brandNames,
-	disabled,
-	selfId,
-	supply,
-}: {
-	form: AppForm<any>;
-	brandNames: string[];
-	disabled: boolean;
-	selfId?: string;
-	supply?: boolean;
-}) {
+function FurnitureBody({ form, brandNames, disabled, supply }: { form: AppForm<any>; brandNames: string[]; disabled: boolean; supply?: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} />
-			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} selfId={selfId} supply={supply} />
+			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} supply={supply} />
 		</div>
 	);
 }
@@ -269,13 +232,11 @@ function FurnitureFields({
 	form,
 	brandNames,
 	disabled,
-	selfId,
 	supply,
 }: {
 	form: AppForm<any>;
 	brandNames: string[];
 	disabled: boolean;
-	selfId?: string;
 	/** Laundry or Stock counts its pieces, so it has no Qty of its own. */
 	supply?: boolean;
 }) {
@@ -463,7 +424,6 @@ function FurnitureFields({
 					</FormItem>
 				)}
 			/>
-			<GoesWithField form={form} disabled={disabled} selfId={selfId} />
 			<ArchivedFormField form={form} disabled={disabled} className="sm:col-span-2" />
 		</div>
 	);
@@ -504,39 +464,5 @@ export function DeleteFurnitureDialog({ furniture, onDeleted }: { furniture: Fur
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-const NO_PIECE = "__none";
-
-/** The piece this is part of: a desktop of its desk, a filter of its purifier. */
-function GoesWithField({ form, disabled, selfId }: { form: AppForm<any>; disabled: boolean; selfId?: string }) {
-	const { data: furniture = [] } = useQuery(furnitureQueryOptions);
-	// Only a top-level piece can be gone with, so links stay one level deep.
-	const options = furniture.filter((f) => f.id !== selfId && !f.forId).map((f) => ({ value: f.id, label: generateFurnitureName(f) }));
-	const items = [{ value: NO_PIECE, label: "Nothing" }, ...options];
-	return (
-		<FormField
-			control={form.control}
-			name="forId"
-			render={({ field }) => (
-				<FormItem className="flex flex-col sm:col-span-2">
-					<FormLabel>Part of</FormLabel>
-					<Select value={field.value ?? NO_PIECE} onValueChange={(v) => field.onChange(!v || v === NO_PIECE ? null : v)} disabled={disabled} items={items}>
-						<SelectTrigger className="w-full" aria-label="Part of">
-							<SelectValue placeholder="Nothing" />
-						</SelectTrigger>
-						<SelectContent>
-							{items.map((item) => (
-								<SelectItem key={item.value} value={item.value}>
-									{item.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-					<FormMessage />
-				</FormItem>
-			)}
-		/>
 	);
 }

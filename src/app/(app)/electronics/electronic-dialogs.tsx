@@ -1,10 +1,9 @@
 "use client";
 
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Link2, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import React, { FormEvent, useEffect, useId, useState } from "react";
-import { toast } from "sonner";
 
 import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 
@@ -25,10 +24,10 @@ import { generateElectronicName } from "@/lib/generate-electronic-name";
 import type { ItemImageInput } from "@/lib/item-images";
 import { cn } from "@/lib/utils";
 
-import type { ElectronicWithLinks } from "./_data/api";
+import type { ElectronicWithDetails } from "./_data/api";
 import { scanElectronicImage } from "./_data/api";
-import { useCreateElectronic, useCreateElectronicLink, useDeleteElectronic, useDeleteElectronicLink, useEditElectronic } from "./_data/mutations";
-import { brandsQueryOptions, electronicsQueryOptions } from "./_data/queries";
+import { useCreateElectronic, useDeleteElectronic, useEditElectronic } from "./_data/mutations";
+import { brandsQueryOptions } from "./_data/queries";
 import { createElectronicSchema, editElectronicSchema, type ElectronicPortInput } from "./_data/schemas";
 import { CONNECTORS, DEVICE_TYPE_META, KIND_DEVICE_TYPES, KIND_META, PRINT_TECH_LABEL } from "./kinds";
 import { ArchivedFormField } from "@/components/places/place-fields";
@@ -37,7 +36,7 @@ import { ArchivedFormField } from "@/components/places/place-fields";
 const ELECTRONIC_SCAN: PhotoScan = { run: scanElectronicImage, fields: ["name", "kind", "brand", "line", "model", "wattage"] };
 
 /** The form's values for a new item, or for editing `electronic`. */
-function electronicDefaults(electronic: ElectronicWithLinks | null) {
+function electronicDefaults(electronic: ElectronicWithDetails | null) {
 	return {
 		name: electronic?.name ?? "",
 		kind: (electronic?.kind ?? null) as ElectronicKind | null,
@@ -156,15 +155,11 @@ export function EditElectronicDialog({
 	electronic,
 	open,
 	onOpenChange,
-	onOpenPart,
 }: {
-	electronic: ElectronicWithLinks | null;
+	electronic: ElectronicWithDetails | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** Opens one of its parts (a NAS drive, a filter) in this dialog. */
-	onOpenPart?: (id: string) => void;
 }) {
-	const parts = electronic?.asDevice.filter(({ accessory }) => accessory.kind === ElectronicKind.Part).map(({ accessory }) => accessory) ?? [];
 	const editElectronic = useEditElectronic();
 	const isPending = editElectronic.isPending;
 	const brandNames = useElectronicsBrandNames();
@@ -208,22 +203,6 @@ export function EditElectronicDialog({
 						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} supply={electronic?.item?.nature === "Consumable"} />
 						{electronic?.item && <ItemNatureField itemId={electronic.item.id} nature={electronic.item.nature} options={["Consumable"]} />}
 						{electronic?.item && <SupplySizes itemId={electronic.item.id} disabled={isPending} />}
-						{parts.length > 0 && (
-							<section aria-labelledby="electronic-parts" className="flex flex-col gap-2">
-								<h3 id="electronic-parts" className="text-label">
-									Parts
-								</h3>
-								<div className="flex flex-wrap gap-2" data-testid="electronic-parts">
-									{parts.map((part) => (
-										<Button key={part.id} type="button" variant="outline" size="sm" onClick={() => onOpenPart?.(part.id)}>
-											{part.quantity > 1 ? `${part.quantity}× ` : ""}
-											{part.line || part.name}
-										</Button>
-									))}
-								</div>
-							</section>
-						)}
-						{electronic && <AssociatedItems electronic={electronic} disabled={isPending} />}
 						{electronic && <GoesWithField recordId={electronic.id} />}
 						{electronic?.item?.nature === "Consumable" ? (
 							<ProductOrders app="electronics" itemId={electronic.id} />
@@ -840,116 +819,7 @@ function PortsField({
 	);
 }
 
-/**
- * "Associated items" — add/remove accessory links via a picker of the user's other
- * electronics. Links are persisted immediately (independent of the form submit), so
- * this only appears on an existing item (it needs the saved electronic's id).
- */
-function AssociatedItems({ electronic, disabled }: { electronic: ElectronicWithLinks; disabled: boolean }) {
-	const { data: all } = useSuspenseQuery(electronicsQueryOptions);
-	const createLink = useCreateElectronicLink();
-	const deleteLink = useDeleteElectronicLink();
-	const busy = createLink.isPending || deleteLink.isPending;
-	const [pick, setPick] = useState<string>("");
-
-	// Always read links/candidates from the live query (which the mutations
-	// invalidate) so chips + the picker refresh immediately after a link change,
-	// rather than from the dialog's stale `electronic` prop snapshot.
-	const live = all.find((e) => e.id === electronic.id) ?? electronic;
-
-	// The current item's links, in both directions, as {linkId, name}.
-	const current = [
-		...live.asDevice.map((l) => ({
-			linkId: l.id,
-			name: generateElectronicName(l.accessory),
-		})),
-		...live.asAccessory.map((l) => ({
-			linkId: l.id,
-			name: generateElectronicName(l.device),
-		})),
-	];
-	const linkedIds = new Set([...live.asDevice.map((l) => l.accessoryId), ...live.asAccessory.map((l) => l.deviceId)]);
-	const candidates = all.filter((e) => e.id !== electronic.id && !linkedIds.has(e.id));
-
-	async function add() {
-		if (!pick) return;
-		try {
-			// This item is the device; the picked item is the accessory.
-			await createLink.mutateAsync({
-				deviceId: electronic.id,
-				accessoryId: pick,
-			});
-			setPick("");
-			toast.success("Linked");
-		} catch {
-			// onError toast (with the server's message) already shown by the hook.
-		}
-	}
-
-	async function remove(linkId: string) {
-		try {
-			await deleteLink.mutateAsync(linkId);
-			toast.success("Unlinked");
-		} catch {
-			// onError toast already shown by the hook.
-		}
-	}
-
-	return (
-		<div className="flex flex-col gap-2 border-t border-black/[0.06] pt-4">
-			<FormLabel>Associated items</FormLabel>
-			<p className="text-meta text-muted-foreground">Things that go with it, like a pencil for an iPad. Saved as you change them.</p>
-			{current.length > 0 && (
-				<div className="flex flex-wrap gap-1.5">
-					{current.map((c) => (
-						<span
-							key={c.linkId}
-							className="bg-brand/10 text-brand-ink text-meta animate-rise inline-flex h-6.5 items-center gap-1 rounded-full pr-1 pl-2 font-medium"
-						>
-							<Link2 className="size-3" />
-							{c.name}
-							<button
-								type="button"
-								onClick={() => remove(c.linkId)}
-								disabled={busy || disabled}
-								aria-label={`Unlink ${c.name}`}
-								className="hover:bg-brand/10 rounded-full p-0.5"
-							>
-								<X className="size-3" />
-							</button>
-						</span>
-					))}
-				</div>
-			)}
-			<div className="flex gap-2">
-				<Select
-					value={pick || null}
-					onValueChange={(value) => setPick(value ?? "")}
-					disabled={disabled}
-					// SelectItem values are ids (CUIDs); pass items so the trigger renders
-					// the item's name instead of the raw id.
-					items={candidates.map((c) => ({ value: c.id, label: generateElectronicName(c) }))}
-				>
-					<SelectTrigger className="w-full">
-						<SelectValue placeholder="Pick an item to link" />
-					</SelectTrigger>
-					<SelectContent>
-						{candidates.map((c) => (
-							<SelectItem key={c.id} value={c.id}>
-								{generateElectronicName(c)}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-				<Button type="button" variant="outline" onClick={add} loading={busy} disabled={!pick || disabled}>
-					<Plus /> Link
-				</Button>
-			</div>
-		</div>
-	);
-}
-
-export function DeleteElectronicDialog({ electronic, onDeleted }: { electronic: ElectronicWithLinks; onDeleted?: () => void }) {
+export function DeleteElectronicDialog({ electronic, onDeleted }: { electronic: ElectronicWithDetails; onDeleted?: () => void }) {
 	const [open, setOpen] = useState(false);
 	const deleteElectronic = useDeleteElectronic();
 	const isPending = deleteElectronic.isPending;

@@ -58,15 +58,6 @@ function scalarData(input: EditFurnitureInput) {
 	};
 }
 
-/** The piece another goes with must be the caller's own, and not itself. */
-async function forPieceData(userId: string, forId: string | null | undefined, selfId?: string) {
-	if (forId === undefined) return {};
-	if (forId === null) return selfId ? { forPiece: { disconnect: true } } : {};
-	if (forId === selfId) throw new ApiError(400, "A piece can't go with itself");
-	await requireFurniture(userId, forId);
-	return { forPiece: { connect: { id: forId } } };
-}
-
 export async function createFurniture(userId: string, input: CreateFurnitureInput) {
 	return prisma.furniture.create({
 		data: {
@@ -78,7 +69,6 @@ export async function createFurniture(userId: string, input: CreateFurnitureInpu
 			images: imagesCreate(input.images),
 			orders: { create: (input.orders ?? []).map(orderData) },
 			order: await nextFurnitureRank(userId),
-			...(await forPieceData(userId, input.forId)),
 			user: { connect: { id: userId } },
 		},
 	});
@@ -92,7 +82,6 @@ export async function editFurniture(userId: string, id: string, input: EditFurni
 			...scalarData(input),
 			...itemArchiveData(input, furniture),
 			images: input.images && imagesReplace(input.images),
-			...(await forPieceData(userId, input.forId, furniture.id)),
 			// Orders are sent whole and replace the old list.
 			orders: input.orders && { deleteMany: {}, create: input.orders.map(orderData) },
 		},

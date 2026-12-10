@@ -15,11 +15,7 @@ export function entryTile(
 	entry: Pick<BoardEntry, "clothing" | "electronic" | "gear" | "furniture" | "luggage" | "container" | "document" | "bathroomProduct" | "nature" | "variants">,
 ): TileContent {
 	if (entry.clothing) return clothingTileContent(entry.clothing);
-	if (entry.electronic)
-		return electronicTileContent(
-			entry.electronic,
-			entry.electronic.asAccessory.map(({ device }) => [device.line, device.name].filter(Boolean).join(" ")),
-		);
+	if (entry.electronic) return electronicTileContent(entry.electronic);
 	if (entry.gear) return gearTileContent(entry.gear);
 	if (entry.furniture) return furnitureTileContent(entry.furniture);
 	if (entry.luggage) return luggageTileContent(entry.luggage);

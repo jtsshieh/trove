@@ -1,8 +1,8 @@
 // Electronics = durable devices, chargers, cables, power banks, smart home
 // products, accessories.
 // Flat items with a fixed `kind`, a domain-scoped brand, the orders they came
-// from, the specs their kind is told apart by, and accessory associations (an
-// iPad linked to its Apple Pencil + Magic Keyboard).
+// from, and the specs their kind is told apart by. What goes with what (an iPad
+// and its Apple Pencil) is the item's set; a case on a phone is attached.
 
 enum ElectronicKind {
   Device // iPad, Mac, phone…
@@ -12,10 +12,10 @@ enum ElectronicKind {
   SmartHome // bulbs, purifiers, sensors
   Network // routers, mesh points, switches, NAS
   // Installed in or used up by its device (NAS drives, purifier filters, a drapery
-  // motor): shown inside that device, never on its own.
+  // motor): attached to that device, never listed on its own.
   Part
   Accessory
-  // Protection for a device, linked to the device it fits; kept on their own tab.
+  // Protection for a device, in the set of the device it fits; kept on their own tab.
   Case
   ScreenProtector
 }
@@ -125,30 +125,12 @@ model Electronic {
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Accessory associations (self many-to-many via ElectronicLink).
-  asDevice    ElectronicLink[] @relation("LinkDevice")
-  asAccessory ElectronicLink[] @relation("LinkAccessory")
-
   // Trip-packing (polymorphic Essentials packing layer).
   essentialProvisions EssentialProvision[]
   essentialGroupItems EssentialGroupItem[]
 
   @@index([userId])
   @@map("electronics")
-}
-
-// Associate an accessory with a device — iPad ↔ Apple Pencil / Magic Keyboard.
-model ElectronicLink {
-  id String @id @default(cuid())
-
-  deviceId String     @map("device_id")
-  device   Electronic @relation("LinkDevice", fields: [deviceId], references: [id], onDelete: Cascade)
-
-  accessoryId String     @map("accessory_id")
-  accessory   Electronic @relation("LinkAccessory", fields: [accessoryId], references: [id], onDelete: Cascade)
-
-  @@unique([deviceId, accessoryId])
-  @@map("electronic_links")
 }
 
 // A charger's or power bank's ports of one connector type: 2 × USB-C.

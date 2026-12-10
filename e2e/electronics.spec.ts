@@ -36,31 +36,29 @@ test("electronics — add an item with a kind persists", async ({ page }) => {
 	await expect(page.getByTestId("electronic-card").filter({ hasText: "Anker Battery" }).first()).toBeVisible();
 });
 
-test("electronics — link/unlink an accessory refreshes and persists", async ({ page }) => {
+test("electronics — Goes with lists the set, and a change refreshes and persists", async ({ page }) => {
 	await page.goto("/electronics");
-	// Seeded: Apple iPad (device) ↔ Phone Charger (accessory).
+	// Seeded: the iPad and the Phone Charger are a set.
 	const ipad = page.locator('[data-testid="electronic-card"][data-name="Apple iPad"]');
 	await ipad.click();
 	const dialog = page.getByRole("dialog");
-	await expect(dialog.getByText("Associated items")).toBeVisible();
+	const goesWith = dialog.getByTestId("goes-with");
+	await expect(goesWith.getByTestId("goes-with-item").filter({ hasText: "Phone Charger" })).toBeVisible();
 
-	// The seeded link renders as a removable chip.
-	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toBeVisible();
+	// Taking it out of the set removes its chip at once.
+	await goesWith.getByLabel("Phone Charger doesn't go with it").click();
+	await expect(goesWith.getByTestId("goes-with-item")).toHaveCount(0);
 
-	// Unlink → chip disappears immediately (the mutation invalidates the live
-	// query; before the fix the chip went stale).
-	await dialog.getByLabel("Unlink Anker Phone Charger").click();
-	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toHaveCount(0);
-
-	// Re-link via the picker → chip comes back.
-	await dialog.getByText("Pick an item to link").click();
-	await page.getByRole("option", { name: "Anker Phone Charger", exact: true }).click();
-	await dialog.getByRole("button", { name: "Link", exact: true }).click();
-	await expect(dialog.getByLabel("Unlink Anker Phone Charger")).toBeVisible();
+	// Put it back through the picker, which searches every app.
+	await goesWith.getByRole("button", { name: "Add" }).click();
+	const picker = page.getByTestId("item-picker");
+	await picker.getByRole("combobox").fill("Phone Charger");
+	await picker.getByRole("option", { name: /Phone Charger/ }).click();
+	await expect(goesWith.getByTestId("goes-with-item").filter({ hasText: "Phone Charger" })).toBeVisible();
 
 	// Persists across a reload.
 	await page.keyboard.press("Escape");
 	await page.reload();
 	await ipad.click();
-	await expect(page.getByRole("dialog").getByLabel("Unlink Anker Phone Charger")).toBeVisible();
+	await expect(page.getByRole("dialog").getByTestId("goes-with-item").filter({ hasText: "Phone Charger" })).toBeVisible();
 });

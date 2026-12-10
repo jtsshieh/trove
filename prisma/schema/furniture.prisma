@@ -14,7 +14,7 @@ enum FurnitureKind {
   Bed // frames, mattresses
   Lighting
   // Parts and add-ons, of any kind of thing: desktops, cable trays, filters,
-  // drapery motors. Usually linked to their piece by `forId`.
+  // drapery motors. Usually attached to their piece on the Board.
   Accessory
   Other
   // Kitchen
@@ -64,11 +64,6 @@ model Furniture {
   notes    String?
 
   order String @default("")
-
-  // The piece this goes with: a desktop or cable tray points at its desk frame.
-  forId       String?     @map("for_id")
-  forPiece    Furniture?  @relation("FurnitureParts", fields: [forId], references: [id], onDelete: SetNull)
-  accessories Furniture[] @relation("FurnitureParts")
 
   // Set once the user no longer has it (sold, given away, lost): kept for the
   // record, but hidden from lists.

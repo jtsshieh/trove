@@ -6,7 +6,7 @@ import { brandKeys } from "@/app/(app)/closet/clothing/brands/_data/queries";
 
 import * as api from "./api";
 import { electronicsKeys } from "./queries";
-import type { CreateElectronicInput, CreateElectronicLinkInput, EditElectronicInput } from "./schemas";
+import type { CreateElectronicInput, EditElectronicInput } from "./schemas";
 
 function onMutationError(error: unknown) {
 	toast.error(error instanceof ApiError ? error.message : "Something went wrong");
@@ -44,24 +44,6 @@ export function useDeleteElectronic() {
 	const invalidate = useInvalidateElectronics();
 	return useMutation({
 		mutationFn: (id: string) => api.deleteElectronic(id),
-		onSuccess: invalidate,
-		onError: onMutationError,
-	});
-}
-
-export function useCreateElectronicLink() {
-	const invalidate = useInvalidateElectronics();
-	return useMutation({
-		mutationFn: (input: CreateElectronicLinkInput) => api.createElectronicLink(input),
-		onSuccess: invalidate,
-		onError: onMutationError,
-	});
-}
-
-export function useDeleteElectronicLink() {
-	const invalidate = useInvalidateElectronics();
-	return useMutation({
-		mutationFn: (id: string) => api.deleteElectronicLink(id),
 		onSuccess: invalidate,
 		onError: onMutationError,
 	});

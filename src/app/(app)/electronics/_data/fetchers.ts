@@ -5,10 +5,8 @@ import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
 
 /**
- * Loads every electronic for the current user, grouped/sorted by the manual
- * lexorank order. Includes the denormalized brand plus both sides of the
- * accessory associations (asDevice → the accessory it points at, asAccessory →
- * the device that points at it) so a card can show every linked item.
+ * Loads every electronic for the current user, sorted by the manual lexorank
+ * order, with the denormalized brand. What it goes with comes from its item's set.
  */
 export const getAllElectronics = cache(async () => {
 	const user = await getCurrentUserSafe();
@@ -22,8 +20,6 @@ export const getAllElectronics = cache(async () => {
 			ports: { orderBy: { position: "asc" } },
 			serials: { orderBy: { position: "asc" } },
 			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
-			asDevice: { include: { accessory: true } },
-			asAccessory: { include: { device: true } },
 			// How it's tracked: kept, or used up and restocked from Stock.
 			item: { select: { id: true, nature: true } },
 		},

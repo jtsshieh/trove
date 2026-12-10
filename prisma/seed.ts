@@ -365,14 +365,10 @@ export async function runSeed() {
 		kind: ElectronicKind.Device,
 		brandName: "Apple",
 	});
-	// Associate the charger (accessory) with the iPad (device).
-	await prisma.electronicLink.upsert({
-		where: {
-			deviceId_accessoryId: { deviceId: ipad.id, accessoryId: charger.id },
-		},
-		update: {},
-		create: { deviceId: ipad.id, accessoryId: charger.id },
-	});
+	// The charger goes with the iPad: one set, each kept in its own place.
+	const ipadItem = await prisma.item.findUniqueOrThrow({ where: { electronicId: ipad.id } });
+	const setId = ipadItem.setId ?? (await prisma.itemSet.create({ data: { userId: user.id } })).id;
+	await prisma.item.updateMany({ where: { electronicId: { in: [ipad.id, charger.id] } }, data: { setId } });
 
 	// ——— Documents catalog ———
 	let documentRank = LexoRank.middle();

@@ -108,18 +108,8 @@ async function productWithVariants(tx: Pick<typeof prisma, "bathroomProduct">, i
 	return { ...product, nature: item!.nature, variants: item!.variants };
 }
 
-/** The product another goes with must be the caller's own, and not itself. */
-async function forProductData(userId: string, forId: string | null | undefined, selfId?: string) {
-	if (forId === undefined) return {};
-	if (forId === null) return selfId ? { forProduct: { disconnect: true } } : {};
-	if (forId === selfId) throw new ApiError(400, "A product can't go with itself");
-	await requireProduct(userId, forId);
-	return { forProduct: { connect: { id: forId } } };
-}
-
 export async function createBathroomProduct(userId: string, input: CreateBathroomProductInput) {
 	if (input.brand) await ensureBrandDomain(userId, input.brand);
-	const forData = await forProductData(userId, input.forId);
 	const order = await nextProductRank(userId);
 	const variantRanks = sequentialRanks(input.variants.length);
 
@@ -141,7 +131,6 @@ export async function createBathroomProduct(userId: string, input: CreateBathroo
 				type: input.type ? typeConnectOrCreate(userId, input.type) : undefined,
 				brand: input.brand ? brandConnectOrCreate(userId, input.brand) : undefined,
 				...itemArchiveData(input),
-				...forData,
 			},
 		});
 		// The registry row (made by a trigger) carries its nature and sizes.
@@ -211,7 +200,6 @@ export async function editBathroomProduct(userId: string, id: string, input: Edi
 		sizeUnit: input.sizeUnit,
 		images: input.images && imagesReplace(input.images),
 		...itemArchiveData(input, product),
-		...(await forProductData(userId, input.forId, product.id)),
 	};
 	// Keep `form` consistent with nature: only consumables carry one.
 	if (input.form !== undefined || input.nature !== undefined) {

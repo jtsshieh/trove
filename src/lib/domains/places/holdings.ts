@@ -25,17 +25,10 @@ export const tileInclude = {
 		include: {
 			...itemImagesInclude,
 			brand: { select: { logoKey: true } },
-			asAccessory: { select: { device: { select: { name: true, line: true } } } },
 		},
 	},
 	gear: { include: itemImagesInclude },
-	furniture: {
-		include: {
-			...itemImagesInclude,
-			forPiece: { select: { name: true, line: true } },
-			accessories: { select: { name: true, line: true, item: { select: { id: true } } }, orderBy: { order: "asc" } },
-		},
-	},
+	furniture: { include: itemImagesInclude },
 	luggage: { include: itemImagesInclude },
 	container: { include: itemImagesInclude },
 	document: true,
@@ -43,7 +36,6 @@ export const tileInclude = {
 		include: {
 			...itemImagesInclude,
 			brand: { select: { logoKey: true } },
-			forProduct: { select: { name: true, line: true } },
 		},
 	},
 	// Sizes, for a supply's tile ("2 sizes").

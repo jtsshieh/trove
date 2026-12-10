@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cpu, Link2, MonitorSmartphone, Palette, Shapes, Tag } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -14,12 +14,12 @@ import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
 import { electronicTileContent } from "@/lib/electronic-tile";
-import { generateElectronicName } from "@/lib/generate-electronic-name";
+import { linkName, linksQueryOptions, setMates } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { useLinkedItem } from "@/lib/use-linked-item";
 import { Tile, TileBadge, useTileListClass } from "@/components/tile";
 
-import type { ElectronicWithLinks } from "./_data/api";
+import type { ElectronicWithDetails } from "./_data/api";
 import { reorderElectronic } from "./_data/api";
 import { electronicsKeys } from "./_data/queries";
 import { DEVICE_TYPE_META, KIND_DEVICE_TYPES, KIND_META, type ElectronicsTab } from "./kinds";
@@ -27,7 +27,7 @@ import { CreateElectronicDialog, EditElectronicDialog } from "./electronic-dialo
 import { useItemFilters, type FilterField } from "@/components/filter-menu";
 import { swatchFor } from "@/app/(app)/closet/clothing/constants";
 
-const ELECTRONIC_FILTERS: FilterField<ElectronicWithLinks>[] = [
+const ELECTRONIC_FILTERS: FilterField<ElectronicWithDetails>[] = [
 	{
 		key: "type",
 		label: "Type",
@@ -49,11 +49,11 @@ const ELECTRONIC_FILTERS: FilterField<ElectronicWithLinks>[] = [
 ];
 
 interface ElectronicsListProps {
-	electronics: ElectronicWithLinks[];
+	electronics: ElectronicWithDetails[];
 	/** The tab: which kinds it lists, and whether its sections are device types or kinds. */
 	tab: ElectronicsTab;
 	/** Every part (NAS drives, filters…), opened from its device's dialog. */
-	parts: ElectronicWithLinks[];
+	parts: ElectronicWithDetails[];
 }
 
 /** One section of a tab: a device type ("Phones") or a kind ("Cables"), as its own drag zone. */
@@ -62,7 +62,7 @@ interface Section {
 	zone: Zone;
 	label: string;
 	icon: React.ComponentType<{ className?: string }>;
-	matches: (e: ElectronicWithLinks) => boolean;
+	matches: (e: ElectronicWithDetails) => boolean;
 }
 
 function tabSections(tab: ElectronicsTab): Section[] {
@@ -81,7 +81,7 @@ function tabSections(tab: ElectronicsTab): Section[] {
 			label: DEVICE_TYPE_META[type].plural,
 			icon: DEVICE_TYPE_META[type].icon,
 			// An item without a type sits with Other.
-			matches: (e: ElectronicWithLinks) => e.kind === kind && (e.deviceType ?? DeviceType.Other) === type,
+			matches: (e: ElectronicWithDetails) => e.kind === kind && (e.deviceType ?? DeviceType.Other) === type,
 		})),
 	);
 }
@@ -95,19 +95,14 @@ const kindZone = (kind: string): Zone => ({
 });
 
 /** One controlled group per section; array order = display order (lexorank). */
-function buildGroups(electronics: ElectronicWithLinks[], sections: Section[]): Record<string, ElectronicWithLinks[]> {
-	const groups: Record<string, ElectronicWithLinks[]> = {};
+function buildGroups(electronics: ElectronicWithDetails[], sections: Section[]): Record<string, ElectronicWithDetails[]> {
+	const groups: Record<string, ElectronicWithDetails[]> = {};
 	for (const section of sections)
 		groups[encodeZone(section.zone)] = sortByRank(
 			electronics.filter((e) => section.matches(e)),
 			(e) => e.order,
 		);
 	return groups;
-}
-
-/** The accessories/devices this item is associated with, as display names. */
-function linkedNames(electronic: ElectronicWithLinks): string[] {
-	return [...electronic.asDevice.map((l) => generateElectronicName(l.accessory)), ...electronic.asAccessory.map((l) => generateElectronicName(l.device))];
 }
 
 export function ElectronicsList({ electronics, tab, parts }: ElectronicsListProps) {
@@ -126,7 +121,7 @@ export function ElectronicsList({ electronics, tab, parts }: ElectronicsListProp
 	// so a drop never crosses kind groups. Compute the rank from the item's final
 	// neighbours, persist, then re-sync.
 	const onSortableDrop = useCallback(
-		(drop: SortableDrop<ElectronicWithLinks>) => {
+		(drop: SortableDrop<ElectronicWithDetails>) => {
 			if (!drop.sameZone) return;
 			const order = rankForNeighbors(drop.destItems, drop.index, (e) => e.order);
 			void (async () => {
@@ -143,21 +138,21 @@ export function ElectronicsList({ electronics, tab, parts }: ElectronicsListProp
 	);
 
 	const { visible, control } = useItemFilters(electronics, ELECTRONIC_FILTERS, "mb-4");
-	const { groups, props } = useDragBoard<ElectronicWithLinks>({
+	const { groups, props } = useDragBoard<ElectronicWithDetails>({
 		groups: () => buildGroups(visible, sections),
 		deps: [visible, sections],
 		onSortableDrop,
 	});
 
 	const tileList = useTileListClass(true);
-	const [editing, setEditing] = useState<ElectronicWithLinks | null>(null);
+	const [editing, setEditing] = useState<ElectronicWithDetails | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
 	// Keep the open item fresh after a save re-syncs the list.
 	const editingLive = useMemo(
 		() => (editing ? (electronics.find((e) => e.id === editing.id) ?? partsById.get(editing.id) ?? editing) : null),
 		[editing, electronics, partsById],
 	);
-	const openEditor = useCallback((electronic: ElectronicWithLinks) => {
+	const openEditor = useCallback((electronic: ElectronicWithDetails) => {
 		setEditing(electronic);
 		setEditOpen(true);
 	}, []);
@@ -179,15 +174,7 @@ export function ElectronicsList({ electronics, tab, parts }: ElectronicsListProp
 	return (
 		<DragBoard {...props}>
 			<DragAnnouncer />
-			<EditElectronicDialog
-				electronic={editingLive}
-				open={editOpen}
-				onOpenChange={setEditOpen}
-				onOpenPart={(id) => {
-					const part = partsById.get(id);
-					if (part) setEditing(part);
-				}}
-			/>
+			<EditElectronicDialog electronic={editingLive} open={editOpen} onOpenChange={setEditOpen} />
 			<HeaderMeta>
 				{electronics.length} {electronics.length === 1 ? "item" : "items"}
 			</HeaderMeta>
@@ -228,19 +215,26 @@ function ElectronicCard({
 	zone,
 	onOpen,
 }: {
-	electronic: ElectronicWithLinks;
+	electronic: ElectronicWithDetails;
 	index: number;
 	zone: Zone;
-	onOpen: (electronic: ElectronicWithLinks) => void;
+	onOpen: (electronic: ElectronicWithDetails) => void;
 }) {
-	const links = linkedNames(electronic);
-	// The devices it fits, by model ("iPad Pro 13-inch (M4) Wi-Fi"), for cases and screen protectors.
+	// What it goes with, from its item's set: a case names the devices it fits
+	// ("iPad Pro 13-inch (M4) Wi-Fi"); a device names its parts ("2× Red Plus").
+	const { data: itemLinks } = useQuery(linksQueryOptions);
+	const mates = setMates(
+		itemLinks?.items ?? [],
+		itemLinks?.items.find((i) => i.id === electronic.item?.id),
+	).flatMap((m) => (m.electronic ? [m.electronic] : []));
+	const links = setMates(
+		itemLinks?.items ?? [],
+		itemLinks?.items.find((i) => i.id === electronic.item?.id),
+	).map((m) => linkName(m).label);
 	const content = electronicTileContent(
 		electronic,
-		electronic.asAccessory.map(({ device }) => [device.line, device.name].filter(Boolean).join(" ")),
-		electronic.asDevice
-			.filter(({ accessory }) => accessory.kind === ElectronicKind.Part)
-			.map(({ accessory }) => `${accessory.quantity > 1 ? `${accessory.quantity}× ` : ""}${accessory.line || accessory.name}`),
+		mates.filter((m) => m.kind === ElectronicKind.Device).map((d) => [d.line, d.name].filter(Boolean).join(" ")),
+		mates.filter((m) => m.kind === ElectronicKind.Part).map((p) => `${p.quantity > 1 ? `${p.quantity}× ` : ""}${p.line || p.name}`),
 	);
 
 	return (

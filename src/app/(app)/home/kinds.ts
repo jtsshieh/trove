@@ -99,10 +99,9 @@ export const tabHref = (slug: HomeTabSlug) => (slug ? `/home/${slug}` : "/home")
 
 /**
  * The tabs worth showing: Furniture always, any other tab with an item of its
- * own (parts show inside their piece, so they don't count), and the one being
- * looked at, so it doesn't vanish when its last item goes.
+ * own, and the one being looked at, so it doesn't vanish when its last item goes.
  */
-export function visibleTabs(items: readonly { kind: FurnitureKind; forId: string | null; archivedAt: Date | string | null }[], current: HomeTabSlug | null) {
-	const used = new Set(items.filter((i) => !i.forId && !i.archivedAt).map((i) => tabOfKind(i.kind).slug));
+export function visibleTabs(items: readonly { kind: FurnitureKind; archivedAt: Date | string | null }[], current: HomeTabSlug | null) {
+	const used = new Set(items.filter((i) => !i.archivedAt).map((i) => tabOfKind(i.kind).slug));
 	return HOME_TABS.filter((t) => t.slug === "" || t.slug === current || used.has(t.slug));
 }

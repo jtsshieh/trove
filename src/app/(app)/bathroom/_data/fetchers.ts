@@ -15,9 +15,6 @@ import { KIND_META as HOME_KINDS } from "@/app/(app)/home/kinds";
  * dedupe) and scoped to the authenticated user, matching the essentials fetchers.
  */
 
-/** Enough of a linked product to name it. */
-const forSelect = { id: true, name: true, line: true, scent: true, brandName: true } as const;
-
 /**
  * All of the user's products (with ordered variants) plus a per-variant on-hand
  * breakdown. On-hand = units that aren't Gone; the breakdown counts InStock / Open
@@ -36,9 +33,6 @@ export const getAllBathroomProducts = cache(async () => {
 				item: { select: { id: true, nature: true, variants: { orderBy: { order: "asc" } }, homes: { select: { placeId: true, stockPlaceId: true } } } },
 				brand: { select: { logoKey: true } },
 				...itemImagesInclude,
-				// What it goes with, and what goes with it (a toothbrush and its case and dock).
-				forProduct: { select: forSelect },
-				accessories: { select: forSelect, orderBy: { order: "asc" } },
 			},
 		}),
 		variantStocks(user.id),
@@ -147,7 +141,6 @@ export const getAllSupplies = cache(async () => {
 				brand: electronic?.brand ?? null,
 				archivedAt: source.archivedAt,
 				userId: user.id,
-				forId: null,
 				images: source.images,
 				nature: item.nature,
 				itemId: item.id,
@@ -203,7 +196,7 @@ export const getAllBathroomBatches = cache(async () => {
 export const getBathroomTabData = cache(async () => {
 	const user = await getCurrentUserSafe();
 	const [products, types] = await Promise.all([
-		prisma.bathroomProduct.findMany({ where: { userId: user.id }, select: { id: true, typeName: true, forId: true, archivedAt: true } }),
+		prisma.bathroomProduct.findMany({ where: { userId: user.id }, select: { id: true, typeName: true, archivedAt: true } }),
 		prisma.bathroomType.findMany({ where: { userId: user.id }, select: { name: true, category: true } }),
 	]);
 	return { products, types };

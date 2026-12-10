@@ -184,24 +184,6 @@ export async function reorderElectronic(userId: string, id: string, order: strin
 }
 
 /**
- * Link an accessory to a device (self many-to-many via ElectronicLink). Both ends
- * must belong to the caller; the pair is unique, so a duplicate link is a no-op 409.
- */
-export async function linkAccessory(userId: string, deviceId: string, accessoryId: string) {
-	if (deviceId === accessoryId) throw new ApiError(400, "An item cannot be linked to itself");
-	// Both ends owned (404s on a non-owned id).
-	await requireElectronic(userId, deviceId);
-	await requireElectronic(userId, accessoryId);
-
-	const existing = await prisma.electronicLink.findUnique({
-		where: { deviceId_accessoryId: { deviceId, accessoryId } },
-	});
-	if (existing) throw new ApiError(409, "These items are already linked");
-
-	return prisma.electronicLink.create({ data: { deviceId, accessoryId } });
-}
-
-/**
  * LLM scan-to-fill for one electronic photo: load the user's Electronics-domain
  * brand names + the image bytes, ask the model to identify the item, and return a
  * suggestion the form prefills. Best-effort — yields `{ suggestion: null }` when the
@@ -226,15 +208,4 @@ export async function scanElectronicImage(userId: string, imageKey: string): Pro
 	return {
 		suggestion: (suggestion as ElectronicScanSuggestion | null) ?? null,
 	};
-}
-
-/** Remove an accessory association, 404ing if the link's device isn't owned. */
-export async function unlinkAccessory(userId: string, id: string) {
-	const link = await prisma.electronicLink.findUnique({
-		where: { id },
-		include: { device: { select: { userId: true } } },
-	});
-	if (link?.device.userId !== userId) throw new ApiError(404, "Link not found");
-	await prisma.electronicLink.delete({ where: { id } });
-	return { ok: true as const };
 }

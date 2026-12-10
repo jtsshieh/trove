@@ -81,6 +81,9 @@ export function buildHits(entries: BoardEntry[], attached: BoardEntry[], product
 		const where = entry.attachedToId ? [`On ${host ? titleOf(host) : "something"}`, ...(host ? placesOf(host) : [])] : placesOf(entry);
 		const on = attached.filter((a) => a.attachedToId === entry.id);
 		if (on.length) where.push(`with ${on.map(titleOf).join(", ")}`);
+		// A consumable on it (a screen protector) is a unit of a supply, worn rather than attached.
+		const worn = (links?.units ?? []).filter((u) => u.hostId === entry.id).flatMap((u) => links?.items.find((i) => i.id === u.itemId) ?? []);
+		if (worn.length) where.push(`${worn.map((i) => entryTile(i).title).join(", ")} on`);
 		const unplaced = !entry.attachedToId && entry.unsorted > 0;
 		const record = entry.clothing ?? entry.electronic ?? entry.gear ?? entry.furniture ?? entry.luggage ?? entry.container ?? entry.document;
 		const anchor = host ?? entry;

@@ -1,20 +1,18 @@
 import type { Route } from "next";
 
-import { ELECTRONICS_TABS } from "@/app/(app)/electronics/kinds";
-import { GEAR_TABS } from "@/app/(app)/gear/kinds";
 import { tabHref, tabOfKind } from "@/app/(app)/home/kinds";
 import type { TileContent } from "@/components/tile";
-import type { ElectronicKind, GearKind } from "@/generated/prisma/enums";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
 import { clothingTileContent } from "@/lib/clothing-tile";
 import { electronicTileContent } from "@/lib/electronic-tile";
 import { furnitureTileContent } from "@/lib/furniture-tile";
 import { gearTileContent } from "@/lib/gear-tile";
+import { electronicsHref, gearHref } from "@/lib/item-href";
 import { variantLabel } from "@/lib/generate-bathroom-name";
 import type { VolumeUnitKey } from "@/lib/units";
 import { linkedItemHref } from "@/lib/use-linked-item";
 
-import type { AppItem, ElectronicLineItem, GearLineItem, OrderLine } from "../_data/api";
+import type { AppItem, OrderLine } from "../_data/api";
 
 /** An order line's item as its own app's tile; a bathroom line shows the size that was bought. */
 export function lineTile(line: AppItem, unit: VolumeUnitKey): TileContent {
@@ -47,24 +45,14 @@ export function itemHref(line: AppItem): Route {
 		case "closet":
 			return linkedItemHref("/closet/clothing", line.item.id);
 		case "electronics":
-			return linkedItemHref(electronicsHref(line.item), line.item.id);
+			return linkedItemHref(electronicsHref(line.item.kind), line.item.id);
 		case "gear":
-			return linkedItemHref(gearHref(line.item), line.item.id);
+			return linkedItemHref(gearHref(line.item.kind), line.item.id);
 		case "home":
 			return linkedItemHref(tabHref(tabOfKind(line.item.kind).slug), line.item.id);
 		case "bathroom":
 			return linkedItemHref("/bathroom", line.item.product.id);
 	}
-}
-
-function electronicsHref({ kind }: Pick<ElectronicLineItem, "kind">): Route {
-	const slug = ELECTRONICS_TABS.find((t) => (t.kinds as readonly ElectronicKind[]).includes(kind))?.slug;
-	return (slug ? `/electronics/${slug}` : "/electronics") as Route;
-}
-
-function gearHref({ kind }: Pick<GearLineItem, "kind">): Route {
-	const slug = GEAR_TABS.find((t) => (t.kinds as readonly GearKind[]).includes(kind))?.slug;
-	return (slug ? `/gear/${slug}` : "/gear") as Route;
 }
 
 const formatters = new Map<string, Intl.NumberFormat>();

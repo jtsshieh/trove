@@ -25,6 +25,7 @@ export function DirectPackItem({
 	packed,
 	essentialKind,
 	unitId,
+	decant,
 }: {
 	tripId: string;
 	provisionId: string;
@@ -35,6 +36,8 @@ export function DirectPackItem({
 	/** Resolved essential kind + checked-out unit (for bathroom check-out at packing). */
 	essentialKind?: EssentialKind;
 	unitId?: string | null;
+	/** The travel bottle it's decanted into, which checks out in its place. */
+	decant?: { phrase: string; out: boolean } | null;
 }) {
 	const markClothing = useMarkClothingPacked(tripId);
 	const markEssential = useMarkEssentialPacked(tripId);
@@ -46,6 +49,7 @@ export function DirectPackItem({
 		name,
 		essentialKind,
 		unitId,
+		decant,
 	});
 
 	return (

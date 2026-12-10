@@ -107,6 +107,7 @@ export function EssentialPackItem({
 	packed,
 	kind,
 	unitId,
+	decant,
 }: {
 	tripId: string;
 	essentialProvisionId: string;
@@ -116,6 +117,8 @@ export function EssentialPackItem({
 	kind: EssentialKind;
 	/** Set when a bathroom unit is already checked out for this provision. */
 	unitId: string | null;
+	/** The travel bottle it's decanted into, which checks out in its place. */
+	decant?: { phrase: string; out: boolean } | null;
 }) {
 	const mutation = useMarkEssentialProvisionPacked(tripId);
 	const checkout = useEssentialCheckout({
@@ -124,6 +127,7 @@ export function EssentialPackItem({
 		name: essentialName,
 		essentialKind: kind,
 		unitId,
+		decant,
 	});
 
 	return (

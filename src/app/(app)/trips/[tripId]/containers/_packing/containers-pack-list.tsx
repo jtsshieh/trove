@@ -106,6 +106,7 @@ function ContainerPackCard({
 								packed={provision.packed}
 								kind={item.kind}
 								unitId={provision.unitId}
+								decant={item.decant && { phrase: item.decant.phrase, out: !!provision.decantOutAt }}
 							/>
 						);
 					})}

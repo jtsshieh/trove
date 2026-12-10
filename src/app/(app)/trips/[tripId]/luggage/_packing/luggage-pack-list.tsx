@@ -37,6 +37,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 						packed: p.packed,
 						essentialKind: undefined,
 						unitId: null as string | null,
+						decant: null as { phrase: string; out: boolean } | null,
 					})),
 					...luggageProvision.essentialProvisions.map((p) => {
 						const item = resolveEssentialItem(p);
@@ -48,6 +49,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 							packed: p.packed,
 							essentialKind: item.kind,
 							unitId: p.unitId,
+							decant: item.decant && { phrase: item.decant.phrase, out: !!p.decantOutAt },
 						};
 					}),
 				];
@@ -86,6 +88,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 								packed={item.packed}
 								essentialKind={item.essentialKind}
 								unitId={item.unitId}
+								decant={item.decant}
 							/>
 						))}
 					</PackCard>

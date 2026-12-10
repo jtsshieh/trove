@@ -29,11 +29,12 @@ interface Entry {
 	electronic: { name: string } | null;
 	holdings: { id: string; placeId: string; quantity: number; state: string; outTo: string | null }[];
 	unsorted: number;
+	attachedToId?: string | null;
 }
 interface Board {
 	places: { id: string; name: string }[];
 	entries: Entry[];
-	attached: (Entry & { attachedToId: string })[];
+	attached: Entry[];
 }
 
 // The API speaks superjson both ways.

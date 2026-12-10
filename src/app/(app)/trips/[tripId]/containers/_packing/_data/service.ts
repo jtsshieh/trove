@@ -2,6 +2,9 @@ import { shelfState } from "@/lib/domains/supplies/schemas";
 import { ApiError } from "@/lib/api/errors";
 import { requireClothingProvision, requireEssentialProvision } from "@/lib/api/ownership";
 import { prisma } from "@/lib/db.server";
+import { applyTransition } from "@/lib/domains/places/holdings";
+import { generateBathroomName } from "@/lib/generate-bathroom-name";
+import { bottleDescription, generatePackingGearName } from "@/lib/packing-gear-tile";
 
 import type { MarkClothingProvisionPackedInput, MarkEssentialProvisionPackedInput } from "./schemas";
 
@@ -50,6 +53,7 @@ export async function markEssentialProvisionPacked(userId: string, provisionId: 
  */
 export async function checkOutEssentialProvisionUnit(userId: string, provisionId: string) {
 	const provision = await requireEssentialProvision(userId, provisionId);
+	if (provision.decantContainerId) return checkOutDecantBottle(userId, provision);
 	if (provision.kind !== "Bathroom" || !provision.variantId) throw new ApiError(400, "Only bathroom items can be checked out");
 	if (provision.unitId) throw new ApiError(409, "A unit is already checked out for this item");
 
@@ -79,6 +83,7 @@ export async function checkOutEssentialProvisionUnit(userId: string, provisionId
 /** Return a provision's checked-out unit to stock (reverses checkOut). */
 export async function checkInEssentialProvisionUnit(userId: string, provisionId: string) {
 	const provision = await requireEssentialProvision(userId, provisionId);
+	if (provision.decantOutAt) return checkInDecantBottle(userId, provision);
 	if (!provision.unitId) throw new ApiError(409, "No unit is checked out for this item");
 
 	const unitId = provision.unitId;
@@ -90,6 +95,74 @@ export async function checkInEssentialProvisionUnit(userId: string, provisionId:
 		// Only return it to the shelf if it's still the checked-out (InUse) unit.
 		const unit = await tx.itemUnit.findFirst({ where: { id: unitId, userId, state: "InUse" } });
 		if (unit) await tx.itemUnit.update({ where: { id: unit.id }, data: { state: shelfState(unit), checkedOutAt: null, tripId: null } });
+		return { type: "success" as const };
+	});
+}
+
+type ProvisionWithTrip = Awaited<ReturnType<typeof requireEssentialProvision>>;
+
+/** The bottle a provision is decanted into, with its registry row and where its copies are. */
+async function decantBottle(userId: string, containerId: string) {
+	const bottle = await prisma.container.findFirst({
+		where: { id: containerId, userId },
+		include: { item: { include: { holdings: { orderBy: { since: "asc" } } } } },
+	});
+	if (!bottle?.item) throw new ApiError(404, "Bottle not found");
+	return { ...bottle, item: bottle.item };
+}
+
+/**
+ * A decanted toiletry travels in its bottle: checking it out for the trip sends
+ * one copy of the bottle Out with the trip in Places ("Filled 60 mL of
+ * Toleriane Cleanser for Tokyo"). The product itself stays home, and none of
+ * its units are checked out or used up.
+ */
+async function checkOutDecantBottle(userId: string, provision: ProvisionWithTrip) {
+	if (provision.decantOutAt) throw new ApiError(409, "Its bottle is already checked out for this trip");
+	const bottle = await decantBottle(userId, provision.decantContainerId!);
+	const stored = bottle.item.holdings.find((h) => h.state === "Stored");
+	if (!stored) throw new ApiError(409, `Put the ${generatePackingGearName(bottle)} somewhere in Inventory first, so it has somewhere to come back to`);
+
+	const variant = provision.variantId
+		? await prisma.itemVariant.findUnique({ where: { id: provision.variantId }, include: { item: { include: { bathroomProduct: true } } } })
+		: null;
+	const product = variant?.item.bathroomProduct;
+	const what = product ? generateBathroomName({ ...product, brandName: null }) : "it";
+	const fill = provision.fillMl ? `${Math.round(provision.fillMl)} mL of ${what}` : `the ${bottleDescription(bottle)} with ${what}`;
+
+	return prisma.$transaction(async (tx) => {
+		await applyTransition(tx, userId, {
+			action: "checkOut",
+			itemId: bottle.item.id,
+			holdingId: stored.id,
+			quantity: 1,
+			outTo: provision.trip.name,
+			dueAt: provision.trip.end,
+			reason: `Filled ${fill} for ${provision.trip.name}`,
+		});
+		await tx.essentialProvision.update({ where: { id: provision.id }, data: { decantOutAt: new Date() } });
+		return { type: "success" as const, unitId: null };
+	});
+}
+
+/** Bring a decanted toiletry's bottle back from the trip, to where it was kept. */
+async function checkInDecantBottle(userId: string, provision: ProvisionWithTrip) {
+	// A bottle deleted while out leaves nothing to bring back.
+	const bottle = provision.decantContainerId ? await decantBottle(userId, provision.decantContainerId) : null;
+	const out = bottle?.item.holdings.find((h) => h.state === "Out" && h.outTo === provision.trip.name);
+	return prisma.$transaction(async (tx) => {
+		await tx.essentialProvision.update({ where: { id: provision.id }, data: { decantOutAt: null } });
+		// Already brought back from Inventory: nothing left to move.
+		if (bottle && out) {
+			await applyTransition(tx, userId, {
+				action: "checkIn",
+				itemId: bottle.item.id,
+				holdingId: out.id,
+				quantity: 1,
+				toPlaceId: out.placeId,
+				reason: `Back from ${provision.trip.name}`,
+			});
+		}
 		return { type: "success" as const };
 	});
 }

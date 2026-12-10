@@ -269,8 +269,8 @@ export async function bulkTransition(userId: string, changes: TransitionInput[])
 	);
 }
 
-/** One change, inside the caller's transaction. */
-async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
+/** One change, inside the caller's transaction (a trip checking out a travel bottle, too). */
+export async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
 	const item = await requireItem(tx, userId, input.itemId);
 	const log = { itemId: item.id, userId, quantity: input.quantity, reason: input.reason || null };
 

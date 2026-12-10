@@ -1,15 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, MapPin, Receipt, Search } from "lucide-react";
+import { CalendarDays, Camera, MapPin, Receipt, Search } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { buildHits, hay, matches, words, type Hit } from "@/app/(app)/inventory/find-model";
 import { ordersQueryOptions } from "@/app/(app)/orders/_data/queries";
 import { tripsQueryOptions } from "@/app/(app)/trips/[tripId]/_data/queries";
+import { CaptureDialog, hasReceiptDraft } from "@/components/capture/capture-dialog";
 import { Button } from "@/components/ui/button";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { imageSrc } from "@/lib/images";
@@ -29,9 +30,11 @@ const typing = (target: EventTarget | null) =>
  * Search everything from any app's header: ⌘K, or "/" when not typing. Items
  * answer "where is it" ("EDC · with ESR Case, Screen Protector on"), from the
  * same model as Inventory › Find; places, trips and orders open where they live.
+ * Empty, it offers "Add from photo".
  */
-export function SearchPalette({ extra }: { extra?: (close: () => void) => ReactNode }) {
+export function SearchPalette() {
 	const [open, setOpen] = useState(false);
+	const [capture, setCapture] = useState(false);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -68,13 +71,22 @@ export function SearchPalette({ extra }: { extra?: (close: () => void) => ReactN
 				description="Find an item, a place, a trip or an order."
 				className="sm:max-w-xl"
 			>
-				{open && <Palette close={() => setOpen(false)} extra={extra} />}
+				{open && (
+					<Palette
+						close={() => setOpen(false)}
+						capture={() => {
+							setOpen(false);
+							setCapture(true);
+						}}
+					/>
+				)}
 			</CommandDialog>
+			<CaptureDialog open={capture} onOpenChange={setCapture} />
 		</>
 	);
 }
 
-function Palette({ close, extra }: { close: () => void; extra?: (close: () => void) => ReactNode }) {
+function Palette({ close, capture }: { close: () => void; capture: () => void }) {
 	const router = useRouter();
 	const [query, setQuery] = useState("");
 	const needle = useDeferredValue(query);
@@ -113,7 +125,15 @@ function Palette({ close, extra }: { close: () => void; extra?: (close: () => vo
 			<CommandInput value={query} onValueChange={setQuery} placeholder="Find an item, place, trip or order…" aria-label="Search everything" />
 			<CommandList className="max-h-[min(28rem,65svh)]" data-testid="search-palette">
 				{terms.length > 0 && <CommandEmpty>{loading ? "Looking…" : `Nothing matches “${needle.trim()}”.`}</CommandEmpty>}
-				{terms.length === 0 && extra?.(close)}
+				{terms.length === 0 && (
+					<CommandGroup heading="Add">
+						<CommandItem value="capture" onSelect={capture} data-testid="palette-capture">
+							<Camera className="text-muted-foreground" />
+							<span>{hasReceiptDraft() ? "Back to the receipt" : "Add from photo"}</span>
+							<span className="text-muted-foreground ml-auto text-xs max-sm:hidden">A thing or a receipt</span>
+						</CommandItem>
+					</CommandGroup>
+				)}
 				{found.length > 0 && (
 					<CommandGroup heading="Items">
 						{found.map((hit) => (

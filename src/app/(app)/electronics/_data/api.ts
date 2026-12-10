@@ -17,6 +17,7 @@ export type ElectronicWithLinks = Prisma.ElectronicGetPayload<{
 		orders: true;
 		asDevice: { include: { accessory: true } };
 		asAccessory: { include: { device: true } };
+		item: { select: { id: true; nature: true } };
 	};
 }>;
 

@@ -8,6 +8,8 @@ import { toast } from "sonner";
 
 import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enums";
 
+import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
+import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
@@ -201,7 +203,8 @@ export function EditElectronicDialog({
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{electronic ? generateElectronicName(electronic) : "Edit item"}</DialogTitle>
 						</DialogHeader>
-						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} />
+						<ElectronicBody form={form} brandNames={brandNames} disabled={isPending} supply={electronic?.item?.nature === "Consumable"} />
+						{electronic?.item && <ItemNatureField itemId={electronic.item.id} nature={electronic.item.nature} options={["Consumable"]} />}
 						{parts.length > 0 && (
 							<section aria-labelledby="electronic-parts" className="flex flex-col gap-2">
 								<h3 id="electronic-parts" className="text-label">
@@ -218,7 +221,11 @@ export function EditElectronicDialog({
 							</section>
 						)}
 						{electronic && <AssociatedItems electronic={electronic} disabled={isPending} />}
-						{electronic && <ItemOrders orders={electronic.orders ?? []} app="electronics" itemId={electronic.id} />}
+						{electronic?.item?.nature === "Consumable" ? (
+							<ProductOrders app="electronics" itemId={electronic.id} />
+						) : (
+							electronic && <ItemOrders orders={electronic.orders ?? []} app="electronics" itemId={electronic.id} />
+						)}
 						<DialogFooter className="sm:justify-between">
 							{electronic && <DeleteElectronicDialog electronic={electronic} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -237,11 +244,23 @@ export function EditElectronicDialog({
  * other.
  * Stacks to a single column on narrow screens.
  */
-function ElectronicBody({ form, brandNames, disabled, scan }: { form: AppForm<any>; brandNames: string[]; disabled: boolean; scan?: boolean }) {
+function ElectronicBody({
+	form,
+	brandNames,
+	disabled,
+	scan,
+	supply,
+}: {
+	form: AppForm<any>;
+	brandNames: string[];
+	disabled: boolean;
+	scan?: boolean;
+	supply?: boolean;
+}) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} scan={scan ? ELECTRONIC_SCAN : undefined} />
-			<ElectronicFields form={form} brandNames={brandNames} disabled={disabled} />
+			<ElectronicFields form={form} brandNames={brandNames} disabled={disabled} supply={supply} />
 		</div>
 	);
 }
@@ -250,7 +269,18 @@ function ElectronicBody({ form, brandNames, disabled, scan }: { form: AppForm<an
  * The item's fields: what it is, its brand and line, the specs its kind is told
  * apart by, when it came, and the orders it came from.
  */
-function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; brandNames: string[]; disabled: boolean }) {
+function ElectronicFields({
+	form,
+	brandNames,
+	disabled,
+	supply,
+}: {
+	form: AppForm<any>;
+	brandNames: string[];
+	disabled: boolean;
+	/** Used up and restocked: Stock counts what's left, so it has no Qty or serials of its own. */
+	supply?: boolean;
+}) {
 	const brandListId = useId();
 	const connectorListId = useId();
 	const kind = form.watch("kind") as ElectronicKind | null;
@@ -371,25 +401,27 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 						</FormItem>
 					)}
 				/>
-				<FormField
-					control={form.control}
-					name="quantity"
-					render={({ field }) => (
-						<FormItem className="flex w-16 shrink-0 flex-col">
-							<FormLabel>Qty</FormLabel>
-							<Input
-								type="number"
-								min={1}
-								disabled={disabled}
-								placeholder="1"
-								{...field}
-								value={field.value ?? ""}
-								onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
-							/>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				{!supply && (
+					<FormField
+						control={form.control}
+						name="quantity"
+						render={({ field }) => (
+							<FormItem className="flex w-16 shrink-0 flex-col">
+								<FormLabel>Qty</FormLabel>
+								<Input
+									type="number"
+									min={1}
+									disabled={disabled}
+									placeholder="1"
+									{...field}
+									value={field.value ?? ""}
+									onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
+								/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
 			</div>
 			<FormField
 				control={form.control}
@@ -402,13 +434,15 @@ function ElectronicFields({ form, brandNames, disabled }: { form: AppForm<any>; 
 					</FormItem>
 				)}
 			/>
-			<FormField
-				control={form.control}
-				name="serials"
-				render={({ field }) => (
-					<SerialsField quantity={quantity} value={(field.value as string[] | undefined) ?? []} onChange={field.onChange} disabled={disabled} />
-				)}
-			/>
+			{!supply && (
+				<FormField
+					control={form.control}
+					name="serials"
+					render={({ field }) => (
+						<SerialsField quantity={quantity} value={(field.value as string[] | undefined) ?? []} onChange={field.onChange} disabled={disabled} />
+					)}
+				/>
+			)}
 			{(kind === ElectronicKind.Charger || kind === ElectronicKind.PowerBank || kind === ElectronicKind.Cable) && (
 				<NumberFormField form={form} name="wattage" label={kind === ElectronicKind.Cable ? "Rated power" : "Total output"} unit="W" disabled={disabled} />
 			)}

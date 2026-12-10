@@ -24,6 +24,8 @@ export const getAllElectronics = cache(async () => {
 			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
 			asDevice: { include: { accessory: true } },
 			asAccessory: { include: { device: true } },
+			// How it's tracked: kept, or used up and restocked from Stock.
+			item: { select: { id: true, nature: true } },
 		},
 	});
 });

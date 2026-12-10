@@ -15,9 +15,6 @@ export type FurnitureWithOrders = Prisma.FurnitureGetPayload<{
 	};
 }>;
 
-/** How an item is tracked: kept, used up, or through the wash. */
-export const setItemNature = (itemId: string, nature: "Durable" | "Consumable" | "Launderable") => api.put(`/api/items/${itemId}/nature`, { nature });
-
 export const fetchFurniture = () => api.get<FurnitureWithOrders[]>("/api/furniture");
 
 export const createFurniture = (input: CreateFurnitureInput) => api.post<Furniture>("/api/furniture", input);

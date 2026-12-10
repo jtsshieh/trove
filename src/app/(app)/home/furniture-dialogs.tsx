@@ -8,10 +8,11 @@ import { FormEvent, useEffect, useId, useState } from "react";
 
 import { FurnitureKind } from "@/generated/prisma/enums";
 
+import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
+import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ import { generateFurnitureName } from "@/lib/furniture-tile";
 import type { ItemImageInput } from "@/lib/item-images";
 
 import type { FurnitureWithOrders } from "./_data/api";
-import { useCreateFurniture, useDeleteFurniture, useEditFurniture, useSetLaundered } from "./_data/mutations";
+import { useCreateFurniture, useDeleteFurniture, useEditFurniture } from "./_data/mutations";
 import { furnitureQueryOptions } from "./_data/queries";
 import { createFurnitureSchema, editFurnitureSchema } from "./_data/schemas";
 import { HOME_TABS, KIND_META, tabHref, tabOfKind } from "./kinds";
@@ -202,9 +203,9 @@ export function EditFurnitureDialog({
 							brandNames={brandNames}
 							disabled={isPending}
 							selfId={furniture?.id}
-							laundered={furniture?.item?.nature === "Launderable"}
+							supply={!!furniture?.item && furniture.item.nature !== "Durable"}
 						/>
-						{furniture?.item && <LaunderedField itemId={furniture.item.id} laundered={furniture.item.nature === "Launderable"} />}
+						{furniture?.item && <ItemNatureField itemId={furniture.item.id} nature={furniture.item.nature} options={["Launderable", "Consumable"]} />}
 						{!!furniture?.accessories.length && (
 							<section aria-labelledby="furniture-parts" className="flex flex-col gap-2">
 								<h3 id="furniture-parts" className="text-label">
@@ -219,7 +220,11 @@ export function EditFurnitureDialog({
 								</div>
 							</section>
 						)}
-						{furniture && <ItemOrders orders={furniture.orders ?? []} app="home" itemId={furniture.id} />}
+						{furniture?.item?.nature === "Consumable" ? (
+							<ProductOrders app="home" itemId={furniture.id} />
+						) : (
+							furniture && <ItemOrders orders={furniture.orders ?? []} app="home" itemId={furniture.id} />
+						)}
 						<DialogFooter className="sm:justify-between">
 							{furniture && <DeleteFurnitureDialog furniture={furniture} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -239,18 +244,18 @@ function FurnitureBody({
 	brandNames,
 	disabled,
 	selfId,
-	laundered,
+	supply,
 }: {
 	form: AppForm<any>;
 	brandNames: string[];
 	disabled: boolean;
 	selfId?: string;
-	laundered?: boolean;
+	supply?: boolean;
 }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} />
-			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} selfId={selfId} laundered={laundered} />
+			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} selfId={selfId} supply={supply} />
 		</div>
 	);
 }
@@ -261,14 +266,14 @@ function FurnitureFields({
 	brandNames,
 	disabled,
 	selfId,
-	laundered,
+	supply,
 }: {
 	form: AppForm<any>;
 	brandNames: string[];
 	disabled: boolean;
 	selfId?: string;
-	/** Laundry counts its pieces, so it has no Qty of its own. */
-	laundered?: boolean;
+	/** Laundry or Stock counts its pieces, so it has no Qty of its own. */
+	supply?: boolean;
 }) {
 	const brandListId = useId();
 	return (
@@ -370,7 +375,7 @@ function FurnitureFields({
 						</FormItem>
 					)}
 				/>
-				{!laundered && (
+				{!supply && (
 					<FormField
 						control={form.control}
 						name="quantity"
@@ -529,33 +534,5 @@ function GoesWithField({ form, disabled, selfId }: { form: AppForm<any>; disable
 				</FormItem>
 			)}
 		/>
-	);
-}
-
-/**
- * Sheets, pillowcases, a duvet cover: things that go through the wash. Laundry
- * then tracks each piece as clean, in use or dirty, where the Board kept them as
- * one count. Saves straight away, since it moves the pieces, not a field.
- */
-function LaunderedField({ itemId, laundered }: { itemId: string; laundered: boolean }) {
-	const setLaundered = useSetLaundered();
-	const id = useId();
-	const on = setLaundered.isPending ? !!setLaundered.variables?.laundered : laundered;
-	return (
-		<div className="bg-accent/60 text-label flex items-start gap-2.5 rounded-[10px] px-3 py-2">
-			<Checkbox
-				id={id}
-				checked={on}
-				disabled={setLaundered.isPending}
-				onCheckedChange={(checked) => setLaundered.mutate({ itemId, laundered: !!checked })}
-				className="mt-0.5"
-			/>
-			<label htmlFor={id} className="flex cursor-pointer flex-col">
-				Goes through the wash
-				<span className="text-meta text-muted-foreground">
-					{on ? "On Laundry: each piece is clean, in use or dirty." : "Like sheets or a duvet cover. Laundry tracks each piece as clean, in use or dirty."}
-				</span>
-			</label>
-		</div>
 	);
 }

@@ -7,6 +7,8 @@ import { FormEvent, useEffect, useId, useState } from "react";
 
 import { GearKind } from "@/generated/prisma/enums";
 
+import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
+import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
@@ -154,8 +156,13 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{gear ? generateGearName(gear) : "Edit item"}</DialogTitle>
 						</DialogHeader>
-						<GearBody form={form} brandNames={brandNames} disabled={isPending} />
-						{gear && <ItemOrders orders={gear.orders ?? []} app="gear" itemId={gear.id} />}
+						<GearBody form={form} brandNames={brandNames} disabled={isPending} supply={gear?.item?.nature === "Consumable"} />
+						{gear?.item && <ItemNatureField itemId={gear.item.id} nature={gear.item.nature} options={["Consumable"]} />}
+						{gear?.item?.nature === "Consumable" ? (
+							<ProductOrders app="gear" itemId={gear.id} />
+						) : (
+							gear && <ItemOrders orders={gear.orders ?? []} app="gear" itemId={gear.id} />
+						)}
 						<DialogFooter className="sm:justify-between">
 							{gear && <DeleteGearDialog gear={gear} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>
@@ -170,17 +177,28 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 }
 
 /** The dialog body: a large photo on one side and the item's fields on the other. */
-function GearBody({ form, brandNames, disabled }: { form: AppForm<any>; brandNames: string[]; disabled: boolean }) {
+function GearBody({ form, brandNames, disabled, supply }: { form: AppForm<any>; brandNames: string[]; disabled: boolean; supply?: boolean }) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} />
-			<GearFields form={form} brandNames={brandNames} disabled={disabled} />
+			<GearFields form={form} brandNames={brandNames} disabled={disabled} supply={supply} />
 		</div>
 	);
 }
 
 /** The item's fields: what it is, its brand and line, size, when it came, and the orders it came from. */
-function GearFields({ form, brandNames, disabled }: { form: AppForm<any>; brandNames: string[]; disabled: boolean }) {
+function GearFields({
+	form,
+	brandNames,
+	disabled,
+	supply,
+}: {
+	form: AppForm<any>;
+	brandNames: string[];
+	disabled: boolean;
+	/** Used up and restocked: Stock counts what's left, so it has no Qty of its own. */
+	supply?: boolean;
+}) {
 	const brandListId = useId();
 	return (
 		<div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
@@ -276,25 +294,27 @@ function GearFields({ form, brandNames, disabled }: { form: AppForm<any>; brandN
 						</FormItem>
 					)}
 				/>
-				<FormField
-					control={form.control}
-					name="quantity"
-					render={({ field }) => (
-						<FormItem className="flex w-16 shrink-0 flex-col">
-							<FormLabel>Qty</FormLabel>
-							<Input
-								type="number"
-								min={1}
-								disabled={disabled}
-								placeholder="1"
-								{...field}
-								value={field.value ?? ""}
-								onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
-							/>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				{!supply && (
+					<FormField
+						control={form.control}
+						name="quantity"
+						render={({ field }) => (
+							<FormItem className="flex w-16 shrink-0 flex-col">
+								<FormLabel>Qty</FormLabel>
+								<Input
+									type="number"
+									min={1}
+									disabled={disabled}
+									placeholder="1"
+									{...field}
+									value={field.value ?? ""}
+									onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
+								/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
 			</div>
 			<FormField
 				control={form.control}

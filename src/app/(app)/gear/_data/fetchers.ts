@@ -13,6 +13,8 @@ export const getAllGear = cache(async () => {
 		include: {
 			...itemImagesInclude,
 			orders: { orderBy: [{ orderedAt: "asc" }, { id: "asc" }] },
+			// How it's tracked: kept, or used up and restocked from Stock.
+			item: { select: { id: true, nature: true } },
 		},
 	});
 });

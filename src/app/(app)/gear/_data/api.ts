@@ -9,6 +9,7 @@ export type GearWithOrders = Prisma.GearGetPayload<{
 	include: {
 		images: (typeof itemImagesInclude)["images"];
 		orders: true;
+		item: { select: { id: true; nature: true } };
 	};
 }>;
 

@@ -1,21 +1,25 @@
 "use client";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ArrowUpRight, MapPin, Search } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { BathroomProductWithVariants } from "@/app/(app)/bathroom/_data/api";
 import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Tile, TileBadge, type TileContent } from "@/components/tile";
+import { buttonVariants } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
+import { appItemHref } from "@/lib/item-href";
+import { cn } from "@/lib/utils";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
 import { boardQueryOptions, type BoardEntry } from "@/lib/places-board";
+import { LINKED_ITEM_PARAM } from "@/lib/use-linked-item";
 
 import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
@@ -41,8 +45,10 @@ interface Hit {
 	unplaced: boolean;
 	haystack: string;
 	entry: BoardEntry | null;
-	/** A supply's board place to open. */
-	href: string | null;
+	/** The Board on the place it's at, with it ringed; null when it's only out with someone. */
+	board: Route | null;
+	/** The item in its own app, its editor open. */
+	app: { href: Route; app: string } | null;
 }
 
 /** Every string field of a record, so a color or a size finds it too. */
@@ -148,31 +154,58 @@ function SearchList() {
 }
 
 function HitTile({ hit, onOpen }: { hit: Hit; onOpen: () => void }) {
-	const tile = (
-		<Tile
-			variant="Rows"
-			content={{ ...hit.tile, subtitle: hit.where.join(" · ") || "Nowhere" }}
-			badges={
-				<>
-					{hit.unplaced && <TileBadge className="text-[oklch(0.5_0.13_60)]">Not placed</TileBadge>}
-					<TileBadge tone="muted">{hit.section}</TileBadge>
-				</>
-			}
-			className="cursor-pointer active:cursor-pointer"
-		/>
-	);
-	if (hit.href)
-		return (
-			<Link href={hit.href as Route} className="block rounded-xl outline-none focus-visible:shadow-[var(--focus-ring)]">
-				{tile}
-			</Link>
-		);
+	const router = useRouter();
+	const name = hit.tile.label ?? hit.tile.title;
+	// A durable item opens its places; a supply has none of its own, so it opens on the Board, else Stock.
+	const open = () => (hit.entry ? onOpen() : router.push(hit.board ?? ("/inventory/stock" as Route)));
+	// The whole tile opens it, through a button under it (the tile lets the pointer through,
+	// all but its jump links), so the links stay links of their own, not part of a button.
 	return (
-		<button type="button" onClick={onOpen} className="block w-full rounded-xl text-left outline-none focus-visible:shadow-[var(--focus-ring)]">
-			{tile}
-		</button>
+		<div className="group/tile relative">
+			<button
+				type="button"
+				onClick={open}
+				aria-label={hit.entry ? `Places for ${name}` : `${name} on the Board`}
+				className="absolute inset-0 cursor-pointer rounded-xl outline-none"
+			/>
+			<Tile
+				variant="Rows"
+				content={{ ...hit.tile, subtitle: hit.where.join(" · ") || "Nowhere" }}
+				badges={
+					<>
+						{hit.unplaced && <TileBadge className="text-[oklch(0.5_0.13_60)]">Not placed</TileBadge>}
+						<TileBadge tone="muted">{hit.section}</TileBadge>
+					</>
+				}
+				actions={
+					<>
+						{hit.board && <JumpLink href={hit.board} icon={<MapPin />} label="Board" title={`Show ${name} on the Board`} />}
+						{hit.app && <JumpLink href={hit.app.href} icon={<ArrowUpRight />} label={hit.app.app} title={`Open ${name} in ${hit.app.app}`} />}
+					</>
+				}
+				className="hover-hover:group-hover/tile:shadow-[var(--shadow-raised-hover)] pointer-events-none group-has-[>button:active]/tile:scale-[0.99] group-has-[>button:focus-visible]/tile:shadow-[var(--shadow-raised),var(--focus-ring)]"
+			/>
+		</div>
 	);
 }
+
+/** A small link out of a result: to the Board, or to the item's own app. */
+function JumpLink({ href, icon, label, title }: { href: Route; icon: ReactNode; label: string; title: string }) {
+	return (
+		<Link
+			href={href}
+			aria-label={title}
+			title={title}
+			className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "text-muted-foreground hover:text-foreground pointer-events-auto")}
+		>
+			{icon}
+			<span className="max-sm:hidden">{label}</span>
+		</Link>
+	);
+}
+
+/** The Board on one place, with one item (or supply) ringed in it. */
+const boardHref = (placeId: string, itemId: string) => `/inventory?${new URLSearchParams({ place: placeId, [LINKED_ITEM_PARAM]: itemId })}` as Route;
 
 function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[], paths: PlacePath[]): Hit[] {
 	const pathOf = (id: string) => paths.find((p) => p.id === id)?.path ?? "A deleted place";
@@ -186,6 +219,7 @@ function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[
 		const unplaced = entry.unsorted > 0;
 		if (unplaced) where.push(entry.holdings.length ? `${entry.unsorted} not placed` : "Not placed");
 		const record = entry.clothing ?? entry.electronic ?? entry.gear ?? entry.furniture ?? entry.luggage ?? entry.container ?? entry.document;
+		const placedAt = entry.holdings.find((h) => h.state !== "Out")?.placeId ?? (unplaced ? "unplaced" : null);
 		return {
 			key: entry.id,
 			tile,
@@ -193,7 +227,8 @@ function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[
 			where,
 			unplaced,
 			entry,
-			href: null,
+			board: placedAt ? boardHref(placedAt, entry.id) : null,
+			app: appItemHref(entry),
 			haystack: hay([
 				tile.label ?? "",
 				tile.title,
@@ -220,7 +255,8 @@ function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[
 			where: where.length ? where : ["None left"],
 			unplaced: false,
 			entry: null,
-			href: first ? `/inventory?place=${first}` : "/inventory/stock",
+			board: first ? boardHref(first, product.id) : null,
+			app: appItemHref({ bathroomProduct: product }),
 			haystack: hay([
 				tile.label ?? "",
 				tile.title,

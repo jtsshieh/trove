@@ -7,15 +7,15 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { BathroomProductWithVariants } from "@/app/(app)/bathroom/_data/api";
-import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import type { SupplyProduct } from "@/app/(app)/bathroom/_data/api";
+import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Tile, TileBadge, type TileContent } from "@/components/tile";
 import { buttonVariants } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
-import { appItemHref } from "@/lib/item-href";
+import { type AppRecord, appItemHref } from "@/lib/item-href";
 import { cn } from "@/lib/utils";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
 import { boardQueryOptions, type BoardEntry } from "@/lib/places-board";
@@ -73,7 +73,7 @@ const hay = (parts: string[]) => ` ${fold(parts.join(" "))}`;
  */
 function SearchList() {
 	const { data: board } = useSuspenseQuery(boardQueryOptions);
-	const { data: products } = useSuspenseQuery(bathroomProductsQueryOptions);
+	const { data: products } = useSuspenseQuery(suppliesQueryOptions);
 	const router = useRouter();
 	const pathname = usePathname();
 	const params = useSearchParams();
@@ -207,7 +207,7 @@ function JumpLink({ href, icon, label, title }: { href: Route; icon: ReactNode; 
 /** The Board on one place, with one item (or supply) ringed in it. */
 const boardHref = (placeId: string, itemId: string) => `/inventory?${new URLSearchParams({ place: placeId, [LINKED_ITEM_PARAM]: itemId })}` as Route;
 
-function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[], paths: PlacePath[]): Hit[] {
+function buildHits(entries: BoardEntry[], products: SupplyProduct[], paths: PlacePath[]): Hit[] {
 	const pathOf = (id: string) => paths.find((p) => p.id === id)?.path ?? "A deleted place";
 	const hits: Hit[] = entries.map((entry) => {
 		const tile = entryTile(entry);
@@ -256,7 +256,7 @@ function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[
 			unplaced: false,
 			entry: null,
 			board: first ? boardHref(first, product.id) : null,
-			app: appItemHref({ bathroomProduct: product }),
+			app: appItemHref(supplyRecord(product)),
 			haystack: hay([
 				tile.label ?? "",
 				tile.title,
@@ -269,4 +269,19 @@ function buildHits(entries: BoardEntry[], products: BathroomProductWithVariants[
 		});
 	}
 	return hits.sort((a, b) => a.tile.title.localeCompare(b.tile.title));
+}
+
+/** A supply's record in its own app, for the link that opens it there. */
+function supplyRecord(product: SupplyProduct): AppRecord {
+	const ref = { id: product.id };
+	switch (product.app) {
+		case "home":
+			return { furniture: { ...ref, kind: product.kind } };
+		case "gear":
+			return { gear: { ...ref, kind: product.kind } };
+		case "electronics":
+			return { electronic: { ...ref, kind: product.kind } };
+		default:
+			return { bathroomProduct: ref };
+	}
 }

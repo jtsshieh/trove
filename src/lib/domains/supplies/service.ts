@@ -463,3 +463,65 @@ export async function setHomes(userId: string, itemId: string, input: SetHomesIn
 	]);
 	return prisma.supplyHome.findMany({ where: { itemId }, select: { placeId: true, stockPlaceId: true } });
 }
+
+/** The section row that holds an item's own count (a pair of sheets is 2). */
+const COUNTED = ["furniture", "gear", "electronic"] as const;
+
+/**
+ * Change how an item outside Bathroom is tracked. A durable becomes a supply (a
+ * duvet cover that goes through the wash): each of its pieces becomes a clean
+ * unit where it sits (unplaced ones stay unplaced), under one size, and the
+ * holdings go. Back to durable only while it has no purchases or history as
+ * units, so nothing bought or used is lost: its units become holdings again
+ * where they are, and its count follows them.
+ */
+export async function setNature(userId: string, itemId: string, nature: "Durable" | "Consumable" | "Launderable") {
+	const item = await prisma.item.findUnique({
+		where: { id: itemId },
+		include: {
+			holdings: true,
+			variants: { include: { units: true, batches: { select: { id: true } } } },
+			furniture: { select: { id: true, quantity: true } },
+			gear: { select: { id: true, quantity: true } },
+			electronic: { select: { id: true, quantity: true } },
+		},
+	});
+	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
+	const section = COUNTED.find((key) => item[key]);
+	if (!section) throw new ApiError(400, "Only Home, Gear and Electronics items change this here");
+	const source = item[section]!;
+	if (item.nature === nature) return item;
+
+	if (item.nature === "Durable") {
+		if (item.holdings.some((h) => h.state === "Out")) throw new ApiError(409, "Check it back in first");
+		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
+		const pieces = [
+			...item.holdings.flatMap((h) => Array.from({ length: h.quantity }, () => h.placeId as string | null)),
+			...Array.from({ length: Math.max(0, source.quantity - placed) }, () => null),
+		];
+		return prisma.$transaction(async (tx) => {
+			const variant = item.variants[0] ?? (await tx.itemVariant.create({ data: { itemId, order: rankAfter(null), isRefill: false } }));
+			await tx.itemUnit.createMany({ data: pieces.map((placeId) => ({ state: "InStock" as const, variantId: variant.id, placeId, userId })) });
+			await tx.holding.deleteMany({ where: { itemId } });
+			return tx.item.update({ where: { id: itemId }, data: { nature } });
+		});
+	}
+
+	if (nature !== "Durable") return prisma.item.update({ where: { id: itemId }, data: { nature } });
+
+	const units = item.variants.flatMap((v) => v.units);
+	if (item.variants.some((v) => v.batches.length) || units.some((u) => u.state === "Gone" || u.tripId))
+		throw new ApiError(409, "It has purchases or history as a supply, so it stays one");
+	const perPlace = new Map<string, number>();
+	for (const u of units) if (u.placeId) perPlace.set(u.placeId, (perPlace.get(u.placeId) ?? 0) + 1);
+	return prisma.$transaction(async (tx) => {
+		await tx.itemUnit.deleteMany({ where: { variant: { itemId } } });
+		await tx.itemVariant.deleteMany({ where: { itemId } });
+		await tx.holding.createMany({ data: [...perPlace].map(([placeId, quantity]) => ({ itemId, placeId, quantity, state: "Stored" as const })) });
+		const quantity = Math.max(1, units.length);
+		if (section === "furniture") await tx.furniture.update({ where: { id: source.id }, data: { quantity } });
+		else if (section === "gear") await tx.gear.update({ where: { id: source.id }, data: { quantity } });
+		else await tx.electronic.update({ where: { id: source.id }, data: { quantity } });
+		return tx.item.update({ where: { id: itemId }, data: { nature } });
+	});
+}

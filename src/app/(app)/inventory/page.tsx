@@ -1,7 +1,7 @@
 import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 
-import { getAllBathroomProducts } from "@/app/(app)/bathroom/_data/fetchers";
-import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import { getAllSupplies } from "@/app/(app)/bathroom/_data/fetchers";
+import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { getCurrentUserSafe } from "@/lib/auth";
 import { getBoard } from "@/lib/domains/places/holdings";
 import { boardKeys } from "@/lib/places-board-keys";
@@ -27,7 +27,7 @@ function PlacesData() {
 		queryFn: async () => getBoard((await getCurrentUserSafe()).id),
 	});
 	// Supplies sit on the board by place, from Bathroom's per-unit stock.
-	void queryClient.prefetchQuery({ queryKey: bathroomProductsQueryOptions.queryKey, queryFn: getAllBathroomProducts });
+	void queryClient.prefetchQuery({ queryKey: suppliesQueryOptions.queryKey, queryFn: getAllSupplies });
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PlacesHeader />

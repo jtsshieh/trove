@@ -24,7 +24,7 @@ const forSelect = { id: true, name: true, line: true, scent: true, brandName: tr
 export const getAllBathroomProducts = cache(async () => {
 	const user = await getCurrentUserSafe();
 
-	const [products, grouped, gone] = await Promise.all([
+	const [products, stockByVariant] = await Promise.all([
 		prisma.bathroomProduct.findMany({
 			where: { userId: user.id },
 			// Honor the user's manual catalog order (lexorank), set via drag-to-reorder.
@@ -38,20 +38,40 @@ export const getAllBathroomProducts = cache(async () => {
 				accessories: { select: forSelect, orderBy: { order: "asc" } },
 			},
 		}),
-		// One pass over the units still owned (Gone ones are history), grouped by
-		// variant, state and place, so per-variant stock takes no further queries.
+		variantStocks(user.id),
+	]);
+
+	// Sizes and how it's tracked live on the shared item; the catalog reads them flat.
+	return products.map(({ item, ...product }) => ({
+		...product,
+		nature: item?.nature ?? "Consumable",
+		itemId: item?.id ?? product.id,
+		homes: item?.homes ?? [],
+		variants: (item?.variants ?? []).map((variant) => ({
+			...variant,
+			stock: stockByVariant.get(variant.id) ?? emptyStock(),
+		})),
+	}));
+});
+
+/**
+ * Every variant's stock, from one pass over the units: on hand by state, overall
+ * and per place, plus the places each has run out at (its used-up units' last place).
+ */
+async function variantStocks(userId: string) {
+	const [grouped, gone] = await Promise.all([
+		// The units still owned (Gone ones are history), grouped by variant, state and place.
 		prisma.itemUnit.groupBy({
 			by: ["variantId", "state", "placeId"],
-			where: { userId: user.id, state: { not: "Gone" } },
+			where: { userId, state: { not: "Gone" } },
 			_count: { _all: true },
 		}),
 		// Where each variant was used up, for the places it has since run out at.
 		prisma.itemUnit.groupBy({
 			by: ["variantId", "placeId"],
-			where: { userId: user.id, state: "Gone", placeId: { not: null } },
+			where: { userId, state: "Gone", placeId: { not: null } },
 		}),
 	]);
-
 	const stockByVariant = new Map<string, VariantStock>();
 	for (const row of grouped) {
 		const entry = stockByVariant.get(row.variantId) ?? emptyStock();
@@ -73,22 +93,71 @@ export const getAllBathroomProducts = cache(async () => {
 		stockByVariant.set(row.variantId, entry);
 	}
 
-	// Sizes and how it's tracked live on the shared item; the catalog reads them flat.
-	return products.map(({ item, ...product }) => ({
-		...product,
-		nature: item?.nature ?? "Consumable",
-		itemId: item?.id ?? product.id,
-		homes: item?.homes ?? [],
-		variants: (item?.variants ?? []).map((variant) => ({
-			...variant,
-			stock: stockByVariant.get(variant.id) ?? emptyStock(),
-		})),
-	}));
-});
+	return stockByVariant;
+}
 
 function emptyStock(): VariantStock {
 	return { onHand: 0, inStock: 0, open: 0, inUse: 0, dirty: 0, byPlace: {}, ranOutAt: [] };
 }
+
+/** "SleepingBag" → "Sleeping Bag", for a kind shown as a type. */
+const kindWords = (kind: string) => kind.replace(/([a-z])([A-Z])/g, "$1 $2");
+
+/**
+ * Every supply the Inventory tabs track, from any app: Bathroom's products, and
+ * the items elsewhere that are used up or laundered (a duvet cover in Home), drawn
+ * in the same shape so Laundry and the Board treat them alike. `app` says which
+ * app keeps each one.
+ */
+export const getAllSupplies = cache(async () => {
+	const user = await getCurrentUserSafe();
+	const [bathroom, items, stockByVariant] = await Promise.all([
+		getAllBathroomProducts(),
+		prisma.item.findMany({
+			where: { userId: user.id, nature: { not: "Durable" }, bathroomProductId: null },
+			include: {
+				furniture: { include: itemImagesInclude },
+				gear: { include: itemImagesInclude },
+				electronic: { include: { ...itemImagesInclude, brand: { select: { logoKey: true } } } },
+				variants: { orderBy: { order: "asc" } },
+				homes: { select: { placeId: true, stockPlaceId: true } },
+			},
+		}),
+		variantStocks(user.id),
+	]);
+	const others = items.flatMap(({ furniture, gear, electronic, variants, homes, ...item }) => {
+		const source = furniture ?? gear ?? electronic;
+		if (!source) return [];
+		return [
+			{
+				id: source.id,
+				name: source.name,
+				line: source.line,
+				scent: null,
+				form: null,
+				sizeUnit: null,
+				notes: source.notes,
+				order: source.order,
+				typeName: kindWords(source.kind),
+				typeId: null,
+				brandName: source.brandName,
+				brandId: null,
+				brand: electronic?.brand ?? null,
+				archivedAt: source.archivedAt,
+				userId: user.id,
+				forId: null,
+				images: source.images,
+				nature: item.nature,
+				itemId: item.id,
+				homes,
+				app: furniture ? ("home" as const) : gear ? ("gear" as const) : ("electronics" as const),
+				kind: source.kind,
+				variants: variants.map((variant) => ({ ...variant, stock: stockByVariant.get(variant.id) ?? emptyStock() })),
+			},
+		];
+	});
+	return [...bathroom.map((p) => ({ ...p, app: "bathroom" as const, kind: null })), ...others];
+});
 
 export const getAllBathroomTypes = cache(async () => {
 	const user = await getCurrentUserSafe();

@@ -3,7 +3,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 
-import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 
 import { RowsSkeleton } from "../_components/rows-skeleton";
 import { LaundryList } from "./laundry-list";
@@ -18,6 +18,6 @@ export function LaundryContent() {
 
 /** Archived launderables stay in, for the list's own filter, which hides them by default. */
 function LaundryData() {
-	const { data: products } = useSuspenseQuery(bathroomProductsQueryOptions);
+	const { data: products } = useSuspenseQuery(suppliesQueryOptions);
 	return <LaundryList products={products.filter((p) => p.nature === "Launderable")} />;
 }

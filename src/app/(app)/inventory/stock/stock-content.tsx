@@ -3,7 +3,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 
-import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 
 import { RowsSkeleton } from "../_components/rows-skeleton";
 import { StockList } from "./stock-list";
@@ -18,6 +18,6 @@ export function StockContent() {
 
 /** Consumables you still have; an archived one is no longer bought, so it leaves the list. */
 function StockData() {
-	const { data: products } = useSuspenseQuery(bathroomProductsQueryOptions);
+	const { data: products } = useSuspenseQuery(suppliesQueryOptions);
 	return <StockList products={products.filter((p) => p.nature === "Consumable" && !p.archivedAt)} />;
 }

@@ -24,7 +24,7 @@ import { LINKED_ITEM_PARAM, ringCard } from "@/lib/use-linked-item";
 import { useVolumeUnit } from "@/components/volume-unit";
 
 import { variantName } from "@/app/(app)/bathroom/_components/stock-ui";
-import { bathroomProductsQueryOptions } from "@/app/(app)/bathroom/_data/queries";
+import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 import { UNPLACED } from "@/lib/domains/supplies/schemas";
 
 import {
@@ -70,7 +70,7 @@ const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
  */
 export function PlacesBoard() {
 	const { data: board } = useSuspenseQuery(boardQueryOptions);
-	const { data: products } = useSuspenseQuery(bathroomProductsQueryOptions);
+	const { data: products } = useSuspenseQuery(suppliesQueryOptions);
 	const { places, entries } = board;
 	const paths = useMemo(() => placePaths(places), [places]);
 	const counts = useMemo(() => {

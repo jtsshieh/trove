@@ -1,4 +1,15 @@
-import type { BathroomProduct, BathroomType, ItemBatch, ItemNature, ItemUnit, ItemVariant, Trip } from "@/generated/prisma/client";
+import type {
+	BathroomProduct,
+	BathroomType,
+	ElectronicKind,
+	FurnitureKind,
+	GearKind,
+	ItemBatch,
+	ItemNature,
+	ItemUnit,
+	ItemVariant,
+	Trip,
+} from "@/generated/prisma/client";
 import { api } from "@/lib/api/client";
 
 import type { BathroomScanSuggestion, CreateBathroomProductInput, CreateBathroomTypeInput, EditBathroomProductInput, EditBathroomTypeInput } from "./schemas";
@@ -51,6 +62,12 @@ export type BathroomUnitWithProduct = ItemUnit & {
 /** Client-side fetch functions for the bathroom resources. */
 
 export const fetchBathroomProducts = () => api.get<BathroomProductWithVariants[]>("/api/bathroom-products");
+
+/** A supply from any app, in a Bathroom product's shape; `app` says which app keeps it. */
+export type SupplyProduct = BathroomProductWithVariants &
+	({ app: "bathroom"; kind: null } | { app: "home"; kind: FurnitureKind } | { app: "gear"; kind: GearKind } | { app: "electronics"; kind: ElectronicKind });
+
+export const fetchSupplies = () => api.get<SupplyProduct[]>("/api/supplies");
 
 export const fetchBathroomUnits = () => api.get<BathroomUnitWithProduct[]>("/api/bathroom-units");
 

@@ -71,7 +71,7 @@ export async function confirmReceipt(userId: string, input: ConfirmReceiptInput)
 	const { retailer, orderNumber, orderedAt } = input;
 	for (const line of input.lines) {
 		const { target, quantity, unitPriceCents, listPriceCents } = line;
-		if (target.app === "bathroom") {
+		if (target.app === "supply") {
 			await addBatch(userId, target.variantId, {
 				quantity,
 				acquiredAt: orderedAt ?? undefined,

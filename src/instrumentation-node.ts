@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import Database from "better-sqlite3";
 
 import { sqlitePath } from "@/lib/sqlite";
+import { swapInIncoming } from "@/lib/sqlite-incoming";
 
 import { applyMigrations } from "../scripts/sqlite-migrate";
 
@@ -27,4 +28,34 @@ export function migrateOnStartup() {
 	} finally {
 		db.close();
 	}
+}
+
+/** How often the running server looks for a database pushed by `npm run data:push`. */
+const INCOMING_POLL_MS = 3000;
+
+/**
+ * Swaps in a pushed database (trove.db.incoming) now, before anything reads the
+ * live file, and then whenever one arrives while the server runs.
+ */
+export async function watchIncoming() {
+	const path = sqlitePath();
+	const migrations = resolve(process.env.MIGRATIONS_DIR ?? "prisma/migrations");
+	const check = async () => {
+		try {
+			await swapInIncoming(path, migrations);
+		} catch (error) {
+			console.error("[data] swapping in the pushed database failed:", error);
+		}
+	};
+	await check();
+	let busy = false;
+	setInterval(async () => {
+		if (busy) return;
+		busy = true;
+		try {
+			await check();
+		} finally {
+			busy = false;
+		}
+	}, INCOMING_POLL_MS).unref();
 }

@@ -9,6 +9,7 @@ import { ItemDisplay } from "@/components/ui/item-display";
 import { cn } from "@/lib/utils";
 
 import { useEssentialCheckout } from "../../_data/essential-checkout";
+import { useSuggestPackSetMates, useTripLinks } from "../../_data/item-links";
 import { useMarkClothingPacked, useMarkEssentialPacked } from "./_data/mutations";
 
 /**
@@ -26,7 +27,10 @@ export function DirectPackItem({
 	essentialKind,
 	unitId,
 	decant,
+	recordId,
 }: {
+	/** An essential's own record (an electronic's id), for what's attached to it and its set. */
+	recordId?: string | null;
 	tripId: string;
 	provisionId: string;
 	kind: "clothing" | "essential";
@@ -51,6 +55,8 @@ export function DirectPackItem({
 		unitId,
 		decant,
 	});
+	const links = useTripLinks();
+	const suggestSetMates = useSuggestPackSetMates(tripId);
 
 	return (
 		<>
@@ -74,6 +80,7 @@ export function DirectPackItem({
 								packed: Boolean(checked),
 							});
 							checkout.onPacked(Boolean(checked));
+							if (checked && kind === "essential") void suggestSetMates(recordId);
 						} catch {
 							// surfaced via the mutation's onError toast
 						}
@@ -85,6 +92,7 @@ export function DirectPackItem({
 					name={name}
 					imageKey={imageKey}
 					fallbackIcon={kind === "clothing" ? <Shirt /> : <PillBottle />}
+					meta={kind === "essential" ? links.withLine(recordId) : null}
 					className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
 				/>
 				{checkout.badge}

@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 
 import { PackCard } from "../../_components/pack-card";
-import { resolveEssentialItem } from "../../_data/essential-item";
+import { essentialRecordId, resolveEssentialItem } from "../../_data/essential-item";
 import type { ContainerPackingBoard } from "./_data/fetchers";
 import { ClothingPackItem, EssentialPackItem } from "./pack-items";
 import { primaryImageKey, type ClothingWithImages } from "@/lib/item-images";
@@ -107,6 +107,7 @@ function ContainerPackCard({
 								kind={item.kind}
 								unitId={provision.unitId}
 								decant={item.decant && { phrase: item.decant.phrase, out: !!provision.decantOutAt }}
+								recordId={essentialRecordId(provision)}
 							/>
 						);
 					})}

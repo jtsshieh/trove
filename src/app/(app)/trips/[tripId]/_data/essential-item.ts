@@ -156,6 +156,16 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	throw new Error("Essential provision has no item");
 }
 
+/**
+ * The item record a provision stands for, the way the item's own app keys it: a
+ * bathroom size's product, else the electronic, document or gear item itself.
+ */
+export function essentialRecordId(row: PolymorphicItemRow): string {
+	// The reads include the product's id; the shared row type doesn't name it.
+	const product = row.variant?.item.bathroomProduct as { id?: string } | null | undefined;
+	return product?.id ?? resolveEssentialItem(row).itemId;
+}
+
 // Build the create-data polymorphic FK (+ kind) from a (kind, itemId) pair.
 export function essentialItemFk(kind: EssentialKind, itemId: string) {
 	return {

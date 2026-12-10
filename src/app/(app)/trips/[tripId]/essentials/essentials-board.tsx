@@ -10,7 +10,7 @@ import { DragAnnouncer, DragBoard, DropZone, Sortable } from "@/components/dnd";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Tile, TileBadge, TileList } from "@/components/tile";
+import { Tile, TileBadge, TileList, type TileContent } from "@/components/tile";
 import { MultiSelectCommand, type MultiSelectGroup } from "@/components/ui/multi-select-command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { EssentialProvision, TripEssentialGroup } from "@/generated/prisma/client";
@@ -20,7 +20,8 @@ import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type AcceptPredicate, type ItemData, type Zone } from "@/lib/dnd/zone";
 import { cn, focusOnMount } from "@/lib/utils";
 
-import { essentialTileContent, resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
+import { essentialRecordId, essentialTileContent, resolveEssentialItem, type PolymorphicItemRow } from "../_data/essential-item";
+import { useTripLinks } from "../_data/item-links";
 import type { EssentialItemPickOption } from "../_data/essential-catalog";
 import { usePlaceLabel } from "../_components/place-label";
 import { changeEssentialProvisionDayOrder, moveEssentialProvision } from "./_data/api";
@@ -428,6 +429,12 @@ function SubGroup({ group, acceptFor, stacks }: { group: TripEssentialGroup; acc
 	);
 }
 
+/** A host's tile says what rides along with it ("with ESR Case"). */
+function withAttached(content: TileContent, line: string | null): TileContent {
+	if (!line) return content;
+	return { ...content, subtitle: typeof content.subtitle === "string" && content.subtitle ? `${content.subtitle} · ${line}` : line };
+}
+
 function StackTile({
 	tripId,
 	stack,
@@ -449,6 +456,7 @@ function StackTile({
 	const { rep, count } = stack;
 	const item = resolveEssentialItem(rep);
 	const decants = React.useContext(DecantContext);
+	const links = useTripLinks();
 	const product = rep.variant?.item.bathroomProduct;
 	const decantable = !!rep.variant && !!product && !!rep.variant.item.nature && canDecant(rep.variant.item.nature, product.form);
 	// Its own bottle doesn't count as taken by something else.
@@ -483,7 +491,7 @@ function StackTile({
 			{({ ref, isDragging, isDropTarget }) => (
 				<Tile
 					ref={ref}
-					content={essentialTileContent(item, APP_ICONS[item.kind])}
+					content={withAttached(essentialTileContent(item, APP_ICONS[item.kind]), links.withLine(essentialRecordId(rep)))}
 					isDragging={isDragging}
 					isDropTarget={isDropTarget}
 					dimmed={isPending}
@@ -700,19 +708,21 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 
 	const isEmpty = byKey.size === 0;
 	const suggestSetMates = useSuggestSetMates(tripId, [...byKey.values()]);
+	// An attached part (a case on the iPad) comes with its host: it isn't offered on its own.
+	const { isAttached } = useTripLinks();
 
-	const groups: MultiSelectGroup<EssentialItemPickOption>[] = React.useMemo(
-		() => [
-			{ heading: APP_LABELS[EssentialKind.Bathroom], items: catalog.bathroom },
-			{ heading: APP_LABELS[EssentialKind.Document], items: catalog.document },
+	const groups: MultiSelectGroup<EssentialItemPickOption>[] = React.useMemo(() => {
+		const loose = (o: EssentialItemPickOption) => !isAttached(o.placedItemId);
+		return [
+			{ heading: APP_LABELS[EssentialKind.Bathroom], items: catalog.bathroom.filter(loose) },
+			{ heading: APP_LABELS[EssentialKind.Document], items: catalog.document.filter(loose) },
 			{
 				heading: APP_LABELS[EssentialKind.Electronic],
-				items: catalog.electronic,
+				items: catalog.electronic.filter(loose),
 			},
-			{ heading: APP_LABELS[EssentialKind.Gear], items: catalog.gear },
-		],
-		[catalog],
-	);
+			{ heading: APP_LABELS[EssentialKind.Gear], items: catalog.gear.filter(loose) },
+		];
+	}, [catalog, isAttached]);
 
 	function onOpenChange(next: boolean) {
 		setOpen(next);

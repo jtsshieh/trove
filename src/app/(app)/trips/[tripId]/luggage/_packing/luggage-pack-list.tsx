@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { generateClothingName } from "@/lib/generate-clothing-name";
 
 import { PackCard } from "../../_components/pack-card";
-import { resolveEssentialItem } from "../../_data/essential-item";
+import { essentialRecordId, resolveEssentialItem } from "../../_data/essential-item";
 
 import type { LuggagePackingBoard } from "./_data/api";
 import { ContainerPackItem } from "./container-item";
@@ -38,6 +38,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 						essentialKind: undefined,
 						unitId: null as string | null,
 						decant: null as { phrase: string; out: boolean } | null,
+						recordId: null as string | null,
 					})),
 					...luggageProvision.essentialProvisions.map((p) => {
 						const item = resolveEssentialItem(p);
@@ -50,6 +51,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 							essentialKind: item.kind,
 							unitId: p.unitId,
 							decant: item.decant && { phrase: item.decant.phrase, out: !!p.decantOutAt },
+							recordId: essentialRecordId(p),
 						};
 					}),
 				];
@@ -89,6 +91,7 @@ export function LuggagePackList({ tripId, trip }: LuggagePackListProps) {
 								essentialKind={item.essentialKind}
 								unitId={item.unitId}
 								decant={item.decant}
+								recordId={item.recordId}
 							/>
 						))}
 					</PackCard>

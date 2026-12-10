@@ -10,6 +10,7 @@ import { ItemDisplay } from "@/components/ui/item-display";
 import { cn } from "@/lib/utils";
 
 import { useEssentialCheckout } from "../../_data/essential-checkout";
+import { useSuggestPackSetMates, useTripLinks } from "../../_data/item-links";
 import { useMarkClothingProvisionPacked, useMarkEssentialProvisionPacked } from "./_data/mutations";
 
 function PackRow({
@@ -22,9 +23,12 @@ function PackRow({
 	count = 1,
 	onToggle,
 	trailing,
+	meta,
 }: {
 	id: string;
 	name: string;
+	/** A line under the name (what's attached to it). */
+	meta?: ReactNode;
 	imageKey?: string | null;
 	fallbackIcon: ReactNode;
 	packed: boolean;
@@ -49,6 +53,7 @@ function PackRow({
 				name={name}
 				imageKey={imageKey}
 				fallbackIcon={fallbackIcon}
+				meta={meta}
 				className={cn("flex-1 transition-opacity duration-[var(--dur-fast)]", packed && "opacity-50 [&_span]:line-through")}
 			/>
 			{count > 1 && (
@@ -108,6 +113,7 @@ export function EssentialPackItem({
 	kind,
 	unitId,
 	decant,
+	recordId,
 }: {
 	tripId: string;
 	essentialProvisionId: string;
@@ -115,6 +121,8 @@ export function EssentialPackItem({
 	imageKey?: string | null;
 	packed: boolean;
 	kind: EssentialKind;
+	/** The item's own record (an electronic's id), for what's attached to it and its set. */
+	recordId?: string | null;
 	/** Set when a bathroom unit is already checked out for this provision. */
 	unitId: string | null;
 	/** The travel bottle it's decanted into, which checks out in its place. */
@@ -129,6 +137,8 @@ export function EssentialPackItem({
 		unitId,
 		decant,
 	});
+	const links = useTripLinks();
+	const suggestSetMates = useSuggestPackSetMates(tripId);
 
 	return (
 		<>
@@ -139,9 +149,11 @@ export function EssentialPackItem({
 				fallbackIcon={<PillBottle />}
 				packed={packed}
 				isLoading={mutation.isPending}
+				meta={links.withLine(recordId)}
 				onToggle={(checked) => {
 					mutation.mutate({ id: essentialProvisionId, packed: checked });
 					checkout.onPacked(checked);
+					if (checked) void suggestSetMates(recordId);
 				}}
 				trailing={checkout.badge}
 			/>

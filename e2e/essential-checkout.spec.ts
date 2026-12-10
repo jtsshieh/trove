@@ -20,6 +20,8 @@ async function switchTripMode(page: Page, mode: "Provision" | "Pack" | "Audit"):
 	const step = page.getByRole("radiogroup", { name: "Trip mode" }).getByRole("radio", { name: mode });
 	await step.click();
 	await expect(step).toHaveAttribute("aria-checked", "true");
+	// The pill moves at once; wait for the save itself before leaving the page.
+	await expect(page.getByRole("radiogroup", { name: "Trip mode" })).not.toHaveAttribute("aria-busy", "true");
 	await page.waitForLoadState("networkidle").catch(() => {});
 }
 

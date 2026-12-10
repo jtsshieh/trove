@@ -128,14 +128,19 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	const order = orders.find((o) => o.retailer === "Target" && o.orderNumber === "T-100");
 	expect(order?.lines).toEqual([expect.objectContaining({ quantity: 3, unitPriceCents: 599, listPriceCents: 799 })]);
 
-	// Buying again, the store is suggested and its order offered to add to.
+	// Buying again, the store is suggested and its order can be picked to add to.
 	await line.getByRole("button", { name: "Buy Shampoo" }).click();
 	if (await sizes.isVisible()) await sizes.getByRole("button", { name: /250 mL/ }).click();
 	await dialog.getByRole("button", { name: "Order details" }).click();
 	await dialog.getByRole("combobox", { name: "Store" }).fill("tar");
 	await dialog.getByRole("option", { name: /Target/ }).click();
-	await dialog.getByRole("radio", { name: /#T-100/ }).click();
+	// Its orders are in the order browser, opened on the store typed.
+	await dialog.getByRole("button", { name: "Add to an order…" }).click();
+	const browser = page.getByTestId("order-browser");
+	await browser.getByRole("option", { name: /#T-100/ }).click();
+	await expect(browser).not.toBeVisible();
 	await expect(dialog.getByRole("textbox", { name: "Order #" })).toHaveValue("T-100");
+	await expect(dialog.getByTestId("order-choice")).toContainText("1 item already in it");
 	await dialog.getByRole("button", { name: /^Add 1/ }).click();
 	await expect(dialog).not.toBeVisible();
 	const again = await get<{ retailer: string; orderNumber: string | null; lines: unknown[] }[]>(page, "/api/orders");

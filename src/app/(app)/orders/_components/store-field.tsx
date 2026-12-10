@@ -2,16 +2,19 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Check, Plus } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ListPlus, Plus, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { brandLogoSrc } from "@/lib/brand-logos";
 import { cn } from "@/lib/utils";
 
 import type { Order } from "../_data/api";
 import { ordersQueryOptions } from "../_data/queries";
+import { formatDay } from "./lines";
 import { RetailerMark } from "./marks";
+import { OrderBrowser } from "./order-browser";
 
 /** Where something was bought, as the order forms hold it. The day is "yyyy-MM-dd" or "". */
 export interface StoreValue {
@@ -50,8 +53,8 @@ function useStores(): Store[] {
 /**
  * The store, order number and day of an order line. Typing a store suggests the
  * ones already ordered from, with their marks; a name that isn't one yet says a
- * new store starts with it. Once the store is known, its recent orders are
- * offered: picking one fills in its number and day, so the line joins that order.
+ * new store starts with it. A line starts a new order, or joins one picked from
+ * the order browser: that fills in its store, number and day.
  */
 export function StoreFields({
 	value,
@@ -71,6 +74,8 @@ export function StoreFields({
 	offerOrders?: boolean;
 }) {
 	const stores = useStores();
+	const orders = useMemo(() => stores.flatMap((st) => st.orders), [stores]);
+	const [browsing, setBrowsing] = useState(false);
 	const fallback = useId();
 	const id = idPrefix ?? fallback;
 	const [open, setOpen] = useState(false);
@@ -177,25 +182,56 @@ export function StoreFields({
 				)}
 			</div>
 
-			{offerOrders && known && known.orders.length > 0 && (
+			{offerOrders && orders.length > 0 && (
 				<div className="flex flex-col gap-1">
-					<span className="text-meta text-muted-foreground">Add to an order</span>
-					<div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Orders at ${known.name}`}>
-						<OrderChip selected={!chosen} onClick={() => set({ orderNumber: "", day: "" })}>
-							<Plus className="size-3" /> New order
-						</OrderChip>
-						{known.orders.slice(0, 4).map((order) => (
-							<OrderChip
-								key={order.key}
-								selected={chosen?.key === order.key}
-								onClick={() => set({ orderNumber: order.orderNumber ?? "", day: dayOf(order.date) })}
-							>
-								{[order.date && format(new Date(order.date), "MMM d, yyyy"), order.orderNumber && `#${order.orderNumber}`].filter(Boolean).join(" · ") ||
-									"Undated"}
-								<span className="text-muted-foreground">· {order.lines.length}</span>
-							</OrderChip>
-						))}
+					<span className="text-meta text-muted-foreground">Order</span>
+					<div className="raised flex min-h-12 items-center gap-2.5 rounded-xl py-1.5 pr-1.5 pl-2.5" data-testid="order-choice">
+						{chosen ? (
+							<>
+								<RetailerMark name={chosen.retailer} logo={chosen.retailerLogo} className="size-7 rounded-[8px] text-[11px]" />
+								<span className="flex min-w-0 flex-1 flex-col">
+									<span className="text-label truncate font-semibold">{chosen.date ? formatDay(new Date(chosen.date)) : "Undated order"}</span>
+									<span className="text-meta text-muted-foreground truncate">
+										{chosen.orderNumber && <span className="font-mono text-[11.5px]">#{chosen.orderNumber} · </span>}
+										{chosen.lines.length} {chosen.lines.length === 1 ? "item" : "items"} already in it
+									</span>
+								</span>
+								<Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => setBrowsing(true)}>
+									Change
+								</Button>
+								<Button
+									type="button"
+									size="icon-sm"
+									variant="ghost"
+									aria-label="Make it a new order"
+									disabled={disabled}
+									onClick={() => set({ orderNumber: "", day: "" })}
+								>
+									<X />
+								</Button>
+							</>
+						) : (
+							<>
+								<span className="text-label text-muted-foreground flex flex-1 items-center gap-1.5 whitespace-nowrap">
+									<Plus className="size-3.5" /> New order
+								</span>
+								<Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setBrowsing(true)}>
+									<ListPlus /> Add to an order…
+								</Button>
+							</>
+						)}
 					</div>
+					<OrderBrowser
+						open={browsing}
+						onOpenChange={setBrowsing}
+						orders={orders}
+						store={known?.name ?? null}
+						selectedKey={chosen?.key ?? null}
+						onPick={(order) => {
+							onChange({ retailer: order.retailer, orderNumber: order.orderNumber ?? "", day: dayOf(order.date) });
+							setBrowsing(false);
+						}}
+					/>
 				</div>
 			)}
 
@@ -221,23 +257,5 @@ export function StoreFields({
 				</div>
 			</div>
 		</div>
-	);
-}
-
-function OrderChip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
-	return (
-		<button
-			type="button"
-			role="radio"
-			aria-checked={selected}
-			onClick={onClick}
-			className={cn(
-				"text-meta inline-flex items-center gap-1 rounded-full px-2.5 py-1 tabular-nums shadow-[0_0_0_0.5px_rgb(0_0_0/0.14)] outline-none focus-visible:shadow-[var(--focus-ring)]",
-				selected ? "bg-brand text-brand-foreground [&_.text-muted-foreground]:text-brand-foreground/75" : "bg-card hover:bg-accent",
-			)}
-		>
-			{selected && <Check className="size-3" />}
-			{children}
-		</button>
 	);
 }

@@ -99,7 +99,13 @@ model ItemUnit {
   // The provision (if any) that checked this unit out for a trip.
   essentialProvisions EssentialProvision[]
 
+  // Put on another item (a screen protector on a phone): Open while it's on, then
+  // used up when it's replaced or taken off. Its place is its host's while on.
+  onItemId String? @map("on_item_id")
+  onItem   Item?   @relation("UnitOn", fields: [onItemId], references: [id], onDelete: SetNull)
+
   @@index([variantId, state])
+  @@index([onItemId])
   @@map("item_units")
 }
 

@@ -27,6 +27,7 @@ model User {
   containers Container[]
 
   places    Place[]
+  itemSets  ItemSet[]
   items     Item[]
   movements Movement[]
 

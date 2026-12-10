@@ -50,15 +50,49 @@ model Item {
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Attached to another item it can't be parted from (a drive in its NAS, a case on
+  // its phone): it has no holdings of its own and goes wherever its host goes. One
+  // level only: an item with things attached is never attached itself.
+  attachedToId String?   @map("attached_to_id")
+  attachedTo   Item?     @relation("Attached", fields: [attachedToId], references: [id], onDelete: SetNull)
+  attachedAt   DateTime? @map("attached_at")
+  attached     Item[]    @relation("Attached")
+
+  // The set it goes with (a toothbrush, its travel case and charger): what it is,
+  // not where it is; each member keeps its own place.
+  setId String?  @map("set_id")
+  set   ItemSet? @relation(fields: [setId], references: [id], onDelete: SetNull)
+
   holdings  Holding[]
   movements Movement[]
+  // Consumable units put on it (a screen protector on a phone).
+  unitsOn   ItemUnit[]    @relation("UnitOn")
+  // Log rows where it was the host: something attached, detached or carried along.
+  hostOf    Movement[]    @relation("MovementHost")
   // Sizes, purchases and units, for consumables and launderables.
   variants  ItemVariant[]
   // Where a supply is used, one per top-level place, each with where its spares wait.
   homes     SupplyHome[]
 
   @@index([userId])
+  @@index([attachedToId])
+  @@index([setId])
   @@map("items")
+}
+
+/// Things that go together and can be apart: a toothbrush, its travel case and its
+/// charger. Any items, from any app; "Goes with" on one lists the others.
+model ItemSet {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @map("created_at")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  items Item[]
+
+  @@index([userId])
+  @@map("item_sets")
 }
 
 enum HoldingState {
@@ -102,6 +136,9 @@ enum MovementKind {
   // A consumable finished: a screen protector that broke, a filter worn out.
   UsedUp
   Initial
+  // Attached to a host (`hostId`), or detached from it to a place.
+  Attached
+  Detached
 }
 
 /// The audit log: one row per change of where something is or what state it's in.
@@ -130,10 +167,20 @@ model Movement {
 
   reason String?
 
+  // An attached item carried along by its host's change: the host's row, which the
+  // log shows (naming what came with it); this one shows in the item's own history.
+  withId  String?    @map("with_id")
+  with    Movement?  @relation("MovementWith", fields: [withId], references: [id], onDelete: Cascade)
+  carried Movement[] @relation("MovementWith")
+  // The host, for Attached, Detached and carried rows.
+  hostId  String?    @map("host_id")
+  host    Item?      @relation("MovementHost", fields: [hostId], references: [id], onDelete: SetNull)
+
   userId String @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([itemId, at])
+  @@index([hostId])
   @@index([userId, at])
   @@map("movements")
 }

@@ -54,7 +54,8 @@ export function PlaceRow({
 					data-dragging={isDragging || undefined}
 					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}
 					className={cn(
-						"group/row raised animate-rise relative flex h-14 min-w-0 items-center gap-2.5 rounded-xl pr-3 pl-1 transition-[box-shadow,background] duration-(--dur-fast) ease-(--ease-out)",
+						// A container: the row lays out by its own width, not the window's, as the board's panes squeeze it.
+						"group/row raised animate-rise @container relative min-w-0 rounded-xl transition-[box-shadow,background] duration-(--dur-fast) ease-(--ease-out)",
 						"hover-hover:hover:shadow-[var(--shadow-raised-hover)] has-[>button:active]:scale-[0.99]",
 						// As variants, so they win over `raised`'s own shadow and fill.
 						"data-selected:bg-accent data-selected:bg-none data-selected:shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
@@ -74,26 +75,35 @@ export function PlaceRow({
 						aria-label={selecting ? `${selected ? "Deselect" : "Select"} ${row.label}` : `Open ${row.label}`}
 						className="absolute inset-0 rounded-xl outline-none focus-visible:shadow-[var(--focus-ring)]"
 					/>
-					{/* The box stays a click: pressing it never starts a drag. */}
-					<span className="relative z-10 grid size-9 shrink-0 place-items-center" onPointerDown={(e) => e.stopPropagation()}>
-						<Checkbox
-							checked={selected}
-							onClick={(e) => {
-								e.preventDefault();
-								onToggle(e);
-							}}
-							aria-label={`Select ${row.label}`}
-						/>
-					</span>
-					<Thumb content={tile} />
-					<span className="pointer-events-none flex min-w-0 flex-1 flex-col">
-						<span className="text-label truncate font-semibold">{tile.title}</span>
-						<span className="text-meta text-muted-foreground truncate">{tile.subtitle}</span>
-					</span>
-					<span className="pointer-events-none flex min-w-0 shrink-0 items-center gap-1.5">
-						<SpotTag spots={row.spots} />
-						<Facts row={row} />
-					</span>
+					{/* Narrow, the spot tag drops under the name so the name keeps its room. */}
+					<div
+						className={cn(
+							"pointer-events-none grid min-h-14 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 py-1.5 pr-3 pl-1",
+							"[grid-template-areas:'check_thumb_text_facts'_'check_thumb_spot_facts']",
+							"@sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] @sm:[grid-template-areas:'check_thumb_text_spot_facts']",
+						)}
+					>
+						{/* The box stays a click: pressing it never starts a drag. */}
+						<span className="pointer-events-auto relative z-10 grid size-9 place-items-center [grid-area:check]" onPointerDown={(e) => e.stopPropagation()}>
+							<Checkbox
+								checked={selected}
+								onClick={(e) => {
+									e.preventDefault();
+									onToggle(e);
+								}}
+								aria-label={`Select ${row.label}`}
+							/>
+						</span>
+						<Thumb content={tile} className="[grid-area:thumb]" />
+						<span className="flex min-w-0 flex-col [grid-area:text]">
+							<span className="text-label truncate font-semibold">{tile.title}</span>
+							<span className="text-meta text-muted-foreground truncate">{tile.subtitle}</span>
+						</span>
+						<SpotTag spots={row.spots} className="mt-0.5 justify-self-start [grid-area:spot] @sm:mt-0 @sm:ml-1 @max-md:@sm:max-w-28" />
+						<span className="flex items-center [grid-area:facts]">
+							<Facts row={row} />
+						</span>
+					</div>
 				</div>
 			)}
 		</DragSource>
@@ -120,12 +130,15 @@ function Facts({ row }: { row: Row }) {
  * pin tag of its own, so the row's color and type line stays as it is. More than
  * one spot reads "Closet +1", with all of them on hover.
  */
-export function SpotTag({ spots }: { spots: string[] }) {
+export function SpotTag({ spots, className }: { spots: string[]; className?: string }) {
 	if (spots.length === 0) return null;
 	const [first, ...rest] = spots;
 	return (
 		<span
-			className="text-eyebrow text-muted-foreground inline-flex max-w-36 min-w-0 items-center gap-1 rounded-full bg-(--fill-recessed) py-0.5 pr-2 pl-1.5 whitespace-nowrap"
+			className={cn(
+				"text-eyebrow text-muted-foreground inline-flex max-w-36 min-w-0 items-center gap-1 rounded-full bg-(--fill-recessed) py-0.5 pr-2 pl-1.5 whitespace-nowrap",
+				className,
+			)}
 			title={spots.join(", ")}
 			data-testid="spot-tag"
 		>

@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NumberField } from "@/components/number-field";
 import { Segmented } from "@/components/segmented";
 import { brandsQueryOptions } from "@/app/(app)/closet/clothing/brands/_data/queries";
+import { StockLink } from "@/app/(app)/inventory/_components/stock-link";
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { uploadImageFile } from "@/lib/image-pipeline";
 import { imageSrc } from "@/lib/images";
@@ -40,7 +41,6 @@ import {
 	useEditBathroomVariant,
 } from "./_data/mutations";
 import { bathroomProductsQueryOptions, bathroomTypesQueryOptions } from "./_data/queries";
-import { StockLine } from "./_components/stock-line";
 import { NATURE } from "./_components/stock-ui";
 import { createBathroomProductSchema, editBathroomProductSchema } from "./_data/schemas";
 import type { EditVariantInput } from "@/lib/domains/supplies/schemas";
@@ -261,7 +261,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 			<form onSubmit={onSubmit} className="space-y-5">
 				<DialogHeader>
 					<DialogTitle>Edit {generateBathroomName(product)}</DialogTitle>
-					{product.nature !== "Durable" && <StockLine product={product} />}
+					{product.nature !== "Durable" && <StockLink product={product} className="self-start" />}
 				</DialogHeader>
 				<ProductBody form={form} disabled={isPending} archivable selfId={product.id} />
 				{!!product.accessories?.length && (

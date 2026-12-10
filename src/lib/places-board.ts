@@ -3,7 +3,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import type { Movement } from "@/generated/prisma/client";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type { BulkTransitionInput, TransitionInput } from "@/lib/domains/places/holding-schemas";
@@ -33,10 +32,11 @@ export const historyQueryOptions = (limit: number) =>
 		queryFn: () => api.get<History>("/api/places/history", { limit }),
 	});
 
+/** One item's log: its moves, and a supply's purchases and units started and used up. */
 export function useItemHistory(itemId: string | null) {
 	return useQuery({
 		queryKey: boardKeys.history(itemId ?? ""),
-		queryFn: () => api.get<Movement[]>(`/api/items/${itemId}/history`),
+		queryFn: () => api.get<HistoryEvent[]>(`/api/items/${itemId}/history`),
 		enabled: !!itemId,
 	});
 }

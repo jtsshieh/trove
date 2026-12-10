@@ -11,11 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Holding, Place } from "@/generated/prisma/client";
 import { HoldingState } from "@/generated/prisma/enums";
 import type { TransitionAction } from "@/lib/domains/places/holding-schemas";
-import { describeMovement } from "@/lib/movement-text";
+import { useVolumeUnit } from "@/components/volume-unit";
 import { useItemHistory, useTransition, type BoardEntry } from "@/lib/places-board";
 import { cn } from "@/lib/utils";
 
 import { entryTile } from "./entry-tile";
+import { eventText } from "./history/history-list";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -296,25 +297,29 @@ const REASON_HINT: Record<TransitionAction, string> = {
 
 /** The item's log, newest first: "Moved 2 from Home to Dorm · Moving in". */
 function History({ itemId }: { itemId: string }) {
-	const { data: movements } = useItemHistory(itemId);
-	if (!movements?.length) return null;
+	const { data: events } = useItemHistory(itemId);
+	const unit = useVolumeUnit();
+	if (!events?.length) return null;
 	return (
 		<section aria-labelledby="item-history" className="flex flex-col gap-2 border-t pt-4">
 			<h3 id="item-history" className="text-label">
 				History
 			</h3>
 			<ol className="flex flex-col gap-1.5" data-testid="item-history">
-				{movements.map((m) => (
-					<li key={m.id} className="text-meta flex justify-between gap-3">
-						<span className="min-w-0">
-							{describeMovement(m)}
-							{m.reason && <span className="text-muted-foreground"> · {m.reason}</span>}
-						</span>
-						<time className="text-muted-foreground shrink-0 tabular-nums" dateTime={m.at.toISOString()}>
-							{dateFormat.format(m.at)}
-						</time>
-					</li>
-				))}
+				{events.map((event) => {
+					const { what, note } = eventText(event, unit);
+					return (
+						<li key={`${event.kind}:${event.id}`} className="text-meta flex justify-between gap-3">
+							<span className="min-w-0">
+								{what}
+								{note && <span className="text-muted-foreground"> · {note}</span>}
+							</span>
+							<time className="text-muted-foreground shrink-0 tabular-nums" dateTime={event.at.toISOString()}>
+								{dateFormat.format(event.at)}
+							</time>
+						</li>
+					);
+				})}
 			</ol>
 		</section>
 	);

@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useVolumeUnit } from "@/components/volume-unit";
 import { getApp } from "@/lib/apps";
 import { describeMovement } from "@/lib/movement-text";
+import type { VolumeUnitKey } from "@/lib/units";
 import { historyQueryOptions, type History, type HistoryEvent } from "@/lib/places-board";
 import { HISTORY_PAGE } from "@/lib/places-board-keys";
 
@@ -104,27 +105,30 @@ function HistoryList() {
 // In the board's words: an opened bottle is one in use.
 const UNIT_VERB = { bought: "Bought", opened: "Started using", usedUp: "Used up" } as const;
 
+/**
+ * A log line's words: "Moved 2 from Home to Dorm" with its reason, or for a
+ * supply "Bought 2 · Standard" from its store, "Used up 1 · 2-pack".
+ */
+export function eventText(event: HistoryEvent, unit: VolumeUnitKey): { what: string; note: string | null } {
+	if (event.kind === "movement") return { what: describeMovement(event.movement), note: event.movement.reason };
+	const { label, volume } = variantName(event.variant, event.variant.item.bathroomProduct?.sizeUnit ?? unit);
+	const size = [label, volume].filter(Boolean).join(" · ");
+	// "Refilled from a refill pouch · 400 mL"
+	if (event.kind === "refilled")
+		return { what: `Refilled from ${event.quantity > 1 ? event.quantity : "a"} ${[label.toLowerCase(), volume].filter(Boolean).join(" · ")}`, note: null };
+	return {
+		what: `${UNIT_VERB[event.kind]} ${event.quantity} · ${size}`,
+		note: event.kind === "bought" && event.retailer ? `From ${event.retailer}` : null,
+	};
+}
+
 function HistoryLine({ event, items }: { event: HistoryEvent; items: History["items"] }) {
 	const unit = useVolumeUnit();
 	const item = items[event.itemId];
 	if (!item) return null;
 	const tile = entryTile(item);
 	const app = getApp(sectionOf(item).appId);
-
-	let what: string;
-	let note: string | null = null;
-	if (event.kind === "movement") {
-		what = describeMovement(event.movement);
-		note = event.movement.reason;
-	} else {
-		const { label, volume } = variantName(event.variant, event.variant.item.bathroomProduct?.sizeUnit ?? unit);
-		const size = [label, volume].filter(Boolean).join(" · ");
-		// "Refilled from a refill pouch · 400 mL"
-		if (event.kind === "refilled")
-			what = `Refilled from ${event.quantity > 1 ? event.quantity : "a"} ${[label.toLowerCase(), volume].filter(Boolean).join(" · ")}`;
-		else what = `${UNIT_VERB[event.kind]} ${event.quantity} · ${size}`;
-		note = event.kind === "bought" && event.retailer ? `From ${event.retailer}` : null;
-	}
+	const { what, note } = eventText(event, unit);
 
 	return (
 		<li className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-1.5" data-testid="history-line">

@@ -1,4 +1,5 @@
 import type { Movement, Prisma } from "@/generated/prisma/client";
+import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
 
 import { tileInclude } from "./holdings";
@@ -33,28 +34,31 @@ type UnitEvent = { kind: "opened" | "usedUp" | "refilled"; id: string; at: Date;
 export type HistoryItem = Prisma.ItemGetPayload<{ include: typeof tileInclude }>;
 
 /**
- * The newest `limit` changes across everything, newest first, with the items they
- * touched. Each source is read up to `limit` and merged, so a longer page is a
- * bigger `limit` (no cursor to break on the many rows that share a timestamp).
+ * The newest `limit` changes across everything (or one item, with `itemId`),
+ * newest first, with the items they touched. Each source is read up to `limit`
+ * and merged, so a longer page is a bigger `limit` (no cursor to break on the
+ * many rows that share a timestamp).
  */
-export async function getHistory(userId: string, limit: number) {
+export async function getHistory(userId: string, limit: number, itemId?: string) {
 	const take = limit + 1;
+	// An undefined itemId leaves it out of each filter.
+	const ofVariant = { itemId };
 	const [movements, batches, opened, finished] = await Promise.all([
-		prisma.movement.findMany({ where: { userId }, orderBy: [{ at: "desc" }, { id: "desc" }], take }),
+		prisma.movement.findMany({ where: { userId, itemId }, orderBy: [{ at: "desc" }, { id: "desc" }], take }),
 		prisma.itemBatch.findMany({
-			where: { userId },
+			where: { userId, variant: ofVariant },
 			orderBy: [{ acquiredAt: "desc" }, { id: "desc" }],
 			take,
 			select: { id: true, acquiredAt: true, quantity: true, retailer: true, variantId: true, variant: { select: variantSelect } },
 		}),
 		prisma.itemUnit.findMany({
-			where: { userId, openedAt: { not: null } },
+			where: { userId, openedAt: { not: null }, variant: ofVariant },
 			orderBy: [{ openedAt: "desc" }, { id: "desc" }],
 			take,
 			select: { id: true, openedAt: true, variantId: true, variant: { select: variantSelect } },
 		}),
 		prisma.itemUnit.findMany({
-			where: { userId, state: "Gone", endedAt: { not: null } },
+			where: { userId, state: "Gone", endedAt: { not: null }, variant: ofVariant },
 			orderBy: [{ endedAt: "desc" }, { id: "desc" }],
 			take,
 			select: { id: true, endedAt: true, variantId: true, variant: { select: variantSelect } },
@@ -96,4 +100,14 @@ export async function getHistory(userId: string, limit: number) {
 		items: Object.fromEntries(items.map((i) => [i.id, i])) as Record<string, HistoryItem>,
 		more: events.length > limit || [movements, batches, opened, finished].some((rows) => rows.length === take),
 	};
+}
+
+/**
+ * One item's log, newest first: its moves, and for a supply the batches bought
+ * and the units started and used up, in any app.
+ */
+export async function getItemHistory(userId: string, itemId: string) {
+	const item = await prisma.item.findUnique({ where: { id: itemId }, select: { userId: true } });
+	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
+	return (await getHistory(userId, 200, itemId)).events;
 }

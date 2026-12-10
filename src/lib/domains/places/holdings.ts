@@ -160,12 +160,6 @@ export async function getItemPlaces(userId: string): Promise<Record<string, stri
 	return places;
 }
 
-/** An item's log, newest first. */
-export async function getItemHistory(userId: string, itemId: string) {
-	await requireItem(prisma, userId, itemId);
-	return prisma.movement.findMany({ where: { userId, itemId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 200 });
-}
-
 async function requireItem(tx: Tx | typeof prisma, userId: string, itemId: string) {
 	const item = await tx.item.findUnique({ where: { id: itemId }, include: itemInclude });
 	if (item?.userId !== userId) throw new ApiError(404, "Item not found");

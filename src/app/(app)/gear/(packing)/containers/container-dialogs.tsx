@@ -15,6 +15,7 @@ import { PhotosField } from "@/components/photos-field";
 import { ArchivedCheckbox } from "@/components/places/place-fields";
 import { generatePackingGearName } from "@/lib/packing-gear-tile";
 import { BrandLineFields, ColorField } from "../_components/brand-fields";
+import { HOLDS_LABELS, STYLE_LABELS } from "./bottle-labels";
 import { useCreateContainer, useDeleteContainer, useEditContainer } from "./_data/mutations";
 import { createContainerSchema, editContainerSchema } from "./_data/schemas";
 import type { ItemImageInput, ContainerWithImages } from "@/lib/item-images";
@@ -256,19 +257,6 @@ function ContainerFields({ form, disabled, editing }: { form: AppForm<any>; disa
 		</div>
 	);
 }
-
-const STYLE_LABELS: Record<BottleStyle, string> = {
-	[BottleStyle.Squeeze]: "Squeeze",
-	[BottleStyle.Spray]: "Spray",
-	[BottleStyle.CreamJar]: "Cream jar",
-	[BottleStyle.Pump]: "Pump",
-};
-
-const HOLDS_LABELS: Record<BottleHolds, string> = {
-	[BottleHolds.Liquid]: "Liquids only",
-	[BottleHolds.Gel]: "Gels and liquids",
-	[BottleHolds.Cream]: "Creams, gels and liquids",
-};
 
 /** A travel bottle's size and kind, which decide what can be decanted into it on a trip. */
 function BottleFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {

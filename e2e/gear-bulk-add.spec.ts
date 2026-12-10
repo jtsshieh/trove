@@ -86,13 +86,28 @@ test("containers bulk add — continue → run → fill → create persists each
 	};
 	// Names chosen not to collide with the page's description copy.
 	await fillRow(0, "Mesh Cube X1", "Clothes");
-	await fillRow(1, "Wash Kit X2", "Essentials");
+	await expect(rows.nth(0).getByTestId("bulk-capacity")).toHaveCount(0);
+	// A bottle takes its capacity, style and what it holds, like the single Add dialog.
+	await fillRow(1, "Squeeze X2", "Bottle");
+	await rows.nth(1).getByTestId("bulk-capacity").fill("60");
+	await rows.nth(1).getByTestId("bulk-style").click();
+	await pickOption(page, "Squeeze");
+	await rows.nth(1).getByTestId("bulk-holds").click();
+	await pickOption(page, "Creams, gels and liquids");
 
 	await dialog.getByTestId("bulk-create-all").click();
 	await expect(dialog).not.toBeVisible({ timeout: 15000 });
 
 	await expect(page.getByRole("button", { name: "Edit Mesh Cube X1", exact: true })).toBeVisible();
-	await expect(page.getByRole("button", { name: "Edit Wash Kit X2", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Edit Squeeze X2", exact: true })).toBeVisible();
+	await expect(page.locator('[data-testid="container-card"][data-name="Squeeze X2"]')).toContainText("60 mL squeeze bottle");
+	const bottles = await (await page.request.get("/api/containers")).json();
+	expect(bottles.json.find((c: { name: string }) => c.name === "Squeeze X2")).toMatchObject({
+		type: "Bottle",
+		capacityMl: 60,
+		style: "Squeeze",
+		holds: "Cream",
+	});
 	await page.reload();
 	await page.waitForLoadState("networkidle").catch(() => {});
 	await expect(page.getByRole("button", { name: "Edit Mesh Cube X1", exact: true })).toBeVisible();

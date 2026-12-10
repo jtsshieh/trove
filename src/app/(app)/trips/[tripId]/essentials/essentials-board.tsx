@@ -32,6 +32,7 @@ import {
 	useImportEssentialGroup,
 	useRenameTripEssentialGroup,
 } from "./_data/mutations";
+import { useSuggestSetMates } from "./set-suggestions";
 import { essentialsBoardKeys } from "./_data/queries";
 import { DecantPicker, type BoardBottle } from "./decant-picker";
 import { canDecant } from "@/lib/liquids-compliance";
@@ -698,6 +699,7 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 	}, [catalog]);
 
 	const isEmpty = byKey.size === 0;
+	const suggestSetMates = useSuggestSetMates(tripId, [...byKey.values()]);
 
 	const groups: MultiSelectGroup<EssentialItemPickOption>[] = React.useMemo(
 		() => [
@@ -719,16 +721,15 @@ export function AddEssentials({ tripId, catalog }: { tripId: string; catalog: Es
 
 	async function onAdd() {
 		if (selected.length === 0) return;
-		const items = selected
-			.map((key) => byKey.get(key))
-			.filter((opt): opt is EssentialItemPickOption => opt !== undefined)
-			.map((opt) => ({ kind: opt.kind, itemId: opt.itemId }));
+		const picked = selected.map((key) => byKey.get(key)).filter((opt): opt is EssentialItemPickOption => opt !== undefined);
+		const items = picked.map((opt) => ({ kind: opt.kind, itemId: opt.itemId }));
 		try {
 			await createProvisions.mutateAsync({ items });
 		} catch {
 			toast.error("Could not add essentials");
 			return;
 		}
+		suggestSetMates(picked);
 		setSelected([]);
 		setOpen(false);
 	}

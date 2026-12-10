@@ -1,6 +1,6 @@
 "use client";
 
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowUpRight, MapPin, Search } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import { bathroomTileContent } from "@/lib/bathroom-tile";
 import { type AppRecord, appItemHref } from "@/lib/item-href";
 import { cn } from "@/lib/utils";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
+import { linksQueryOptions, setMates, type Links } from "@/lib/links";
 import { boardQueryOptions, type BoardEntry } from "@/lib/places-board";
 import { LINKED_ITEM_PARAM } from "@/lib/use-linked-item";
 
@@ -49,6 +50,8 @@ interface Hit {
 	board: Route | null;
 	/** The item in its own app, its editor open. */
 	app: { href: Route; app: string } | null;
+	/** What else is in its set ("Goes with Charger, Case"). */
+	set: string | null;
 }
 
 /** Every string field of a record, so a color or a size finds it too. */
@@ -86,11 +89,12 @@ function SearchList() {
 	const field = useRef<HTMLInputElement>(null);
 	useEffect(() => field.current?.focus(), []);
 
-	const hits = useMemo(() => buildHits(board.entries, products, paths), [board.entries, products, paths]);
+	const { data: links } = useQuery(linksQueryOptions);
+	const hits = useMemo(() => buildHits(board.entries, board.attached, products, paths, links), [board.entries, board.attached, products, paths, links]);
 	const terms = words(needle);
 	const found = terms.length ? hits.filter((h) => matches(h.haystack, terms)) : [];
 	const unplaced = hits.filter((h) => h.unplaced).length;
-	const openEntry = board.entries.find((e) => e.id === openId) ?? null;
+	const openEntry = [...board.entries, ...board.attached].find((e) => e.id === openId) ?? null;
 
 	const type = (next: string) => {
 		setQuery(next);
@@ -170,9 +174,22 @@ function HitTile({ hit, onOpen }: { hit: Hit; onOpen: () => void }) {
 			/>
 			<Tile
 				variant="Rows"
-				content={{ ...hit.tile, subtitle: hit.where.join(" · ") || "Nowhere" }}
+				content={{
+					...hit.tile,
+					subtitle: (
+						<>
+							{hit.where.join(" · ") || "Nowhere"}
+							{hit.set && (
+								<span className="text-brand-ink block truncate" data-testid="search-set">
+									{hit.set}
+								</span>
+							)}
+						</>
+					),
+				}}
 				badges={
 					<>
+						{hit.set && <TileBadge tone="muted">Set</TileBadge>}
 						{hit.unplaced && <TileBadge className="text-[oklch(0.5_0.13_60)]">Not placed</TileBadge>}
 						<TileBadge tone="muted">{hit.section}</TileBadge>
 					</>
@@ -207,19 +224,37 @@ function JumpLink({ href, icon, label, title }: { href: Route; icon: ReactNode; 
 /** The Board on one place, with one item (or supply) ringed in it. */
 const boardHref = (placeId: string, itemId: string) => `/inventory?${new URLSearchParams({ place: placeId, [LINKED_ITEM_PARAM]: itemId })}` as Route;
 
-function buildHits(entries: BoardEntry[], products: SupplyProduct[], paths: PlacePath[]): Hit[] {
+function buildHits(entries: BoardEntry[], attached: BoardEntry[], products: SupplyProduct[], paths: PlacePath[], links: Links | undefined): Hit[] {
 	const pathOf = (id: string) => paths.find((p) => p.id === id)?.path ?? "A deleted place";
-	const hits: Hit[] = entries.map((entry) => {
-		const tile = entryTile(entry);
-		const section = sectionOf(entry).label;
+	const placesOf = (entry: BoardEntry) => {
 		const where = entry.holdings.map((h) => {
 			const at = h.state === "Out" ? `Out with ${h.outTo ?? "someone"}` : pathOf(h.placeId);
 			return h.quantity > 1 ? `${at} ×${h.quantity}` : at;
 		});
-		const unplaced = entry.unsorted > 0;
-		if (unplaced) where.push(entry.holdings.length ? `${entry.unsorted} not placed` : "Not placed");
+		if (entry.unsorted > 0) where.push(entry.holdings.length ? `${entry.unsorted} not placed` : "Not placed");
+		return where;
+	};
+	const titleOf = (entry: BoardEntry) => entryTile(entry).title;
+	const setLine = (id: string) => {
+		const mates = setMates(
+			links?.items ?? [],
+			links?.items.find((i) => i.id === id),
+		);
+		return mates.length ? `Goes with ${mates.map((m) => entryTile(m).title).join(", ")}` : null;
+	};
+	const hits: Hit[] = [...entries, ...attached].map((entry) => {
+		const tile = entryTile(entry);
+		const section = sectionOf(entry).label;
+		// Attached, it's where its host is; a host names what's on it.
+		const host = entry.attachedToId ? entries.find((e) => e.id === entry.attachedToId) : null;
+		const where = entry.attachedToId ? [`On ${host ? titleOf(host) : "something"}`, ...(host ? placesOf(host) : [])] : placesOf(entry);
+		const on = attached.filter((a) => a.attachedToId === entry.id);
+		if (on.length) where.push(`with ${on.map(titleOf).join(", ")}`);
+		const unplaced = !entry.attachedToId && entry.unsorted > 0;
 		const record = entry.clothing ?? entry.electronic ?? entry.gear ?? entry.furniture ?? entry.luggage ?? entry.container ?? entry.document;
-		const placedAt = entry.holdings.find((h) => h.state !== "Out")?.placeId ?? (unplaced ? "unplaced" : null);
+		const anchor = host ?? entry;
+		const placedAt = anchor.holdings.find((h) => h.state !== "Out")?.placeId ?? (anchor.unsorted > 0 ? "unplaced" : null);
+		const set = setLine(entry.id);
 		return {
 			key: entry.id,
 			tile,
@@ -227,8 +262,9 @@ function buildHits(entries: BoardEntry[], products: SupplyProduct[], paths: Plac
 			where,
 			unplaced,
 			entry,
-			board: placedAt ? boardHref(placedAt, entry.id) : null,
+			board: placedAt ? boardHref(placedAt, anchor.id) : null,
 			app: appItemHref(entry),
+			set,
 			haystack: hay([
 				tile.label ?? "",
 				tile.title,
@@ -257,6 +293,7 @@ function buildHits(entries: BoardEntry[], products: SupplyProduct[], paths: Plac
 			entry: null,
 			board: first ? boardHref(first, product.id) : null,
 			app: appItemHref(supplyRecord(product)),
+			set: setLine(product.itemId),
 			haystack: hay([
 				tile.label ?? "",
 				tile.title,

@@ -2,7 +2,8 @@
 
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleDashed, FolderTree, MapPin, Search, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import type { Route } from "next";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +19,7 @@ import { isItemData, isZoneData } from "@/lib/dnd/zone";
 import type { Place } from "@/generated/prisma/client";
 import { useEditPlace } from "@/lib/places";
 import { boardQueryOptions, useBulkTransition } from "@/lib/places-board";
+import { LINKED_ITEM_PARAM, ringCard } from "@/lib/use-linked-item";
 
 import { useVolumeUnit } from "@/components/volume-unit";
 
@@ -97,8 +99,10 @@ export function PlacesBoard() {
 	const volumeUnit = useVolumeUnit();
 	const sizeName = useCallback<SizeName>((variant, product) => variantName(variant, product.sizeUnit ?? volumeUnit), [volumeUnit]);
 
-	// Other tabs link straight to a place (Stock's "Home 2 stored").
-	const linked = useSearchParams().get("place");
+	// Other tabs link straight to a place (Stock's "Home 2 stored"), and Find to one item in it.
+	const params = useSearchParams();
+	const linked = params.get("place");
+	const linkedItem = params.get(LINKED_ITEM_PARAM);
 	const [view, setViewState] = useState<View>(() => {
 		if (linked === "unplaced") return { kind: "unplaced" };
 		const first = paths.find((p) => p.id === linked) ?? paths[0];
@@ -131,6 +135,19 @@ export function PlacesBoard() {
 	}, []);
 
 	const rows = useMemo(() => rowsFor(view, entries, paths, nested), [view, entries, paths, nested]);
+	// Ring the linked item once its row is drawn, then drop it from the address so a reload doesn't.
+	const router = useRouter();
+	const pathname = usePathname();
+	useEffect(() => {
+		if (!linkedItem) return;
+		const frame = requestAnimationFrame(() => {
+			ringCard(linkedItem);
+			const rest = new URLSearchParams(params);
+			rest.delete(LINKED_ITEM_PARAM);
+			router.replace(`${pathname}${rest.size ? `?${rest}` : ""}` as Route, { scroll: false });
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [linkedItem, params, pathname, router]);
 	const needle = query.trim().toLowerCase();
 	const searched = useMemo(() => rows.filter((r) => !needle || needle.split(/\s+/).every((word) => r.haystack.includes(word))), [rows, needle]);
 	const allGroups = useMemo(() => groupRows(searched), [searched]);

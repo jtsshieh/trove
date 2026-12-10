@@ -35,22 +35,26 @@ export function useLinkedItem<T extends { id: string }>(items: readonly T[], ope
 		router.replace(`${pathname}${rest.size ? `?${rest}` : ""}` as Route, { scroll: false });
 
 		// After the dialog mounts, so the card sits where it will be when the dialog closes.
-		requestAnimationFrame(() => {
-			const card = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
-			if (!card) return;
-			const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-			card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-			if (still) return;
-			card.animate(
-				[
-					// An outline, so the card's own shadow stays as it is.
-					{ outline: "3px solid transparent", outlineOffset: "3px" },
-					{ outline: "3px solid var(--brand)", outlineOffset: "3px", offset: 0.15 },
-					{ outline: "3px solid var(--brand)", outlineOffset: "3px", offset: 0.7 },
-					{ outline: "3px solid transparent", outlineOffset: "3px" },
-				],
-				{ duration: 2200, easing: "ease-out" },
-			);
-		});
+		requestAnimationFrame(() => ringCard(id));
 	}, [id, items, open, params, pathname, router]);
+}
+
+/** Scrolls the card marked `data-item-id={id}` into view and rings it for a moment. */
+export function ringCard(id: string) {
+	const card = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
+	if (!card) return false;
+	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+	if (still) return true;
+	card.animate(
+		[
+			// An outline, so the card's own shadow stays as it is.
+			{ outline: "3px solid transparent", outlineOffset: "3px" },
+			{ outline: "3px solid var(--brand)", outlineOffset: "3px", offset: 0.15 },
+			{ outline: "3px solid var(--brand)", outlineOffset: "3px", offset: 0.7 },
+			{ outline: "3px solid transparent", outlineOffset: "3px" },
+		],
+		{ duration: 2200, easing: "ease-out" },
+	);
+	return true;
 }

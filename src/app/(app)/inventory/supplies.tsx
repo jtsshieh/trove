@@ -117,6 +117,7 @@ function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; inde
 				<div
 					ref={ref}
 					data-testid="supply-row"
+					data-item-id={row.product.id}
 					data-selected={pick.selected || undefined}
 					data-dragging={isDragging || undefined}
 					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}

@@ -49,6 +49,7 @@ export function PlaceRow({
 				<div
 					ref={ref}
 					data-testid="place-row"
+					data-item-id={row.entry.id}
 					data-selected={selected || undefined}
 					data-dragging={isDragging || undefined}
 					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}

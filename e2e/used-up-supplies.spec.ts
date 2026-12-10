@@ -68,15 +68,17 @@ test("gear — marked used up, it shows on Stock with its order kept, and Buy ad
 
 	await page.goto(`/inventory/stock?at=${home.id}`);
 	const line = page.getByTestId("stock-line").filter({ hasText: "Seam Sealer Spray" });
-	await expect(line).toContainText("2 spare");
+	// The units are drawn as marks; the tile describes them in words.
+	const tile = line.getByRole("button", { name: /^Buy .*Seam Sealer Spray/ });
+	await expect(tile).toHaveAccessibleDescription("2 spare");
 
-	await line.getByRole("button", { name: /^Buy .*Seam Sealer Spray/ }).click();
+	await tile.click();
 	const buy = page.getByRole("dialog");
 	await buy.getByRole("button", { name: "3", exact: true }).click();
 	await buy.getByRole("button", { name: "Add 3" }).click();
 	await expect(buy).not.toBeVisible();
 	// With none in use, the first of them goes into use.
-	await expect(line).toContainText("1 in use · 4 spare");
+	await expect(tile).toHaveAccessibleDescription("1 in use, 4 spare");
 });
 
 test("gear — its dialog edits its sizes and links to the Board, where Start one and Finished move its counts; History shows it", async ({ page }) => {

@@ -2,9 +2,9 @@
 
 import { CircleCheck } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 
 import { HeaderMeta } from "@/components/app-shell/header-slots";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -241,14 +241,15 @@ function Shelf({
 }
 
 /**
- * A supply as a tile: its name, what it is, and its units in words. Tapping it
- * buys more.
+ * A supply as a tile: its name, what it is, and its units drawn one mark each.
+ * Tapping it buys more.
  */
 function StockTile({ entry, location, paths, name }: { entry: StockEntry; location: PlacePath; paths: PlacePath[]; name: string }) {
 	const [buying, setBuying] = useState(false);
 	const { detail, content, nameOf, buy } = useEntry(entry, paths);
 	const out = entry.status === "out";
 	const units = unitsSaid(entry);
+	const unitsId = useId();
 	const where = [entry.roomId !== location.id && nameOf(entry.roomId), entry.stockId && `spares in ${nameOf(entry.stockId)}`].filter(Boolean).join(" · ");
 	const open = () => setBuying(true);
 	const onKeyDown = (e: KeyboardEvent) => {
@@ -263,13 +264,14 @@ function StockTile({ entry, location, paths, name }: { entry: StockEntry; locati
 				role="button"
 				tabIndex={0}
 				aria-label={`Buy ${name}`}
+				aria-describedby={unitsId}
 				onClick={open}
 				onKeyDown={onKeyDown}
 				content={{
 					...content,
 					title: name,
 					label: [content.label ?? content.title, detail, units, where].filter(Boolean).join(" · "),
-					subtitle: out ? detail : <span className="tabular-nums">{units}</span>,
+					subtitle: out ? detail : <UnitMarks entry={entry} />,
 				}}
 				dimmed={out}
 				badges={
@@ -281,6 +283,10 @@ function StockTile({ entry, location, paths, name }: { entry: StockEntry; locati
 				}
 				className="cursor-pointer outline-none focus-visible:shadow-[var(--focus-ring)] active:cursor-pointer"
 			/>
+			{/* The units in words, as the tile's description: the marks are drawn only. */}
+			<span id={unitsId} className="sr-only">
+				{unitsSaid(entry, ", ")}
+			</span>
 			<Dialog open={buying} onOpenChange={setBuying}>
 				<DialogContent className="sm:max-w-xs">{buying && buy(() => setBuying(false))}</DialogContent>
 			</Dialog>
@@ -288,8 +294,48 @@ function StockTile({ entry, location, paths, name }: { entry: StockEntry; locati
 	);
 }
 
+type Mark = "use" | "spare" | "refill";
+const MARKS_SHOWN = 8;
+
+/**
+ * The units themselves, one mark each: a filled bottle in use, an outlined one
+ * spare, a pouch for a refill. Past eight, the rest is a count. A unit bought or
+ * used up pops in or out, so the change is seen, not read.
+ */
+function UnitMarks({ entry }: { entry: StockEntry }) {
+	const reduce = useReducedMotion();
+	const marks: Mark[] = [...Array<Mark>(entry.inUse).fill("use"), ...Array<Mark>(entry.spare).fill("spare"), ...Array<Mark>(entry.refills).fill("refill")];
+	const shown = marks.slice(0, MARKS_SHOWN);
+	// Keyed by kind and place within it, so a new spare arrives at the end of the spares.
+	const seen: Record<Mark, number> = { use: 0, spare: 0, refill: 0 };
+	return (
+		<span className="inline-flex h-4 items-center gap-[3px] align-middle" title={unitsSaid(entry)}>
+			<AnimatePresence initial={false} mode="popLayout">
+				{shown.map((kind) => (
+					<motion.span
+						key={`${kind}-${seen[kind]++}`}
+						layout={!reduce}
+						initial={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
+						animate={{ opacity: 1, scale: 1 }}
+						exit={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
+						transition={{ duration: reduce ? 0 : 0.22, ease: EASE }}
+						className={cn(
+							"block shrink-0",
+							kind === "use" && "bg-brand h-2.5 w-1.5 rounded-[2px]",
+							kind === "spare" && "border-brand/70 h-2.5 w-1.5 rounded-[2px] border-[1.5px]",
+							kind === "refill" && "border-brand/70 h-2 w-2 rounded-[3px] rounded-t-[1px] border-[1.5px] border-dashed",
+						)}
+					/>
+				))}
+			</AnimatePresence>
+			{marks.length > shown.length && <span className="ml-0.5 tabular-nums">+{marks.length - shown.length}</span>}
+			{entry.away > 0 && <span className={cn("tabular-nums", marks.length > 0 && "ml-1")}>{entry.away} away</span>}
+		</span>
+	);
+}
+
 /** "1 in use · 2 spare", "1 refill", "1 on a trip". */
-function unitsSaid(entry: StockEntry) {
+function unitsSaid(entry: StockEntry, by = " · ") {
 	return (
 		[
 			entry.inUse && `${entry.inUse} in use`,
@@ -298,6 +344,6 @@ function unitsSaid(entry: StockEntry) {
 			entry.away && `${entry.away} on a trip`,
 		]
 			.filter(Boolean)
-			.join(" · ") || "None left"
+			.join(by) || "None left"
 	);
 }

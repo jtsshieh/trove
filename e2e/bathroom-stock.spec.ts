@@ -104,7 +104,7 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	const column = page.locator('[data-testid="stock-location"][data-name="Dorm"]');
 	const line = column.getByTestId("stock-line").filter({ hasText: "Shampoo" });
 	await expect(line).toHaveAttribute("data-status", "out");
-	await expect(line).toContainText("None left");
+	await expect(line.getByRole("button", { name: "Buy Shampoo" })).toHaveAccessibleDescription("None left");
 	await page.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/stock-out.png", fullPage: true });
 
 	// Buying puts them in its stock and, with none in use, starts one in the bathroom.
@@ -124,7 +124,9 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 	await dialog.getByRole("textbox", { name: "Original price each" }).fill("7.99");
 	await dialog.getByRole("button", { name: "Add 3" }).click();
 	await expect(dialog).not.toBeVisible();
-	const orders = await get<{ retailer: string; orderNumber: string | null; lines: { quantity: number; unitPriceCents: number | null; listPriceCents: number | null }[] }[]>(page, "/api/orders");
+	const orders = await get<
+		{ retailer: string; orderNumber: string | null; lines: { quantity: number; unitPriceCents: number | null; listPriceCents: number | null }[] }[]
+	>(page, "/api/orders");
 	const order = orders.find((o) => o.retailer === "Target" && o.orderNumber === "T-100");
 	expect(order?.lines).toEqual([expect.objectContaining({ quantity: 3, unitPriceCents: 599, listPriceCents: 799 })]);
 
@@ -148,7 +150,7 @@ test("stock — by location: a supply under its room, with a plain status and Bu
 
 	// It moves onto the shelf, its units drawn and said.
 	await expect(line).toHaveAttribute("data-status", "stocked");
-	await expect(line).toContainText("1 in use · 3 spare");
+	await expect(line.getByRole("button", { name: "Buy Shampoo" })).toHaveAccessibleDescription("1 in use, 3 spare");
 	await expect(line.getByRole("button", { name: "Buy Shampoo" })).toHaveAttribute("title", /spares in Toiletry Stock/);
 	await page.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/stock-stocked.png", fullPage: true });
 });

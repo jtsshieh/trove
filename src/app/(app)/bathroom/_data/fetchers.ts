@@ -6,6 +6,9 @@ import { itemImagesInclude } from "@/lib/item-images";
 import { sortByName } from "@/lib/sort";
 
 import { UNPLACED, type VariantStock } from "@/lib/domains/supplies/schemas";
+import { KIND_META as ELECTRONIC_KINDS } from "@/app/(app)/electronics/kinds";
+import { KIND_META as GEAR_KINDS } from "@/app/(app)/gear/kinds";
+import { KIND_META as HOME_KINDS } from "@/app/(app)/home/kinds";
 
 /**
  * Server-side reads for the bathroom domain. Each is `cache()`d (request-scoped
@@ -100,9 +103,6 @@ function emptyStock(): VariantStock {
 	return { onHand: 0, inStock: 0, open: 0, inUse: 0, dirty: 0, byPlace: {}, ranOutAt: [] };
 }
 
-/** "SleepingBag" → "Sleeping Bag", for a kind shown as a type. */
-const kindWords = (kind: string) => kind.replace(/([a-z])([A-Z])/g, "$1 $2");
-
 /**
  * Every supply the Inventory tabs track, from any app: Bathroom's products, and
  * the items elsewhere that are used up or laundered (a duvet cover in Home), drawn
@@ -138,7 +138,8 @@ export const getAllSupplies = cache(async () => {
 				sizeUnit: null,
 				notes: source.notes,
 				order: source.order,
-				typeName: kindWords(source.kind),
+				// Its kind as its own app names it ("Screen protector", "Care product").
+				typeName: furniture ? HOME_KINDS[furniture.kind].label : gear ? GEAR_KINDS[gear.kind].label : ELECTRONIC_KINDS[electronic!.kind].label,
 				typeId: null,
 				brandName: source.brandName,
 				brandId: null,

@@ -10,6 +10,7 @@ import { DeviceType, ElectronicKind, PrinterTech } from "@/generated/prisma/enum
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { SupplySizes } from "@/app/(app)/inventory/_components/supply-sizes";
+import { GoesWithField } from "@/components/goes-with-field";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
@@ -223,6 +224,7 @@ export function EditElectronicDialog({
 							</section>
 						)}
 						{electronic && <AssociatedItems electronic={electronic} disabled={isPending} />}
+						{electronic && <GoesWithField recordId={electronic.id} />}
 						{electronic?.item?.nature === "Consumable" ? (
 							<ProductOrders app="electronics" itemId={electronic.id} />
 						) : (

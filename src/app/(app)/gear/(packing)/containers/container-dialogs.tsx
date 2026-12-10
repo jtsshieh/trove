@@ -4,6 +4,7 @@ import { BottleHolds, BottleStyle, ContainerType } from "@/generated/prisma/enum
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
+import { GoesWithField } from "@/components/goes-with-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -147,6 +148,7 @@ export function EditContainerDialog({
 							<DialogTitle>{container && generatePackingGearName(container)}</DialogTitle>
 						</DialogHeader>
 						<ContainerBody form={form} disabled={isPending} editing />
+						{container && <GoesWithField recordId={container.id} />}
 						<DialogFooter className="sm:justify-between">
 							{container && <DeleteContainerDialog container={container} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>

@@ -9,6 +9,7 @@ import { GearKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { SupplySizes } from "@/app/(app)/inventory/_components/supply-sizes";
+import { GoesWithField } from "@/components/goes-with-field";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
@@ -160,6 +161,7 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 						<GearBody form={form} brandNames={brandNames} disabled={isPending} supply={gear?.item?.nature === "Consumable"} />
 						{gear?.item && <ItemNatureField itemId={gear.item.id} nature={gear.item.nature} options={["Consumable"]} />}
 						{gear?.item && <SupplySizes itemId={gear.item.id} disabled={isPending} />}
+						{gear && <GoesWithField recordId={gear.id} />}
 						{gear?.item?.nature === "Consumable" ? (
 							<ProductOrders app="gear" itemId={gear.id} />
 						) : (

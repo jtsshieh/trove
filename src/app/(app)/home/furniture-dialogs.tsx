@@ -10,6 +10,7 @@ import { FurnitureKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
 import { SupplySizes } from "@/app/(app)/inventory/_components/supply-sizes";
+import { GoesWithField as ItemGoesWith } from "@/components/goes-with-field";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
@@ -222,6 +223,7 @@ export function EditFurnitureDialog({
 								</div>
 							</section>
 						)}
+						{furniture && <ItemGoesWith recordId={furniture.id} />}
 						{furniture?.item?.nature === "Consumable" ? (
 							<ProductOrders app="home" itemId={furniture.id} />
 						) : (

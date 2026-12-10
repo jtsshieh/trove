@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { BathroomForm, ItemNature } from "@/generated/prisma/enums";
 
+import { GoesWithField as ItemGoesWith } from "@/components/goes-with-field";
 import { ImageEditorDialog } from "@/components/image-editor-dialog";
 import { PhotosField, type PhotoScan } from "@/components/photos-field";
 import { ArchivedCheckbox } from "@/components/places/place-fields";
@@ -269,6 +270,7 @@ function EditProductForm({ product, onDone }: { product: BathroomProductWithVari
 						Goes with it: {product.accessories.map((a) => generateBathroomName(a)).join(", ")}
 					</p>
 				)}
+				<ItemGoesWith recordId={product.id} />
 				<VariantManager product={product} disabled={isPending} />
 				<ProductOrders app="bathroom" itemId={product.id} />
 				<DialogFooter className="sm:justify-between">

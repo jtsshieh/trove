@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
+import { GoesWithField } from "@/components/goes-with-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -137,6 +138,7 @@ export function EditLuggageDialog({
 							<DialogTitle>{luggage && generatePackingGearName(luggage)}</DialogTitle>
 						</DialogHeader>
 						<LuggageBody form={form} disabled={isPending} editing />
+						{luggage && <GoesWithField recordId={luggage.id} />}
 						<DialogFooter className="sm:justify-between">
 							{luggage && <DeleteLuggageDialog luggage={luggage} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>

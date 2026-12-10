@@ -5,6 +5,7 @@ import { Pencil, Plus, ScanLine, Trash } from "lucide-react";
 import React, { FormEvent, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
+import { GoesWithField } from "@/components/goes-with-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -202,6 +203,7 @@ export function EditDocumentDialog({ document }: { document: Document }) {
 							name="archived"
 							render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={isPending} />}
 						/>
+						<GoesWithField recordId={document.id} />
 						<DialogFooter>
 							<Button type="submit" loading={isPending}>
 								Save

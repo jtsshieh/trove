@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
 import React, { FormEvent, useEffect, useState } from "react";
 
+import { GoesWithField } from "@/components/goes-with-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -212,6 +213,7 @@ export function EditClothingDialog({
 								unit={/sock/i.test(clothing.typeName ?? "") ? { one: "pair", many: "pairs" } : undefined}
 							/>
 						)}
+						{clothing && <GoesWithField recordId={clothing.id} />}
 						<DialogFooter className="sm:justify-between">
 							{clothing && <DeleteClothingDialog clothing={clothing} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>

@@ -8,7 +8,7 @@ import { FormEvent, useEffect, useId, useState } from "react";
 import { GearKind } from "@/generated/prisma/enums";
 
 import { ProductOrders } from "@/app/(app)/orders/_components/product-orders";
-import { SupplyPanel } from "@/app/(app)/inventory/_components/supply-panel";
+import { SupplySizes } from "@/app/(app)/inventory/_components/supply-sizes";
 import { ItemNatureField } from "@/components/item-nature-field";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
@@ -159,7 +159,7 @@ export function EditGearDialog({ gear, open, onOpenChange }: { gear: GearWithOrd
 						</DialogHeader>
 						<GearBody form={form} brandNames={brandNames} disabled={isPending} supply={gear?.item?.nature === "Consumable"} />
 						{gear?.item && <ItemNatureField itemId={gear.item.id} nature={gear.item.nature} options={["Consumable"]} />}
-						{gear?.item && <SupplyPanel itemId={gear.item.id} disabled={isPending} />}
+						{gear?.item && <SupplySizes itemId={gear.item.id} disabled={isPending} />}
 						{gear?.item?.nature === "Consumable" ? (
 							<ProductOrders app="gear" itemId={gear.id} />
 						) : (

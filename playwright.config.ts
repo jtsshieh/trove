@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // file, images folder and dev server (with its own build dir, so it can run next to
 // `npm run dev`). Set here so global setup and every spec's reseed inherit it;
 // dotenv never overrides a variable that is already set.
-const E2E_PORT = 3100;
+const E2E_PORT = Number(process.env.E2E_PORT ?? 3100);
 const e2eEnv = {
 	DATABASE_URL: "file:./data/e2e/trove.db",
 	IMAGES_DIR: "data/e2e/images",

@@ -235,10 +235,10 @@ test("catalog is add-only and the dialog adapts to the chosen nature", async ({ 
 	await expect(page.getByRole("button", { name: /Use one/ })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Check out" })).toHaveCount(0);
 
-	// The editor says how much there is, and leads to Inventory to change it.
+	// The editor holds no stock counts; it links to the Board, ringed where it's kept.
 	await page.getByTestId("bathroom-product-card").filter({ hasText: "Shampoo" }).first().click();
-	await expect(page.getByRole("dialog").getByTestId("stock-line")).toContainText("3 stored");
-	await expect(page.getByRole("dialog").getByRole("link", { name: /Manage in Inventory/ })).toHaveAttribute("href", "/inventory");
+	await expect(page.getByRole("dialog")).not.toContainText("stored");
+	await expect(page.getByRole("dialog").getByRole("link", { name: "Inventory › Board" })).toHaveAttribute("href", /^\/inventory\?place=[^&]+&item=[^&]+$/);
 	await page.keyboard.press("Escape");
 
 	await page.getByRole("button", { name: "Add product" }).first().click();

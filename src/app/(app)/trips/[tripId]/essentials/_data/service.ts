@@ -4,6 +4,8 @@ import { rankAfter } from "@/lib/dnd/lexorank";
 import { ProvisionSection, type EssentialKind } from "@/generated/prisma/enums";
 
 import { ApiError } from "@/lib/api/errors";
+import { bottleFits, canDecant } from "@/lib/liquids-compliance";
+import { bottleDescription } from "@/lib/packing-gear-tile";
 
 import { essentialItemFk, essentialItemInclude } from "../../_data/essential-item";
 import type {
@@ -12,6 +14,7 @@ import type {
 	ImportEssentialGroupInput,
 	MoveEssentialProvisionInput,
 	RenameTripEssentialGroupInput,
+	SetDecantInput,
 } from "./schemas";
 
 /**
@@ -226,8 +229,13 @@ export async function importEssentialGroup(userId: string, tripId: string, { gro
 			})
 		)?.dayOrder ?? null;
 
+	// The template's bottles come along, while this trip has a free one of each.
+	const free = await freeBottles(userId, tripId);
 	const data = group.items.map((item) => {
 		provisionRank = rankAfter(provisionRank);
+		const bottleId = item.decantContainerId;
+		const decanted = bottleId != null && (free.get(bottleId) ?? 0) > 0;
+		if (decanted) free.set(bottleId, free.get(bottleId)! - 1);
 		return {
 			tripId,
 			...essentialItemFk(item.kind, polymorphicItemId(item)),
@@ -235,6 +243,8 @@ export async function importEssentialGroup(userId: string, tripId: string, { gro
 			day: null,
 			dayOrder: provisionRank,
 			tripEssentialGroupId: tripGroup.id,
+			decantContainerId: decanted ? bottleId : null,
+			fillMl: decanted ? item.fillMl : null,
 		};
 	});
 	await prisma.essentialProvision.createMany({ data });
@@ -259,4 +269,57 @@ function polymorphicItemId(item: {
 	const id = ids[item.kind];
 	if (!id) throw new ApiError(500, "Essential group item has no item");
 	return id;
+}
+
+/**
+ * The user's travel bottles that still have a free copy on this trip, by id:
+ * each copy holds one product per trip, so a pair holds two.
+ */
+export async function freeBottles(userId: string, tripId: string, exceptProvisionId?: string): Promise<Map<string, number>> {
+	const bottles = await prisma.container.findMany({
+		where: { userId, type: "Bottle", archivedAt: null },
+		select: { id: true, quantity: true, _count: { select: { decants: { where: { tripId, id: { not: exceptProvisionId } } } } } },
+	});
+	return new Map(bottles.map((b) => [b.id, Math.max(0, b.quantity - b._count.decants)]));
+}
+
+/**
+ * Decant a toiletry into one of the user's travel bottles for this trip, or
+ * take it back out (`containerId` null). Only a consumable liquid, gel or cream
+ * goes in a bottle, only one that suits its form, and only a bottle with a free
+ * copy on this trip. A trip sub-group imported from a template writes the
+ * choice back to the template, so the next trip starts with it.
+ */
+export async function setDecant(userId: string, provisionId: string, { containerId, fillMl }: SetDecantInput) {
+	const provision = await requireEssentialProvision(userId, provisionId);
+	if (provision.decantOutAt) throw new ApiError(409, "Its bottle is checked out for this trip; check it back in first");
+
+	let decant: { decantContainerId: string | null; fillMl: number | null } = { decantContainerId: null, fillMl: null };
+	if (containerId) {
+		const variant = provision.variantId
+			? await prisma.itemVariant.findUnique({ where: { id: provision.variantId }, include: { item: { include: { bathroomProduct: true } } } })
+			: null;
+		const form = variant?.item.bathroomProduct?.form ?? null;
+		if (provision.kind !== "Bathroom" || !variant || !canDecant(variant.item.nature, form)) {
+			throw new ApiError(400, "Only a liquid, gel or cream that gets used up can be decanted");
+		}
+		const bottle = await prisma.container.findFirst({ where: { id: containerId, userId, type: "Bottle", archivedAt: null } });
+		if (!bottle) throw new ApiError(404, "Bottle not found");
+		if (!bottleFits(bottle, form)) throw new ApiError(400, `A ${bottleDescription(bottle)} isn't for a ${form!.toLowerCase()}`);
+		const free = await freeBottles(userId, provision.tripId, provision.id);
+		if ((free.get(bottle.id) ?? 0) < 1) throw new ApiError(409, "That bottle already holds something on this trip");
+		decant = { decantContainerId: bottle.id, fillMl: fillMl ?? null };
+	}
+
+	await prisma.essentialProvision.update({ where: { id: provision.id }, data: decant });
+
+	// Templates remember: the template this provision came in with decants it the same way.
+	const group = provision.tripEssentialGroupId
+		? await prisma.tripEssentialGroup.findUnique({ where: { id: provision.tripEssentialGroupId }, select: { sourceGroupId: true } })
+		: null;
+	if (group?.sourceGroupId && provision.variantId) {
+		await prisma.essentialGroupItem.updateMany({ where: { groupId: group.sourceGroupId, variantId: provision.variantId }, data: decant });
+	}
+
+	return { type: "success" as const, message: containerId ? "Decanted" : "No longer decanted" };
 }

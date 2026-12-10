@@ -10,6 +10,7 @@ import type { TileContent } from "@/components/tile";
 import type { EssentialKind } from "@/generated/prisma/enums";
 import { brandLogoSrc } from "@/lib/brand-logos";
 import { generateGearName } from "@/lib/gear-tile";
+import { decantPhrase } from "@/lib/packing-gear-tile";
 import { generateBathroomName, variantLabel } from "@/lib/generate-bathroom-name";
 import { itemImagesInclude, primaryImageKey } from "@/lib/item-images";
 
@@ -20,6 +21,7 @@ export const essentialItemInclude = {
 	electronic: { include: { ...brandLogo, ...itemImagesInclude } },
 	document: true,
 	gear: { include: itemImagesInclude },
+	decantContainer: true,
 } as const;
 
 export interface ResolvedEssentialItem {
@@ -28,9 +30,11 @@ export interface ResolvedEssentialItem {
 	/** The full name ("Body Wash · Travel size"). */
 	name: string;
 	imageKey: string | null;
-	/** A tile's two lines: the product, then the variant or type. */
+	/** A tile's two lines: the product, then the variant or type (or the bottle it's decanted into). */
 	title: string;
 	subtitle: string | null;
+	/** The travel bottle it's decanted into on this trip or template, if it is. */
+	decant: { containerId: string; phrase: string; capacityMl: number | null; fillMl: number | null } | null;
 	brandName: string | null;
 	brandLogoKey: string | null;
 }
@@ -38,6 +42,9 @@ export interface ResolvedEssentialItem {
 // Structural shape produced by `essentialItemInclude` (works for both
 // EssentialProvision and EssentialGroupItem rows).
 export interface PolymorphicItemRow {
+	/** The travel bottle it's decanted into, and how much goes in. */
+	decantContainer?: { id: string; capacityMl: number | null; style: "Squeeze" | "Spray" | "CreamJar" | "Pump" | null } | null;
+	fillMl?: number | null;
 	variant: {
 		id: string;
 		label: string | null;
@@ -84,13 +91,15 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 		const product = row.variant.item.bathroomProduct;
 		const { line, name, scent } = product;
 		const fullName = generateBathroomName({ brandName: product.brandName ?? null, line: line ?? null, name, scent: scent ?? null });
-		const size = variantLabel(
-			{ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null },
-			product.sizeUnit ?? undefined,
-		);
+		const bottle = row.decantContainer ?? null;
+		// Decanted, the product's own size stays home: what travels is the bottle.
+		const size = bottle
+			? decantPhrase(bottle)
+			: variantLabel({ label: v.label, capacityMl: v.capacityMl ?? null, weightG: v.weightG ?? null, count: v.count ?? null }, product.sizeUnit ?? undefined);
 		return {
 			kind: "Bathroom",
 			itemId: v.id,
+			decant: bottle ? { containerId: bottle.id, phrase: decantPhrase(bottle), capacityMl: bottle.capacityMl, fillMl: row.fillMl ?? null } : null,
 			name: size ? `${fullName} · ${size}` : fullName,
 			// A size with its own photo (the refill pouch) shows that one.
 			imageKey: v.imageKey ?? primaryImageKey(product),
@@ -104,6 +113,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	if (row.electronic) {
 		return {
 			kind: "Electronic",
+			decant: null,
 			itemId: row.electronic.id,
 			name: row.electronic.name,
 			imageKey: primaryImageKey(row.electronic),
@@ -116,6 +126,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 	if (row.document) {
 		return {
 			kind: "Document",
+			decant: null,
 			itemId: row.document.id,
 			name: row.document.name,
 			imageKey: null,
@@ -129,6 +140,7 @@ export function resolveEssentialItem(row: PolymorphicItemRow): ResolvedEssential
 		const g = row.gear;
 		return {
 			kind: "Gear",
+			decant: null,
 			itemId: g.id,
 			name: generateGearName(g),
 			imageKey: primaryImageKey(g),

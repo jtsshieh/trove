@@ -53,6 +53,15 @@ export const importEssentialGroupSchema = z.object({
 	groupId: z.string(),
 });
 
+/**
+ * Decant a toiletry into one of the user's travel bottles for this trip (or
+ * take it back out of one, `containerId` null). `fillMl` is how much goes in.
+ */
+export const setDecantSchema = z.object({
+	containerId: z.string().nullable(),
+	fillMl: z.number().positive().max(10_000).nullish(),
+});
+
 export type EssentialItemPick = z.infer<typeof essentialItemPickSchema>;
 export type CreateEssentialProvisionsInput = z.infer<typeof createEssentialProvisionsSchema>;
 /**
@@ -66,3 +75,4 @@ export type CreateTripEssentialGroupInput = z.infer<typeof createTripEssentialGr
 export type CreateTripEssentialGroupBody = z.input<typeof createTripEssentialGroupSchema>;
 export type RenameTripEssentialGroupInput = z.infer<typeof renameTripEssentialGroupSchema>;
 export type ImportEssentialGroupInput = z.infer<typeof importEssentialGroupSchema>;
+export type SetDecantInput = z.infer<typeof setDecantSchema>;

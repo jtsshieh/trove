@@ -56,6 +56,12 @@ export function bottleDescription({ capacityMl, style }: Pick<Container, "capaci
 	return capacityMl ? `${Math.round(capacityMl)} mL ${kind}` : kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
+/** Where a decanted toiletry goes on a trip: "in 89 mL bottle", "in 30 mL jar". */
+export function decantPhrase({ capacityMl, style }: Pick<Container, "capacityMl" | "style">): string {
+	const kind = style === "CreamJar" ? "jar" : "bottle";
+	return capacityMl ? `in ${Math.round(capacityMl)} mL ${kind}` : `in a ${kind}`;
+}
+
 const containerFallback = (container: Container) =>
 	container.type === "Clothes" ? "For clothes" : container.type === "Bottle" ? bottleDescription(container) : "For essentials";
 

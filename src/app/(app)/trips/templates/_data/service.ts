@@ -73,6 +73,12 @@ export async function editEssentialGroup(userId: string, id: string, input: Edit
 			});
 		}
 		if (items) {
+			// Items kept through the edit keep the bottle they're decanted into.
+			const kept = await tx.essentialGroupItem.findMany({
+				where: { groupId: group.id, decantContainerId: { not: null } },
+				select: { variantId: true, decantContainerId: true, fillMl: true },
+			});
+			const decants = new Map(kept.map((k) => [k.variantId, { decantContainerId: k.decantContainerId, fillMl: k.fillMl }]));
 			await tx.essentialGroupItem.deleteMany({ where: { groupId: group.id } });
 			const ranks = sequentialRanks(items.length);
 			if (items.length > 0) {
@@ -80,6 +86,7 @@ export async function editEssentialGroup(userId: string, id: string, input: Edit
 					data: items.map((pick, i) => ({
 						groupId: group.id,
 						...essentialItemFk(pick.kind, pick.itemId),
+						...(pick.kind === "Bathroom" ? decants.get(pick.itemId) : undefined),
 						order: ranks[i],
 					})),
 				});

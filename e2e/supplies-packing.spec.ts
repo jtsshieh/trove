@@ -99,4 +99,14 @@ test("liquids-compliance panel flags an over-100 mL liquid packed into a carry-o
 	await expect(panel).toHaveAttribute("data-status", "over");
 	await expect(panel).toContainText("Shampoo");
 	await expect(panel).toContainText(/over the 100 mL/i);
+
+	// The summary: the bag's liquids by where they're packed, each with its size against the limit.
+	const bag = panel.locator('[data-testid="liquids-bag"][data-name="Carry-on"]');
+	await expect(bag).toHaveAttribute("data-status", "over");
+	const loose = bag.locator('[data-testid="liquids-group"][data-name="Loose in the bag"]');
+	await expect(loose.getByTestId("liquids-group-total")).toHaveText("250 mL · 8.5 fl oz");
+	await expect(loose.getByTestId("liquids-item").filter({ hasText: "Shampoo" })).toHaveAttribute("data-status", "overContainerLimit");
+	await expect(loose.getByTestId("liquids-item").filter({ hasText: "Shampoo" })).toContainText("150 mL over");
+	// Over the limit, it can't count toward the quart bag.
+	await expect(bag.getByTestId("liquids-quart")).toContainText("Quart bag: 0 mL");
 });

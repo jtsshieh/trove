@@ -466,24 +466,93 @@ export async function setHomes(userId: string, itemId: string, input: SetHomesIn
 
 /** The section row that holds an item's own count (a pair of sheets is 2). */
 const COUNTED = ["furniture", "gear", "electronic"] as const;
+type Counted = (typeof COUNTED)[number];
+
+/** An order row of a section's own table: the purchase a supply keeps as a batch. */
+type OrderRow = {
+	id: string;
+	retailer: string;
+	orderNumber: string | null;
+	orderedAt: Date | null;
+	quantity: number;
+	unitPriceCents: number | null;
+	listPriceCents: number | null;
+	currency: string;
+};
+
+/** A section's order table, as one shape (they're the same apart from the owner column). */
+function orderTable(tx: Prisma.TransactionClient, section: Counted) {
+	const table = section === "furniture" ? tx.furnitureOrder : section === "gear" ? tx.gearOrder : tx.electronicOrder;
+	const owner = section === "furniture" ? "furnitureId" : section === "gear" ? "gearId" : "electronicId";
+	const delegate = table as unknown as typeof tx.gearOrder;
+	return {
+		find: (id: string) => delegate.findMany({ where: { [owner]: id } as { gearId: string } }) as Promise<OrderRow[]>,
+		remove: (id: string) => delegate.deleteMany({ where: { [owner]: id } as { gearId: string } }),
+		create: (id: string, row: Omit<OrderRow, "id">) => delegate.create({ data: { ...row, [owner]: id } as Prisma.GearOrderUncheckedCreateInput }),
+	};
+}
+
+/**
+ * A supply's purchases are its batches: each of the section's order rows becomes
+ * one, with the same retailer, number, date and prices, and the rows go. Units
+ * not yet from a batch are put in them, newest batch first, as far as each
+ * batch's count goes (the ones still on hand are the ones bought last).
+ */
+async function ordersToBatches(
+	tx: Prisma.TransactionClient,
+	userId: string,
+	section: Counted,
+	source: { id: string; acquiredAt: Date | null },
+	variantId: string,
+) {
+	const table = orderTable(tx, section);
+	for (const o of await table.find(source.id))
+		await tx.itemBatch.create({
+			data: {
+				quantity: o.quantity,
+				acquiredAt: o.orderedAt ?? source.acquiredAt ?? new Date(),
+				retailer: o.retailer,
+				orderNumber: o.orderNumber,
+				unitPriceCents: o.unitPriceCents,
+				listPriceCents: o.listPriceCents,
+				currency: o.currency,
+				variantId,
+				userId,
+			},
+		});
+	await table.remove(source.id);
+
+	const batches = await tx.itemBatch.findMany({
+		where: { variantId },
+		orderBy: { acquiredAt: "desc" },
+		select: { id: true, quantity: true, _count: { select: { units: true } } },
+	});
+	const loose = await tx.itemUnit.findMany({ where: { variantId, batchId: null }, orderBy: { id: "asc" }, select: { id: true } });
+	for (const batch of batches) {
+		const take = loose.splice(0, Math.max(0, batch.quantity - batch._count.units));
+		if (take.length) await tx.itemUnit.updateMany({ where: { id: { in: take.map((u) => u.id) } }, data: { batchId: batch.id } });
+	}
+}
 
 /**
  * Change how an item outside Bathroom is tracked. A durable becomes a supply (a
- * duvet cover that goes through the wash): each of its pieces becomes a clean
- * unit where it sits (unplaced ones stay unplaced), under one size, and the
- * holdings go. Back to durable only while it has no purchases or history as
- * units, so nothing bought or used is lost: its units become holdings again
- * where they are, and its count follows them.
+ * duvet cover that goes through the wash, a screen protector that's used up):
+ * each of its pieces becomes a unit where it sits (unplaced ones stay
+ * unplaced), under one size, and the holdings go. One that's used up keeps its
+ * purchases as batches, the way a supply is bought. Back to durable only while
+ * none has been used up or taken on a trip, so no history is lost: its units
+ * become holdings again where they are, its count follows them, and its
+ * purchases become order rows again.
  */
 export async function setNature(userId: string, itemId: string, nature: "Durable" | "Consumable" | "Launderable") {
 	const item = await prisma.item.findUnique({
 		where: { id: itemId },
 		include: {
 			holdings: true,
-			variants: { include: { units: true, batches: { select: { id: true } } } },
-			furniture: { select: { id: true, quantity: true } },
-			gear: { select: { id: true, quantity: true } },
-			electronic: { select: { id: true, quantity: true } },
+			variants: { include: { units: true, batches: true } },
+			furniture: { select: { id: true, quantity: true, acquiredAt: true } },
+			gear: { select: { id: true, quantity: true, acquiredAt: true } },
+			electronic: { select: { id: true, quantity: true, acquiredAt: true } },
 		},
 	});
 	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
@@ -492,29 +561,44 @@ export async function setNature(userId: string, itemId: string, nature: "Durable
 	const source = item[section]!;
 	if (item.nature === nature) return item;
 
-	if (item.nature === "Durable") {
+	if (nature !== "Durable") {
 		if (item.holdings.some((h) => h.state === "Out")) throw new ApiError(409, "Check it back in first");
 		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
-		const pieces = [
-			...item.holdings.flatMap((h) => Array.from({ length: h.quantity }, () => h.placeId as string | null)),
-			...Array.from({ length: Math.max(0, source.quantity - placed) }, () => null),
-		];
+		const pieces =
+			item.nature === "Durable"
+				? [
+						...item.holdings.flatMap((h) => Array.from({ length: h.quantity }, () => h.placeId as string | null)),
+						...Array.from({ length: Math.max(0, source.quantity - placed) }, () => null),
+					]
+				: [];
 		return prisma.$transaction(async (tx) => {
 			const variant = item.variants[0] ?? (await tx.itemVariant.create({ data: { itemId, order: rankAfter(null), isRefill: false } }));
-			await tx.itemUnit.createMany({ data: pieces.map((placeId) => ({ state: "InStock" as const, variantId: variant.id, placeId, userId })) });
+			if (pieces.length)
+				await tx.itemUnit.createMany({ data: pieces.map((placeId) => ({ state: "InStock" as const, variantId: variant.id, placeId, userId })) });
 			await tx.holding.deleteMany({ where: { itemId } });
+			if (nature === "Consumable") await ordersToBatches(tx, userId, section, source, variant.id);
 			return tx.item.update({ where: { id: itemId }, data: { nature } });
 		});
 	}
 
-	if (nature !== "Durable") return prisma.item.update({ where: { id: itemId }, data: { nature } });
-
 	const units = item.variants.flatMap((v) => v.units);
-	if (item.variants.some((v) => v.batches.length) || units.some((u) => u.state === "Gone" || u.tripId))
-		throw new ApiError(409, "It has purchases or history as a supply, so it stays one");
+	if (units.some((u) => u.state === "Gone" || u.tripId)) throw new ApiError(409, "Some have been used up or taken on a trip, so it stays a supply");
 	const perPlace = new Map<string, number>();
 	for (const u of units) if (u.placeId) perPlace.set(u.placeId, (perPlace.get(u.placeId) ?? 0) + 1);
 	return prisma.$transaction(async (tx) => {
+		// Its purchases go back to the section's order table; stock added by hand had none.
+		const table = orderTable(tx, section);
+		for (const b of item.variants.flatMap((v) => v.batches))
+			if (b.retailer)
+				await table.create(source.id, {
+					retailer: b.retailer,
+					orderNumber: b.orderNumber,
+					orderedAt: b.acquiredAt,
+					quantity: b.quantity,
+					unitPriceCents: b.unitPriceCents,
+					listPriceCents: b.listPriceCents,
+					currency: b.currency,
+				});
 		await tx.itemUnit.deleteMany({ where: { variant: { itemId } } });
 		await tx.itemVariant.deleteMany({ where: { itemId } });
 		await tx.holding.createMany({ data: [...perPlace].map(([placeId, quantity]) => ({ itemId, placeId, quantity, state: "Stored" as const })) });

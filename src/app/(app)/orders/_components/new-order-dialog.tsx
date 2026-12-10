@@ -12,14 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 import { orderHref, orderKey } from "@/lib/orders";
 
 import type { OrderableItem } from "../_data/api";
 import { useAddOrderLine } from "../_data/mutations";
 import { orderableItemsQueryOptions } from "../_data/queries";
 import { ItemPicker, itemKey } from "./item-picker";
-import { lineTile } from "./lines";
+import { lineTile, orderAppDef } from "./lines";
 import { Thumb } from "./marks";
 import { fromDayValue } from "./order-dialog";
 import { StoreFields } from "./store-field";
@@ -105,8 +104,8 @@ function NewOrderForm({ initialItem, onDone }: { initialItem: string | null; onD
 						<span className="flex min-w-0 flex-1 flex-col">
 							<span className="text-label truncate font-medium">{tile.label ?? tile.title}</span>
 							<span className="text-meta text-muted-foreground flex items-center gap-1">
-								<AppChip app={getApp(item.app)!} className="size-4 rounded-[5px]" />
-								{getApp(item.app)!.name}
+								<AppChip app={orderAppDef(item.app)} className="size-4 rounded-[5px]" />
+								{orderAppDef(item.app).name}
 							</span>
 						</span>
 						<Button type="button" size="icon-sm" variant="ghost" aria-label="Choose another item" onClick={() => setChoosing(true)}>

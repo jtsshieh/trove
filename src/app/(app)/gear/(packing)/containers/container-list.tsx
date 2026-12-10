@@ -21,32 +21,32 @@ import { containerKeys } from "./_data/queries";
 import { useLinkedItem } from "@/lib/use-linked-item";
 
 import { CreateContainerDialog, EditContainerDialog } from "./container-dialogs";
-import { type ContainerWithImages } from "@/lib/item-images";
+import type { ContainerWithOrders } from "./_data/api";
 
 // The container library is one self-contained ordered scope; this zone only groups
 // the sortables (no cross-zone moves), so a stable synthetic identity is enough.
 const LIBRARY_ZONE: Zone = { kind: "closet", ownerId: "container-library" };
 
 /** One controlled group; array order = display order. */
-function buildGroups(containers: ContainerWithImages[]): Record<string, ContainerWithImages[]> {
+function buildGroups(containers: ContainerWithOrders[]): Record<string, ContainerWithOrders[]> {
 	return {
 		[encodeZone(LIBRARY_ZONE)]: sortByRank(containers, (c) => c.order),
 	};
 }
 
-const CONTAINER_FILTERS: FilterField<ContainerWithImages>[] = [
+const CONTAINER_FILTERS: FilterField<ContainerWithOrders>[] = [
 	{ key: "brand", label: "Brand", icon: <Tag />, value: (i) => i.brandName },
 	{ key: "color", label: "Color", icon: <Palette />, value: (i) => i.color, swatch: (v) => swatchFor(v) },
 ];
 
-export function ContainerList({ containers }: { containers: ContainerWithImages[] }) {
+export function ContainerList({ containers }: { containers: ContainerWithOrders[] }) {
 	const queryClient = useQueryClient();
 	const { visible, control } = useItemFilters(containers, CONTAINER_FILTERS, "mb-4");
 
 	// Reorder is the only persisted op (single zone). Compute the rank from the
 	// container's final neighbours, persist, then re-sync.
 	const onSortableDrop = useCallback(
-		(drop: SortableDrop<ContainerWithImages>) => {
+		(drop: SortableDrop<ContainerWithOrders>) => {
 			if (!drop.sameZone) return;
 			const order = rankForNeighbors(drop.destItems, drop.index, (c) => c.order);
 			void (async () => {
@@ -62,16 +62,16 @@ export function ContainerList({ containers }: { containers: ContainerWithImages[
 		[queryClient],
 	);
 
-	const { groups, props } = useDragBoard<ContainerWithImages>({
+	const { groups, props } = useDragBoard<ContainerWithOrders>({
 		groups: () => buildGroups(visible),
 		deps: [visible],
 		onSortableDrop,
 	});
 
 	const tileList = useTileListClass(true);
-	const [editing, setEditing] = useState<ContainerWithImages | null>(null);
+	const [editing, setEditing] = useState<ContainerWithOrders | null>(null);
 	const [editOpen, setEditOpen] = useState(false);
-	const openEditor = useCallback((item: ContainerWithImages) => {
+	const openEditor = useCallback((item: ContainerWithOrders) => {
 		setEditing(item);
 		setEditOpen(true);
 	}, []);

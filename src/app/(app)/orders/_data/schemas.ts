@@ -3,9 +3,9 @@ import { z } from "zod";
 const cents = z.number().int().min(0).max(10_000_000).nullish();
 
 /** The apps an order line can belong to; Bathroom's lines are its bought batches. */
-export const orderAppSchema = z.enum(["closet", "electronics", "gear", "home", "bathroom"]);
+export const orderAppSchema = z.enum(["closet", "electronics", "gear", "containers", "home", "bathroom"]);
 /** Apps whose items take a new line here. Bathroom lines come from buying in Inventory, with their units. */
-export const addableAppSchema = z.enum(["closet", "electronics", "gear", "home"]);
+export const addableAppSchema = z.enum(["closet", "electronics", "gear", "containers", "home"]);
 
 /** What every line of one order shares: where, which order, when. */
 export const orderHeaderSchema = z.object({

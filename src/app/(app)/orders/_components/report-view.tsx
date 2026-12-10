@@ -13,12 +13,11 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 
 import type { OrderApp } from "../_data/api";
 import { ordersQueryOptions } from "../_data/queries";
 import { lineDimensions } from "./line-filters";
-import { formatAmounts, lineTile, money } from "./lines";
+import { formatAmounts, lineTile, money, orderAppDef } from "./lines";
 import { Thumb } from "./marks";
 import { OrdersSkeleton } from "./orders-skeleton";
 import { PALETTE_CSS } from "./price-chart";
@@ -40,7 +39,7 @@ function ReportData() {
 	return <ReportView lines={useMemo(() => datedLines(orders), [orders])} />;
 }
 
-export const appName = (app: OrderApp) => getApp(app)?.name ?? app;
+export const appName = (app: OrderApp) => orderAppDef(app).name;
 
 /** The lines a report's filters keep. */
 export function filterLines(lines: readonly DatedLine[], params: ReportParams) {

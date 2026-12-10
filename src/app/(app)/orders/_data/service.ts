@@ -23,7 +23,13 @@ export async function addOrderLine(userId: string, input: AddLineInput) {
 		where: {
 			userId,
 			nature: "Consumable",
-			...{ closet: { clothingId: itemId }, electronics: { electronicId: itemId }, gear: { gearId: itemId }, home: { furnitureId: itemId } }[app],
+			...{
+				closet: { clothingId: itemId },
+				electronics: { electronicId: itemId },
+				gear: { gearId: itemId },
+				containers: { containerId: itemId },
+				home: { furnitureId: itemId },
+			}[app],
 		},
 		include: { variants: { orderBy: { order: "asc" }, take: 1, include: { units: { where: { state: "InStock" }, select: { placeId: true } } } } },
 	});
@@ -59,6 +65,11 @@ export async function addOrderLine(userId: string, input: AddLineInput) {
 			if (dated && !item.acquiredAt) await prisma.gear.update({ where: { id: item.id }, data: { acquiredAt: dated } });
 			return prisma.gearOrder.create({ data: { ...data, gearId: item.id } });
 		}
+		case "containers": {
+			const item = await prisma.container.findFirst({ where: { id: itemId, userId } });
+			if (!item) throw new ApiError(404, "Item not found");
+			return prisma.containerOrder.create({ data: { ...data, containerId: item.id } });
+		}
 		case "home": {
 			const item = await prisma.furniture.findFirst({ where: { id: itemId, userId } });
 			if (!item) throw new ApiError(404, "Item not found");
@@ -77,6 +88,8 @@ function lineTable(app: LineRef["app"], userId: string) {
 			return { table: prisma.electronicOrder, owned: { electronic: { userId } } };
 		case "gear":
 			return { table: prisma.gearOrder, owned: { gear: { userId } } };
+		case "containers":
+			return { table: prisma.containerOrder, owned: { container: { userId } } };
 		case "home":
 			return { table: prisma.furnitureOrder, owned: { furniture: { userId } } };
 		case "bathroom":
@@ -147,7 +160,9 @@ export async function editOrderHeader(userId: string, input: EditHeaderInput) {
 						? await tx.electronicOrder.updateMany({ where: { ...where, electronic: { userId } }, data: h })
 						: ref.app === "gear"
 							? await tx.gearOrder.updateMany({ where: { ...where, gear: { userId } }, data: h })
-							: await tx.furnitureOrder.updateMany({ where: { ...where, furniture: { userId } }, data: h });
+							: ref.app === "containers"
+								? await tx.containerOrder.updateMany({ where: { ...where, container: { userId } }, data: h })
+								: await tx.furnitureOrder.updateMany({ where: { ...where, furniture: { userId } }, data: h });
 			if (!result.count) throw new ApiError(404, "Line not found");
 		}
 	});

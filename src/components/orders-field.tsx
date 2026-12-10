@@ -79,7 +79,7 @@ export function ItemOrders({
 }: {
 	orders: readonly SavedOrder[];
 	/** The app the item is in, as the Orders app names it. */
-	app: "closet" | "electronics" | "gear" | "home";
+	app: "closet" | "electronics" | "gear" | "containers" | "home";
 	itemId: string;
 	/** What one of the pieces is called, for a multipack's count. */
 	unit?: CountWord;

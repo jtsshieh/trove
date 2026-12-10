@@ -12,20 +12,19 @@ import { Button } from "@/components/ui/button";
 import { FilterMenu, matchesFilters, type FilterDimension, type FilterState } from "@/components/filter-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 import { orderHref } from "@/lib/orders";
 import type { VolumeUnitKey } from "@/lib/units";
 
 import type { Order, OrderApp } from "../_data/api";
 import { ordersQueryOptions } from "../_data/queries";
-import { formatAmounts, formatDay, lineTile, lineVariant, orderTotals } from "./lines";
+import { formatAmounts, formatDay, lineTile, lineVariant, orderAppDef, orderTotals } from "./lines";
 import { RetailerMark, Thumb } from "./marks";
 import { NewOrderDialog } from "./new-order-dialog";
 import { OrderDialog } from "./order-dialog";
 import { OrderSummary } from "./order-summary";
 import { OrdersSkeleton } from "./orders-skeleton";
 
-const APP_ORDER: OrderApp[] = ["closet", "electronics", "gear", "home", "bathroom"];
+const APP_ORDER: OrderApp[] = ["closet", "electronics", "gear", "containers", "home", "bathroom"];
 const NO_DATE = "none";
 const THUMBS = 4;
 
@@ -112,7 +111,7 @@ function OrdersView({ orders }: { orders: Order[] }) {
 				key: "app",
 				label: "App",
 				icon: <LayoutGrid />,
-				options: APP_ORDER.filter((a) => apps.has(a)).map((value) => ({ value, label: getApp(value)!.name, count: apps.get(value) })),
+				options: APP_ORDER.filter((a) => apps.has(a)).map((value) => ({ value, label: orderAppDef(value).name, count: apps.get(value) })),
 			},
 		];
 	}, [orders]);

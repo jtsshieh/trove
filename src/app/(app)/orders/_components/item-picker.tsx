@@ -7,11 +7,10 @@ import { useMemo, useState } from "react";
 import { AppChip } from "@/components/app-chip";
 import { Button } from "@/components/ui/button";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 
 import type { OrderableItem } from "../_data/api";
 import { orderableItemsQueryOptions } from "../_data/queries";
-import { lineTile } from "./lines";
+import { lineTile, orderAppDef } from "./lines";
 import { Thumb } from "./marks";
 
 /** "closet:abc": an item's key across apps. */
@@ -45,7 +44,7 @@ export function ItemPicker({
 					const tile = lineTile(i, unit);
 					const name = tile.label ?? tile.title;
 					const sub = typeof tile.subtitle === "string" ? tile.subtitle : "";
-					return { i, tile, name, sub, haystack: `${name} ${sub} ${getApp(i.app)!.name}`.toLowerCase() };
+					return { i, tile, name, sub, haystack: `${name} ${sub} ${orderAppDef(i.app).name}`.toLowerCase() };
 				}),
 		[data, exclude, unit],
 	);
@@ -77,7 +76,7 @@ export function ItemPicker({
 				{isPending && <li className="text-meta text-muted-foreground px-2 py-3">Loading items…</li>}
 				{!isPending && shown.length === 0 && <li className="text-meta text-muted-foreground px-2 py-3">Nothing matches.</li>}
 				{shown.map(({ i, tile, name, sub }) => {
-					const app = getApp(i.app)!;
+					const app = orderAppDef(i.app);
 					return (
 						<li key={itemKey(i)}>
 							<button

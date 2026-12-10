@@ -4,15 +4,23 @@ import { tabHref, tabOfKind } from "@/app/(app)/home/kinds";
 import type { TileContent } from "@/components/tile";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
 import { clothingTileContent } from "@/lib/clothing-tile";
+import { getApp, type AppDef } from "@/lib/apps";
 import { electronicTileContent } from "@/lib/electronic-tile";
 import { furnitureTileContent } from "@/lib/furniture-tile";
 import { gearTileContent } from "@/lib/gear-tile";
+import { containerTileContent } from "@/lib/packing-gear-tile";
 import { electronicsHref, gearHref } from "@/lib/item-href";
 import { variantLabel } from "@/lib/generate-bathroom-name";
 import type { VolumeUnitKey } from "@/lib/units";
 import { linkedItemHref } from "@/lib/use-linked-item";
 
-import type { AppItem, OrderLine } from "../_data/api";
+import type { AppItem, OrderApp, OrderLine } from "../_data/api";
+
+/** The app an order line's item is in, for its chip and name: containers are Gear's, under their own name. */
+export function orderAppDef(app: OrderApp): AppDef {
+	if (app === "containers") return { ...getApp("gear")!, name: "Containers" };
+	return getApp(app)!;
+}
 
 /** An order line's item as its own app's tile; a bathroom line shows the size that was bought. */
 export function lineTile(line: AppItem, unit: VolumeUnitKey): TileContent {
@@ -23,6 +31,8 @@ export function lineTile(line: AppItem, unit: VolumeUnitKey): TileContent {
 			return electronicTileContent(line.item);
 		case "gear":
 			return gearTileContent(line.item);
+		case "containers":
+			return containerTileContent(line.item);
 		case "home":
 			return furnitureTileContent(line.item);
 		case "bathroom": {
@@ -48,6 +58,8 @@ export function itemHref(line: AppItem): Route {
 			return linkedItemHref(electronicsHref(line.item.kind), line.item.id);
 		case "gear":
 			return linkedItemHref(gearHref(line.item.kind), line.item.id);
+		case "containers":
+			return linkedItemHref("/gear/containers", line.item.id);
 		case "home":
 			return linkedItemHref(tabHref(tabOfKind(line.item.kind).slug), line.item.id);
 		case "bathroom":

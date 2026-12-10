@@ -3,12 +3,13 @@ import { api } from "@/lib/api/client";
 
 import type { AddLineInput, EditHeaderInput, EditLineInput, LineRef } from "./schemas";
 
-import type { bathroomProductInclude, clothingInclude, electronicInclude, furnitureInclude, gearInclude } from "./includes";
+import type { bathroomProductInclude, clothingInclude, containerInclude, electronicInclude, furnitureInclude, gearInclude } from "./includes";
 
 export type ClothingLineItem = Prisma.ClothingGetPayload<{ include: typeof clothingInclude }>;
 export type ElectronicLineItem = Prisma.ElectronicGetPayload<{ include: typeof electronicInclude }>;
 export type GearLineItem = Prisma.GearGetPayload<{ include: typeof gearInclude }>;
 export type FurnitureLineItem = Prisma.FurnitureGetPayload<{ include: typeof furnitureInclude }>;
+export type ContainerLineItem = Prisma.ContainerGetPayload<{ include: typeof containerInclude }>;
 export type BathroomLineProduct = Prisma.BathroomProductGetPayload<{ include: typeof bathroomProductInclude }>;
 /** A bathroom line is a batch of one size; the product comes with it. */
 export type BathroomLineVariant = ItemVariant & { product: BathroomLineProduct & { nature: ItemNature } };
@@ -16,13 +17,14 @@ export type BathroomLineVariant = ItemVariant & { product: BathroomLineProduct &
 export type BathroomGapProduct = BathroomLineProduct & { nature: ItemNature; variants: ItemVariant[] };
 
 /** The apps that keep orders. */
-export type OrderApp = "closet" | "electronics" | "gear" | "home" | "bathroom";
+export type OrderApp = "closet" | "electronics" | "gear" | "containers" | "home" | "bathroom";
 
 /** An item, tagged with the app that keeps it. */
 export type AppItem =
 	| { app: "closet"; item: ClothingLineItem }
 	| { app: "electronics"; item: ElectronicLineItem }
 	| { app: "gear"; item: GearLineItem }
+	| { app: "containers"; item: ContainerLineItem }
 	| { app: "home"; item: FurnitureLineItem }
 	| { app: "bathroom"; item: BathroomLineVariant };
 
@@ -57,10 +59,11 @@ export interface OrderGaps {
 	closet: ClothingLineItem[];
 	electronics: ElectronicLineItem[];
 	gear: GearLineItem[];
+	containers: ContainerLineItem[];
 	home: FurnitureLineItem[];
 	bathroom: BathroomGapProduct[];
 	/** Apps that keep no orders, so can't have gaps: how many items each holds. */
-	untracked: { luggage: number; containers: number; documents: number };
+	untracked: { luggage: number; documents: number };
 }
 
 /** An item a line can be added for: Bathroom's come from buying in Inventory. */

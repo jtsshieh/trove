@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
 import { GoesWithField } from "@/components/goes-with-field";
+import { ItemOrders } from "@/components/orders-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
@@ -17,6 +18,7 @@ import { BrandLineFields, ColorField } from "../_components/brand-fields";
 import { useCreateContainer, useDeleteContainer, useEditContainer } from "./_data/mutations";
 import { createContainerSchema, editContainerSchema } from "./_data/schemas";
 import type { ItemImageInput, ContainerWithImages } from "@/lib/item-images";
+import type { ContainerWithOrders } from "./_data/api";
 
 export function CreateContainerDialog() {
 	const [open, setOpen] = useState(false);
@@ -92,7 +94,7 @@ export function EditContainerDialog({
 	open,
 	onOpenChange,
 }: {
-	container: ContainerWithImages | null;
+	container: ContainerWithOrders | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
@@ -149,6 +151,7 @@ export function EditContainerDialog({
 						</DialogHeader>
 						<ContainerBody form={form} disabled={isPending} editing />
 						{container && <GoesWithField recordId={container.id} />}
+						{container && <ItemOrders orders={container.orders} app="containers" itemId={container.id} />}
 						<DialogFooter className="sm:justify-between">
 							{container && <DeleteContainerDialog container={container} onDeleted={() => onOpenChange(false)} />}
 							<Button type="submit" loading={isPending}>

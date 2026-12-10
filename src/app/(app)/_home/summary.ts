@@ -91,6 +91,7 @@ async function getOrderCounts(userId: string) {
 		prisma.clothingOrder.findMany({ where: { clothing: { userId } }, select }),
 		prisma.electronicOrder.findMany({ where: { electronic: { userId } }, select }),
 		prisma.gearOrder.findMany({ where: { gear: { userId } }, select }),
+		prisma.containerOrder.findMany({ where: { container: { userId } }, select }),
 		prisma.furnitureOrder.findMany({ where: { furniture: { userId } }, select }),
 		prisma.itemBatch
 			.findMany({ where: { userId, ...purchasedBatch }, select: { ...fields, acquiredAt: true } })

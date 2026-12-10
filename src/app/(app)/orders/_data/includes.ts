@@ -8,6 +8,7 @@ export const clothingInclude = { ...itemImagesInclude, ...logo } as const satisf
 export const electronicInclude = { ...itemImagesInclude, ...logo } as const satisfies Prisma.ElectronicInclude;
 export const gearInclude = itemImagesInclude satisfies Prisma.GearInclude;
 export const furnitureInclude = itemImagesInclude satisfies Prisma.FurnitureInclude;
+export const containerInclude = itemImagesInclude satisfies Prisma.ContainerInclude;
 export const bathroomProductInclude = { ...itemImagesInclude, ...logo } as const satisfies Prisma.BathroomProductInclude;
 
 /** A batch is a purchase only when it names where it came from; the rest are stock added by hand. */

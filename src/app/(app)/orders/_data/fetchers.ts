@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db.server";
 import { orderKey } from "@/lib/orders";
 
 import type { Order, OrderableItem, OrderGaps, OrderLine } from "./api";
-import { bathroomProductInclude, clothingInclude, electronicInclude, furnitureInclude, gearInclude, purchasedBatch } from "./includes";
+import { bathroomProductInclude, clothingInclude, containerInclude, electronicInclude, furnitureInclude, gearInclude, purchasedBatch } from "./includes";
 
 /**
  * Every order line across the apps, grouped into orders, newest first. Lines
@@ -17,10 +17,11 @@ import { bathroomProductInclude, clothingInclude, electronicInclude, furnitureIn
  */
 export const getOrders = cache(async (): Promise<Order[]> => {
 	const { id: userId } = await getCurrentUserSafe();
-	const [clothing, electronics, gear, furniture, batches, brands] = await Promise.all([
+	const [clothing, electronics, gear, containers, furniture, batches, brands] = await Promise.all([
 		prisma.clothingOrder.findMany({ where: { clothing: { userId } }, include: { clothing: { include: clothingInclude } } }),
 		prisma.electronicOrder.findMany({ where: { electronic: { userId } }, include: { electronic: { include: electronicInclude } } }),
 		prisma.gearOrder.findMany({ where: { gear: { userId } }, include: { gear: { include: gearInclude } } }),
+		prisma.containerOrder.findMany({ where: { container: { userId } }, include: { container: { include: containerInclude } } }),
 		prisma.furnitureOrder.findMany({ where: { furniture: { userId } }, include: { furniture: { include: furnitureInclude } } }),
 		// A supply's purchases are its batches, in whichever app keeps it.
 		prisma.itemBatch.findMany({
@@ -47,6 +48,7 @@ export const getOrders = cache(async (): Promise<Order[]> => {
 		...clothing.map(({ clothing: item, clothingId: _, ...o }) => ({ ...o, app: "closet" as const, item })),
 		...electronics.map(({ electronic: item, electronicId: _, ...o }) => ({ ...o, packSize: 1, app: "electronics" as const, item })),
 		...gear.map(({ gear: item, gearId: _, ...o }) => ({ ...o, packSize: 1, app: "gear" as const, item })),
+		...containers.map(({ container: item, containerId: _, ...o }) => ({ ...o, packSize: 1, app: "containers" as const, item })),
 		...furniture.map(({ furniture: item, furnitureId: _, ...o }) => ({ ...o, packSize: 1, app: "home" as const, item })),
 		...batches.flatMap((b): OrderLine[] => {
 			const line = {
@@ -126,10 +128,11 @@ export const getOrderGaps = cache(async (): Promise<OrderGaps> => {
 	} satisfies Prisma.ItemWhereInput;
 	const { id: userId } = await getCurrentUserSafe();
 	const owned = { userId, archivedAt: null };
-	const [closet, electronics, gear, home, bathroom, luggage, containers, documents] = await Promise.all([
+	const [closet, electronics, gear, containers, home, bathroom, luggage, documents] = await Promise.all([
 		prisma.clothing.findMany({ where: { ...owned, orders: { none: {} } }, include: clothingInclude, orderBy: { order: "asc" } }),
 		prisma.electronic.findMany({ where: { ...owned, orders: { none: {} }, item: unbought }, include: electronicInclude, orderBy: { order: "asc" } }),
 		prisma.gear.findMany({ where: { ...owned, orders: { none: {} }, item: unbought }, include: gearInclude, orderBy: { order: "asc" } }),
+		prisma.container.findMany({ where: { ...owned, orders: { none: {} } }, include: containerInclude, orderBy: { order: "asc" } }),
 		prisma.furniture.findMany({ where: { ...owned, orders: { none: {} }, item: unbought }, include: furnitureInclude, orderBy: { order: "asc" } }),
 		prisma.bathroomProduct
 			.findMany({
@@ -139,26 +142,27 @@ export const getOrderGaps = cache(async (): Promise<OrderGaps> => {
 			})
 			.then((products) => products.map(({ item, ...product }) => ({ ...product, nature: item!.nature, variants: item!.variants }))),
 		prisma.luggage.count({ where: owned }),
-		prisma.container.count({ where: owned }),
 		prisma.document.count({ where: owned }),
 	]);
-	return { closet, electronics, gear, home, bathroom, untracked: { luggage, containers, documents } };
+	return { closet, electronics, gear, containers, home, bathroom, untracked: { luggage, documents } };
 });
 
 /** Everything an order line can be added for: owned items in the apps that keep orders, in each app's order. */
 export const getOrderableItems = cache(async (): Promise<OrderableItem[]> => {
 	const { id: userId } = await getCurrentUserSafe();
 	const owned = { userId, archivedAt: null };
-	const [closet, electronics, gear, home] = await Promise.all([
+	const [closet, electronics, gear, containers, home] = await Promise.all([
 		prisma.clothing.findMany({ where: owned, include: clothingInclude, orderBy: { order: "asc" } }),
 		prisma.electronic.findMany({ where: owned, include: electronicInclude, orderBy: { order: "asc" } }),
 		prisma.gear.findMany({ where: owned, include: gearInclude, orderBy: { order: "asc" } }),
+		prisma.container.findMany({ where: owned, include: containerInclude, orderBy: { order: "asc" } }),
 		prisma.furniture.findMany({ where: owned, include: furnitureInclude, orderBy: { order: "asc" } }),
 	]);
 	return [
 		...closet.map((item) => ({ app: "closet" as const, item })),
 		...electronics.map((item) => ({ app: "electronics" as const, item })),
 		...gear.map((item) => ({ app: "gear" as const, item })),
+		...containers.map((item) => ({ app: "containers" as const, item })),
 		...home.map((item) => ({ app: "home" as const, item })),
 	];
 });

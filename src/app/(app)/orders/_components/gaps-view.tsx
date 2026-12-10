@@ -13,12 +13,11 @@ import { TileStyleToggle } from "@/components/tile-style";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 import { bathroomTileContent } from "@/lib/bathroom-tile";
 
 import type { AppItem, OrderApp, OrderGaps } from "../_data/api";
 import { orderGapsQueryOptions } from "../_data/queries";
-import { itemHref, lineTile } from "./lines";
+import { itemHref, lineTile, orderAppDef } from "./lines";
 
 export function GapsContent() {
 	return (
@@ -47,11 +46,12 @@ function GapsView({ gaps }: { gaps: OrderGaps }) {
 		["closet", entries(gaps.closet.map((item) => ({ app: "closet", item })))],
 		["electronics", entries(gaps.electronics.map((item) => ({ app: "electronics", item })))],
 		["gear", entries(gaps.gear.map((item) => ({ app: "gear", item })))],
+		["containers", entries(gaps.containers.map((item) => ({ app: "containers", item })))],
 		["home", entries(gaps.home.map((item) => ({ app: "home", item })))],
 		["bathroom", gaps.bathroom.map((p) => ({ id: p.id, content: bathroomTileContent(p, p.sizeUnit ?? unit), href: "/bathroom" as Route }))],
 	];
 	const total = sections.reduce((n, [, items]) => n + items.length, 0);
-	const { luggage, containers, documents } = gaps.untracked;
+	const { luggage, documents } = gaps.untracked;
 
 	return (
 		<div className="flex flex-col gap-8">
@@ -64,7 +64,7 @@ function GapsView({ gaps }: { gaps: OrderGaps }) {
 			</p>
 			{total === 0 && <EmptyState icon={<CircleCheck />} title="Every item has an order" />}
 			{sections.map(([appId, items]) => {
-				const app = getApp(appId)!;
+				const app = orderAppDef(appId);
 				return (
 					<section key={appId} aria-labelledby={`gaps-${appId}`} data-testid={`gaps-${appId}`}>
 						<h2 id={`gaps-${appId}`} className="text-heading mb-2.5 flex items-center gap-2 px-1">
@@ -94,7 +94,7 @@ function GapsView({ gaps }: { gaps: OrderGaps }) {
 				);
 			})}
 			<p className="text-meta text-muted-foreground">
-				Luggage ({luggage}), packing containers ({containers}) and documents ({documents}) keep no orders, so they aren't checked.
+				Luggage ({luggage}) and documents ({documents}) keep no orders, so they aren't checked.
 			</p>
 		</div>
 	);

@@ -22,6 +22,8 @@ model Container {
 
   quantity Int @default(1)
 
+  orders ContainerOrder[]
+
   images ItemImage[] // ordered photos; the first is the primary
 
   // Set once the user no longer has it (sold, given away, lost): kept for the
@@ -91,4 +93,25 @@ enum BottleHolds {
   Liquid
   Gel
   Cream
+}
+
+// One order a container's units came from. Mirrors GearOrder.
+model ContainerOrder {
+  id String @id @default(cuid())
+
+  containerId String    @map("container_id")
+  container   Container @relation(fields: [containerId], references: [id], onDelete: Cascade)
+
+  retailer       String
+  orderNumber    String?   @map("order_number")
+  orderedAt      DateTime? @map("ordered_at")
+  quantity       Int       @default(1)
+  // What one unit cost, in cents of `currency`, after discounts.
+  unitPriceCents Int?      @map("unit_price_cents")
+  // The same unit's price before any sale or discount, when the receipt shows it.
+  listPriceCents Int?      @map("list_price_cents")
+  currency       String    @default("USD")
+
+  @@index([containerId])
+  @@map("container_orders")
 }

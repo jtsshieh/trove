@@ -153,3 +153,49 @@ test("an over-limit carry-on liquid is decanted in one tap, and checking out tak
 	await page.goto("/inventory/history");
 	await expect(page.getByTestId("history-line").filter({ hasText: "Travel Bottle" }).first()).toContainText("Checked in");
 });
+
+test("a set of travel bottles keeps the order it came from, in Orders and on the bottle", async ({ page }) => {
+	const post = async <T>(path: string, body: unknown): Promise<T> => {
+		const res = await page.request.post(path, { data: { json: body } });
+		expect(res.ok()).toBe(true);
+		return (await res.json()).json;
+	};
+	const get = async <T>(path: string): Promise<T> => (await (await page.request.get(path)).json()).json;
+
+	const bottle = await post<{ id: string }>("/api/containers", {
+		name: "Squeeze Bottle 90 mL",
+		brand: "Gemice",
+		type: "Bottle",
+		capacityMl: 90,
+		style: "Squeeze",
+		holds: "Cream",
+		quantity: 2,
+	});
+	// No order yet: Gaps lists it under Containers.
+	const gapIds = async () => (await get<{ containers: { id: string }[] }>("/api/orders/gaps")).containers.map((c) => c.id);
+	expect(await gapIds()).toContain(bottle.id);
+
+	await post("/api/orders/lines", {
+		app: "containers",
+		itemId: bottle.id,
+		retailer: "Amazon",
+		orderNumber: "114-0000000-0000001",
+		quantity: 1,
+		unitPriceCents: 1399,
+	});
+	const orders = await get<{ orderNumber: string | null; lines: { app: string; item: { id: string } }[] }[]>("/api/orders");
+	expect(orders.find((o) => o.orderNumber === "114-0000000-0000001")?.lines).toEqual([
+		expect.objectContaining({ app: "containers", item: expect.objectContaining({ id: bottle.id }) }),
+	]);
+	expect(await gapIds()).not.toContain(bottle.id);
+
+	// The bottle's editor lists it, linked to the order, which names the line's app
+	// and opens the bottle.
+	await page.goto(`/gear/containers?item=${bottle.id}`);
+	const orderList = page.getByRole("dialog").getByTestId("item-orders");
+	await expect(orderList).toContainText("Amazon");
+	await expect(orderList).toContainText("$13.99");
+	await orderList.getByRole("link", { name: /Amazon order/ }).click();
+	await expect(page).toHaveURL(/\/orders\?order=/);
+	await expect(page.getByRole("dialog").getByRole("link", { name: /Squeeze Bottle 90 mL, open in Containers/ })).toBeVisible();
+});

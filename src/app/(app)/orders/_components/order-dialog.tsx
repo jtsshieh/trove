@@ -14,13 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { getApp } from "@/lib/apps";
 import { orderKey } from "@/lib/orders";
 
 import type { Order, OrderLine } from "../_data/api";
 import { useAddOrderLine, useEditOrderHeader, useEditOrderLine, useRemoveOrderLine } from "../_data/mutations";
 import { ItemPicker } from "./item-picker";
-import { formatAmounts, formatDay, itemHref, lineTile, lineVariant, money, orderTotals } from "./lines";
+import { formatAmounts, formatDay, itemHref, lineTile, lineVariant, money, orderAppDef, orderTotals } from "./lines";
 import { RetailerMark, Thumb } from "./marks";
 import { StoreFields } from "./store-field";
 
@@ -183,7 +182,7 @@ function OrderLineRow({ line }: { line: OrderLine }) {
 	const [editing, setEditing] = useState(false);
 	const tile = lineTile(line, unit);
 	const variant = lineVariant(line, unit);
-	const app = getApp(line.app)!;
+	const app = orderAppDef(line.app);
 	const off = percentOff(line);
 	const name = tile.label ?? tile.title;
 	return (

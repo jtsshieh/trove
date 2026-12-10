@@ -122,7 +122,8 @@ function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; inde
 					data-dragging={isDragging || undefined}
 					style={{ animationDelay: `${Math.min(index, 18) * 14}ms` }}
 					className={cn(
-						"raised animate-rise relative flex min-h-16 min-w-0 cursor-grab items-center gap-2.5 rounded-xl py-2 pr-1.5 pl-1",
+						// A container: the row lays out by its own width, not the window's, as the board's panes squeeze it.
+						"raised animate-rise @container relative min-w-0 cursor-grab rounded-xl",
 						// As variants, so they win over `raised`'s own shadow and fill.
 						"data-selected:bg-accent data-selected:bg-none data-selected:shadow-[var(--shadow-raised),0_0_0_1.5px_var(--brand)]",
 						"data-dragging:z-50 data-dragging:cursor-grabbing data-dragging:shadow-[var(--shadow-card-hover)]",
@@ -133,21 +134,30 @@ function RowShell({ row, index, pick, children, counts }: { row: SupplyRow; inde
 							{pick.dragCount}
 						</span>
 					)}
-					{/* The box stays a click: pressing it never starts a drag. */}
-					<span className="grid size-9 shrink-0 place-items-center" onPointerDown={(e) => e.stopPropagation()}>
-						<Checkbox checked={pick.selected} onCheckedChange={pick.onToggle} aria-label={`Select ${[title, detail].filter(Boolean).join(" · ")}`} />
-					</span>
-					<Thumb content={content} />
-					{/* Three lines: what it is, which one (same-named supplies tell apart here), and how many. */}
-					<span className="flex min-w-0 flex-1 flex-col">
-						<span className="text-label truncate font-semibold" title={content.label}>
-							{title}
+					{/* Narrow, the spot tag drops under the lines so the name keeps its room. */}
+					<div
+						className={cn(
+							"grid min-h-16 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 py-2 pr-1.5 pl-1",
+							"[grid-template-areas:'check_thumb_text_actions'_'check_thumb_spot_actions']",
+							"@xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] @xl:[grid-template-areas:'check_thumb_text_spot_actions']",
+						)}
+					>
+						{/* The box stays a click: pressing it never starts a drag. */}
+						<span className="grid size-9 place-items-center [grid-area:check]" onPointerDown={(e) => e.stopPropagation()}>
+							<Checkbox checked={pick.selected} onCheckedChange={pick.onToggle} aria-label={`Select ${[title, detail].filter(Boolean).join(" · ")}`} />
 						</span>
-						{detail && <span className="text-meta text-muted-foreground truncate">{detail}</span>}
-						<span className="text-meta text-foreground/75 truncate tabular-nums">{counts}</span>
-					</span>
-					<SpotTag spots={row.spots} />
-					<span className="flex shrink-0 items-center gap-1">{children}</span>
+						<Thumb content={content} className="[grid-area:thumb]" />
+						{/* Three lines: what it is, which one (same-named supplies tell apart here), and how many. */}
+						<span className="flex min-w-0 flex-col [grid-area:text]">
+							<span className="text-label truncate font-semibold" title={content.label}>
+								{title}
+							</span>
+							{detail && <span className="text-meta text-muted-foreground truncate">{detail}</span>}
+							<span className="text-meta text-foreground/75 truncate tabular-nums">{counts}</span>
+						</span>
+						<SpotTag spots={row.spots} className="mt-1 justify-self-start [grid-area:spot] @xl:mt-0" />
+						<span className="flex items-center gap-1 [grid-area:actions]">{children}</span>
+					</div>
 				</div>
 			)}
 		</DragSource>
@@ -410,35 +420,14 @@ function ConsumableRow({
 	return (
 		<>
 			<RowShell row={row} index={index} pick={pick} counts={counts}>
-				{secondary && (
-					<Button size="sm" variant="outline" className="max-sm:hidden" loading={ACTIONS[secondary].pending} disabled={busy} onClick={ACTIONS[secondary].run}>
-						<SecondaryIcon icon={ACTIONS[secondary].icon} pending={ACTIONS[secondary].pending} />
-						{ACTIONS[secondary].label}
-					</Button>
-				)}
-				{primary && (
-					// Starting one is a setup step, quieter than the everyday Finished and Refill.
-					<Button
-						size="sm"
-						variant={primary === "start" ? "ghost" : "outline"}
-						loading={ACTIONS[primary].pending}
-						disabled={busy}
-						onClick={ACTIONS[primary].run}
-					>
-						<SecondaryIcon icon={ACTIONS[primary].icon} pending={ACTIONS[primary].pending} />
-						{ACTIONS[primary].label}
-					</Button>
-				)}
+				{secondary && <RowAction {...ACTIONS[secondary]} variant="outline" disabled={busy} />}
+				{/* Starting one is a setup step, quieter than the everyday Finished and Refill. */}
+				{primary && <RowAction {...ACTIONS[primary]} variant={primary === "start" ? "ghost" : "outline"} disabled={busy} />}
 				<DropdownMenu>
-					<DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`More for ${title}`} />}>
+					<DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className={NARROW_ICON} aria-label={`More for ${title}`} />}>
 						<Ellipsis />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="min-w-52">
-						{secondary && (
-							<DropdownMenuItem className="sm:hidden" onClick={ACTIONS[secondary].run} disabled={busy}>
-								<CircleCheck /> Finished
-							</DropdownMenuItem>
-						)}
 						{placed && !isRefill && row.inUse > 0 && row.stored > 0 && (
 							<DropdownMenuItem onClick={startOne} disabled={busy}>
 								<Plus /> Start another
@@ -501,9 +490,44 @@ function ConsumableRow({
 	);
 }
 
-/** An action's icon, which steps aside while its button shows the spinner. */
-function SecondaryIcon({ icon: Icon, pending }: { icon: typeof Play; pending: boolean }) {
-	return pending ? null : <Icon />;
+/** A narrow row's actions are icons, 32px square so they stay easy to hit. */
+const NARROW_ICON = "@max-md:size-8";
+
+/**
+ * One of a row's steps. Wide, its icon and label; narrow (under 28rem), the icon
+ * alone, its label kept as its name and tooltip, so the row's name keeps its room.
+ */
+function RowAction({
+	label,
+	icon: Icon,
+	run,
+	pending,
+	variant,
+	disabled,
+}: {
+	label: string;
+	icon: typeof Play;
+	run: () => void;
+	pending: boolean;
+	variant: "outline" | "ghost";
+	disabled: boolean;
+}) {
+	return (
+		<Button
+			size="sm"
+			variant={variant}
+			className={cn(NARROW_ICON, "@max-md:px-0")}
+			aria-label={label}
+			title={label}
+			loading={pending}
+			disabled={disabled}
+			onClick={run}
+		>
+			{/* The icon steps aside while the button shows the spinner. */}
+			{!pending && <Icon />}
+			<span className="@max-md:sr-only">{label}</span>
+		</Button>
+	);
 }
 
 /** Where a row's stored units go, and how many; the one in use stays. */
@@ -558,8 +582,14 @@ function MoveStoredForm({ row, name, onDone }: { row: SupplyRow; name: string; o
 function TowelRow({ row, index, pick }: { row: SupplyRow; index: number; pick: Selection }) {
 	return (
 		<RowShell row={row} index={index} pick={pick} counts={<Counts inUse={row.inUse} rest={[`${row.stored} clean`, row.away > 0 && `${row.away} to wash`]} />}>
-			<Link href="/inventory/laundry" className={buttonVariants({ size: "sm", variant: "ghost" })}>
-				<WashingMachine /> Laundry
+			<Link
+				href="/inventory/laundry"
+				aria-label="Laundry"
+				title="Laundry"
+				className={buttonVariants({ size: "sm", variant: "ghost", className: cn(NARROW_ICON, "@max-md:px-0") })}
+			>
+				<WashingMachine />
+				<span className="@max-md:sr-only">Laundry</span>
 			</Link>
 		</RowShell>
 	);

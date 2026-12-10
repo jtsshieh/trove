@@ -10,6 +10,8 @@ import { createPrismaClient } from "../src/lib/sqlite";
 import {
 	BathroomCategory,
 	BathroomForm,
+	BottleHolds,
+	BottleStyle,
 	ItemNature,
 	UnitState,
 	ClothingCategory,
@@ -112,14 +114,20 @@ export async function runSeed() {
 			}))
 		);
 	}
-	async function ensureContainer(name: string, type: ContainerType, order: string, quantity = 1) {
+	async function ensureContainer(
+		name: string,
+		type: ContainerType,
+		order: string,
+		quantity = 1,
+		bottle?: { capacityMl: number; style: BottleStyle; holds: BottleHolds },
+	) {
 		const found = await prisma.container.findFirst({
 			where: { userId: user.id, name },
 		});
 		return (
 			found ??
 			(await prisma.container.create({
-				data: { name, type, order, quantity, userId: user.id },
+				data: { name, type, order, quantity, ...bottle, userId: user.id },
 			}))
 		);
 	}
@@ -176,6 +184,12 @@ export async function runSeed() {
 	await ensureContainer("Toiletry Pouch", ContainerType.Essentials, (cr = cr.genNext()).toString());
 	// Packing Cube owns 3 so the trip can hold multiple Packing Cubes (quantity flow).
 	await ensureContainer("Packing Cube", ContainerType.Clothes, (cr = cr.genNext()).toString(), 3);
+	// A travel bottle a liquid can be decanted into on a trip (it's placed at Home below).
+	await ensureContainer("Travel Bottle", ContainerType.Bottle, (cr = cr.genNext()).toString(), 1, {
+		capacityMl: 89,
+		style: BottleStyle.Squeeze,
+		holds: BottleHolds.Cream,
+	});
 
 	// ——— Bathroom catalog ———
 	// Each catalog kind owns a per-user lexorank scope so its app grid renders in a

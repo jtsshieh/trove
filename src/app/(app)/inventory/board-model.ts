@@ -1,5 +1,6 @@
 import type { Holding, Place } from "@/generated/prisma/client";
 import { HoldingState, UnitState } from "@/generated/prisma/enums";
+import { anchorOf } from "@/lib/domains/places/anchor";
 import type { TransitionInput } from "@/lib/domains/places/holding-schemas";
 import type { BoardEntry } from "@/lib/places-board";
 import type { BathroomProductWithVariants, BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
@@ -209,11 +210,19 @@ export interface Counts {
 	total: number;
 }
 
-export function countBoard(entries: BoardEntry[], paths: PlacePath[]): Counts {
+/** How much each place holds. Attached things count where their host is. */
+export function countBoard(entries: BoardEntry[], paths: PlacePath[], attached: BoardEntry[] = []): Counts {
 	const at = new Map(paths.map((p) => [p.id, { units: 0 }]));
 	const chainOf = new Map(paths.map((p) => [p.id, p.chain]));
 	let unplaced = 0;
 	let total = 0;
+	for (const part of attached) {
+		total += part.total;
+		const host = entries.find((e) => e.id === part.attachedToId);
+		const where = host ? anchorOf(host.holdings) : null;
+		if (!where || where.state === HoldingState.Out) continue;
+		for (const id of chainOf.get(where.placeId) ?? []) at.get(id)!.units += part.total;
+	}
 	for (const entry of entries) {
 		unplaced += entry.unsorted;
 		total += entry.total;

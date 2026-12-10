@@ -41,7 +41,8 @@ export type ZoneKind =
 	| "electronicKind" // electronics list grouped by kind   owner = ElectronicKind
 	| "gearKind" // gear list grouped by kind               owner = GearKind
 	| "furnitureKind" // furniture list grouped by kind     owner = FurnitureKind
-	| "place"; // a place in the Places rail (drop target)  owner = placeId
+	| "place" // a place in the Places rail (drop target)  owner = placeId
+	| "itemRow"; // an item's row on the Places board: attach to it  owner = itemId
 
 export interface Zone {
 	kind: ZoneKind;

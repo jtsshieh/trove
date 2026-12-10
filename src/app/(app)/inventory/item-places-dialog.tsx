@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRightLeft, CircleCheck, LogIn, LogOut, PackagePlus, SearchX } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRightLeft, CircleCheck, LogIn, LogOut, PackagePlus, Paperclip, SearchX, Unlink } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,14 @@ import type { Holding, Place } from "@/generated/prisma/client";
 import { HoldingState } from "@/generated/prisma/enums";
 import type { TransitionAction } from "@/lib/domains/places/holding-schemas";
 import { useVolumeUnit } from "@/components/volume-unit";
-import { useItemHistory, useTransition, type BoardEntry } from "@/lib/places-board";
+import { ItemPickerDialog, pickOptions } from "@/components/item-picker";
+import { anchorOf } from "@/lib/domains/places/anchor";
+import { linksQueryOptions, useAttach, useTakeOff } from "@/lib/links";
+import { boardQueryOptions, useItemHistory, useTransition, type BoardEntry } from "@/lib/places-board";
 import { cn } from "@/lib/utils";
 
 import { entryTile } from "./entry-tile";
+import { LinkDialogs, type LinkDialog } from "./link-dialogs";
 import { eventText } from "./history/history-list";
 import { placePaths, type PlacePath } from "@/lib/place-paths";
 
@@ -43,6 +48,22 @@ export function ItemPlacesDialog({
 	const paths = useMemo(() => placePaths(places), [places]);
 	const pathOf = (id: string | null) => paths.find((p) => p.id === id)?.path ?? "A deleted place";
 	const tile = entry ? entryTile(entry) : null;
+	// What's attached to it, or what it's attached to: from the board, kept fresh.
+	const { data: board } = useQuery(boardQueryOptions);
+	const { data: links } = useQuery(linksQueryOptions);
+	const [linkDialog, setLinkDialog] = useState<LinkDialog | null>(null);
+	const [picking, setPicking] = useState(false);
+	const attach = useAttach();
+	const takeOff = useTakeOff();
+	const entries = board?.entries ?? [];
+	const live = entry ? ([...entries, ...(board?.attached ?? [])].find((e) => e.id === entry.id) ?? entry) : null;
+	const host = live?.attachedToId ? (entries.find((e) => e.id === live.attachedToId) ?? null) : null;
+	const parts = live ? (board?.attached ?? []).filter((a) => a.attachedToId === live.id) : [];
+	const units = live ? (links?.units ?? []).filter((u) => u.hostId === live.id) : [];
+	const nameOfItem = (id: string) => {
+		const item = links?.items.find((i) => i.id === id);
+		return item ? entryTile(item).title : "A supply";
+	};
 
 	return (
 		<Dialog
@@ -58,12 +79,30 @@ export function ItemPlacesDialog({
 					{entry && entry.total > 1 && <DialogDescription>{entry.total} in all</DialogDescription>}
 				</DialogHeader>
 
-				{entry && (
+				{live?.attachedToId && (
+					<div className="raised flex flex-col gap-2 rounded-xl p-3" data-testid="attached-to">
+						<div className="min-w-0">
+							<p className="text-label truncate font-semibold">On {host ? entryTile(host).title : "something no longer kept"}</p>
+							<p className="text-meta text-muted-foreground truncate">
+								{(() => {
+									const at = host ? anchorOf(host.holdings) : null;
+									return at ? (at.state === HoldingState.Out ? `Out with ${at.outTo}` : `At ${pathOf(at.placeId)}`) : "Not placed";
+								})()}{" "}
+								· goes wherever it goes
+							</p>
+						</div>
+						<Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLinkDialog({ kind: "detach", item: live, host })}>
+							<Unlink /> Detach…
+						</Button>
+					</div>
+				)}
+
+				{live && !live.attachedToId && (
 					<div className="flex flex-col gap-2" data-testid="item-holdings">
-						{entry.holdings.map((holding) => (
+						{live.holdings.map((holding) => (
 							<HoldingRow
 								key={holding.id}
-								entry={entry}
+								entry={live}
 								holding={holding}
 								where={pathOf(holding.placeId)}
 								pending={pending?.holding?.id === holding.id ? pending.action : null}
@@ -72,9 +111,9 @@ export function ItemPlacesDialog({
 								onDone={() => setPending(null)}
 							/>
 						))}
-						{entry.unsorted > 0 && (
+						{live.unsorted > 0 && (
 							<HoldingRow
-								entry={entry}
+								entry={live}
 								holding={null}
 								where="Not placed yet"
 								pending={pending && !pending.holding && pending.action !== "found" ? pending.action : null}
@@ -83,13 +122,13 @@ export function ItemPlacesDialog({
 								onDone={() => setPending(null)}
 							/>
 						)}
-						{entry.holdings.length === 0 && entry.unsorted === 0 && (
+						{live.holdings.length === 0 && live.unsorted === 0 && (
 							<p className="text-meta text-muted-foreground rounded-xl border border-dashed px-3 py-4 text-center">
 								None on hand. They were all used up or went missing.
 							</p>
 						)}
 						{pending?.action === "found" ? (
-							<ActionForm entry={entry} holding={null} action="found" paths={paths} onDone={() => setPending(null)} />
+							<ActionForm entry={live} holding={null} action="found" paths={paths} onDone={() => setPending(null)} />
 						) : (
 							<Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setPending({ action: "found", holding: null })}>
 								<PackagePlus /> Found more
@@ -97,6 +136,69 @@ export function ItemPlacesDialog({
 						)}
 					</div>
 				)}
+
+				{live && !live.attachedToId && (
+					<section aria-labelledby="item-attached" className="flex flex-col gap-2 border-t pt-4" data-testid="item-attached">
+						<h3 id="item-attached" className="text-label">
+							Attached
+						</h3>
+						{parts.length + units.length > 0 ? (
+							<ul className="flex flex-col gap-1">
+								{parts.map((part) => (
+									<li key={part.id} className="flex items-center justify-between gap-2">
+										<span className="text-meta min-w-0 truncate">
+											{entryTile(part).title}
+											{part.total > 1 && <span className="text-muted-foreground"> ×{part.total}</span>}
+										</span>
+										<Button type="button" size="xs" variant="ghost" onClick={() => setLinkDialog({ kind: "detach", item: part, host: live })}>
+											<Unlink /> Detach
+										</Button>
+									</li>
+								))}
+								{units.map((unit) => (
+									<li key={unit.id} className="flex items-center justify-between gap-2">
+										<span className="text-meta min-w-0 truncate">
+											{nameOfItem(unit.itemId)}
+											{unit.openedAt && <span className="text-muted-foreground"> · on since {dateFormat.format(unit.openedAt)}</span>}
+										</span>
+										<Button type="button" size="xs" variant="ghost" onClick={() => takeOff.mutate(unit.id)}>
+											<Unlink /> Take off
+										</Button>
+									</li>
+								))}
+							</ul>
+						) : (
+							<p className="text-meta text-muted-foreground">Nothing is attached. Drag a row onto this one on the Board, or attach it here.</p>
+						)}
+						<div className="flex flex-wrap gap-1.5">
+							<Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
+								<Paperclip /> Attach something…
+							</Button>
+							{parts.length + units.length === 0 && (
+								<Button type="button" size="sm" variant="ghost" onClick={() => setLinkDialog({ kind: "attachPick", items: [live] })}>
+									Attach it to…
+								</Button>
+							)}
+						</div>
+					</section>
+				)}
+				<ItemPickerDialog
+					open={picking}
+					onOpenChange={setPicking}
+					title={`Attach to ${tile?.title ?? "it"}`}
+					description="It goes wherever this goes, and leaves the board as its own row."
+					options={pickOptions(
+						(links?.items ?? []).filter(
+							(i) => i.id !== live?.id && entries.some((e) => e.id === i.id && !(board?.attached ?? []).some((a) => a.attachedToId === e.id)),
+						),
+					)}
+					placeholder="Search for what to attach…"
+					onPick={(id) => {
+						if (!live) return;
+						attach.mutate({ itemIds: [id], hostId: live.id }, { onSuccess: () => setPicking(false) });
+					}}
+				/>
+				<LinkDialogs dialog={linkDialog} onDialog={setLinkDialog} entries={entries} links={links} paths={paths} />
 
 				{entry && <History itemId={entry.id} />}
 			</DialogContent>

@@ -1,6 +1,20 @@
 "use client";
 
-import { ArrowRightLeft, ChevronRight, CircleCheck, Ellipsis, House, Minus, PackagePlus, Play, Plus, RefreshCw, Truck, WashingMachine } from "lucide-react";
+import {
+	ArrowRightLeft,
+	ChevronRight,
+	CircleCheck,
+	Ellipsis,
+	House,
+	Minus,
+	PackagePlus,
+	Paperclip,
+	Play,
+	Plus,
+	RefreshCw,
+	Truck,
+	WashingMachine,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -51,6 +65,7 @@ export function SuppliesGroup({
 	dragCount,
 	onToggle,
 	onToggleAll,
+	onPutOn,
 }: {
 	rows: SupplyRow[];
 	placeId: string | null;
@@ -61,6 +76,8 @@ export function SuppliesGroup({
 	dragCount: number;
 	onToggle: (key: string) => void;
 	onToggleAll: () => void;
+	/** Put one of a consumable on a thing (a screen protector on a phone). */
+	onPutOn?: (row: SupplyRow) => void;
 }) {
 	const app = getApp("bathroom")!;
 	const units = rows.reduce((n, r) => n + r.inUse + r.stored + r.away + r.refills, 0);
@@ -88,7 +105,7 @@ export function SuppliesGroup({
 					return row.product.nature === "Launderable" ? (
 						<TowelRow key={row.key} row={row} index={i} pick={pick} />
 					) : (
-						<ConsumableRow key={row.key} row={row} index={i} placeId={placeId} paths={paths} pick={pick} />
+						<ConsumableRow key={row.key} row={row} index={i} placeId={placeId} paths={paths} pick={pick} onPutOn={onPutOn} />
 					);
 				})}
 			</div>
@@ -247,12 +264,14 @@ function ConsumableRow({
 	placeId: viewId,
 	paths,
 	pick,
+	onPutOn,
 }: {
 	row: SupplyRow;
 	index: number;
 	placeId: string | null;
 	paths: PlacePath[];
 	pick: Selection;
+	onPutOn?: (row: SupplyRow) => void;
 }) {
 	const placed = viewId !== null;
 	const placeId = viewId ?? "";
@@ -446,6 +465,11 @@ function ConsumableRow({
 						<DropdownMenuItem onClick={() => setDialog("homes")}>
 							<House /> Where it's used…
 						</DropdownMenuItem>
+						{onPutOn && !isRefill && row.stored + row.inUse > 0 && (
+							<DropdownMenuItem onClick={() => onPutOn(row)}>
+								<Paperclip /> Put one on…
+							</DropdownMenuItem>
+						)}
 						{row.stored > 0 && (
 							<>
 								<DropdownMenuItem onClick={() => setDialog("move")}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleDashed, FolderTree, MapPin, Search, X } from "lucide-react";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -17,8 +17,11 @@ import { getApp } from "@/lib/apps";
 import { rankAfter, rankForNeighbors } from "@/lib/dnd/lexorank";
 import { isItemData, isZoneData } from "@/lib/dnd/zone";
 import type { Place } from "@/generated/prisma/client";
+import { HoldingState } from "@/generated/prisma/enums";
+import { anchorOf } from "@/lib/domains/places/anchor";
+import { linksQueryOptions, setMates, useTakeOff } from "@/lib/links";
 import { useEditPlace } from "@/lib/places";
-import { boardQueryOptions, useBulkTransition } from "@/lib/places-board";
+import { boardQueryOptions, useBulkTransition, type BoardEntry } from "@/lib/places-board";
 import { LINKED_ITEM_PARAM, ringCard } from "@/lib/use-linked-item";
 
 import { useVolumeUnit } from "@/components/volume-unit";
@@ -31,6 +34,8 @@ import {
 	countBoard,
 	dropChanges,
 	groupRows,
+	moveChanges,
+	sectionOf,
 	partMoves,
 	restockOf,
 	rowsFor,
@@ -51,7 +56,9 @@ import { BulkBar } from "./bulk-actions";
 import { ItemPlacesDialog } from "./item-places-dialog";
 import { beforeOfGap, PlaceChips, PlaceRail, placeOfDragId, TOP_LEVEL } from "./place-nav";
 import { placePaths } from "@/lib/place-paths";
-import { PlaceRow } from "./place-row";
+import { PlaceRow, type RowPart, type RowSet } from "./place-row";
+import { LinkDialogs, MoveSetDialog, mateName, type LinkDialog } from "./link-dialogs";
+import { entryTile } from "./entry-tile";
 import { SuppliesGroup, supplyDragId, useMoveSupplies } from "./supplies";
 import { MoveSuppliesDialog, type PendingMove } from "./move-supplies-dialog";
 
@@ -61,6 +68,7 @@ const SUPPLIES = "Supplies";
 const NESTED_KEY = "inventory.places.scope";
 
 const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
+const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 
 /**
  * The Inventory board. On the left, every place with how much is there (spots
@@ -71,10 +79,13 @@ const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
 export function PlacesBoard() {
 	const { data: board } = useSuspenseQuery(boardQueryOptions);
 	const { data: products } = useSuspenseQuery(suppliesQueryOptions);
-	const { places, entries } = board;
+	const { places, entries, attached } = board;
+	const { data: links } = useQuery(linksQueryOptions);
+	const [linkDialog, setLinkDialog] = useState<LinkDialog | null>(null);
+	const takeOff = useTakeOff();
 	const paths = useMemo(() => placePaths(places), [places]);
 	const counts = useMemo(() => {
-		const board = countBoard(entries, paths);
+		const board = countBoard(entries, paths, attached);
 		// Supplies count like items: where they're kept, in use or not, and those with
 		// no place yet send you to Not placed so they get one. A consumable on a trip
 		// counts nowhere, like an item that's out.
@@ -95,7 +106,7 @@ export function PlacesBoard() {
 				}
 		}
 		return board;
-	}, [entries, paths, products]);
+	}, [entries, attached, paths, products]);
 	const volumeUnit = useVolumeUnit();
 	const sizeName = useCallback<SizeName>((variant, product) => variantName(variant, product.sizeUnit ?? volumeUnit), [volumeUnit]);
 
@@ -269,7 +280,9 @@ export function PlacesBoard() {
 		async (event: DragEndEvent) => {
 			setDraggingPlace(null);
 			const { source, target } = event.operation;
-			if (event.canceled || !source || !target || !isZoneData(target.data) || target.data.zone.kind !== "place") return;
+			if (event.canceled || !source || !target || !isZoneData(target.data)) return;
+			if (target.data.zone.kind === "itemRow") return dropOnRow(String(source.id), target.data.zone.ownerId);
+			if (target.data.zone.kind !== "place") return;
 			if (isItemData(source.data) && source.data.type === "place") return dropPlace(placeOfDragId(String(source.id)), target.data.zone.ownerId);
 			const to = paths.find((p) => p.id === target.data.zone.ownerId);
 			if (!to) return;
@@ -282,15 +295,46 @@ export function PlacesBoard() {
 			await moveTo(inSelection ? chosen : row ? [row] : [], inSelection ? chosenSupplies : supply ? [supply] : [], to, inSelection);
 		},
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[rows, paths, places, selected, chosen, chosenSupplies, bulk, clear, allSupplies, moveSupplies],
+		[rows, paths, places, selected, chosen, chosenSupplies, bulk, clear, allSupplies, moveSupplies, links],
 	);
 
-	/** Moving things and supplies to a place, asking first when a supply's part is unclear. */
-	async function moveTo(movingRows: Row[], movingSupplies: SupplyRow[], to: PlacePath, fromSelection: boolean) {
+	/**
+	 * A row dropped on another row: attach it (and the rest of the selection) there,
+	 * asking first. A supply dropped on a row puts one on it.
+	 */
+	function dropOnRow(id: string, hostId: string) {
+		const host = entries.find((e) => e.id === hostId);
+		if (!host || id === hostId) return;
+		const supply = allSupplies.find((r) => supplyDragId(r.variant.id) === id);
+		if (supply) {
+			if (supply.product.nature !== "Consumable" || supply.variant.isRefill) return void toast.error("Only a consumable goes on something");
+			return setLinkDialog({ kind: "putOn", product: supply.product, variant: supply.variant, host });
+		}
+		const row = rows.find((r) => r.key === id);
+		if (!row) return;
+		const items = (selected.has(id) ? chosen : [row]).map((r) => r.entry).filter((e) => e.id !== hostId);
+		if (items.length) setLinkDialog({ kind: "attachDrop", items, host });
+	}
+
+	/**
+	 * Moving things and supplies to a place, asking first when a supply's part is
+	 * unclear, and when what moves is in a set whose other members are elsewhere.
+	 * A drag brings checked-out units back (`dropChanges`); the bulk Move moves them
+	 * with a reason (`moveChanges`).
+	 */
+	async function moveTo(
+		movingRows: Row[],
+		movingSupplies: SupplyRow[],
+		to: PlacePath,
+		fromSelection: boolean,
+		opts: { reason?: string | null; bySet?: boolean } = {},
+	) {
+		const members = opts.bySet ? [] : setMembersElsewhere(movingRows, to.id);
+		if (members.length) return void setSetPrompt({ rows: movingRows, supplies: movingSupplies, to, fromSelection, reason: opts.reason ?? null, members });
 		const parts = movingSupplies.map((s) => supplyParts(s, to.id, paths));
 		// Something unclear (the one in use, or more than one kind of a supply): ask.
 		if (parts.some((p) => !supplyDropIsClear(p))) return void setPending({ rows: movingRows, supplies: movingSupplies, to });
-		const changes = dropChanges(movingRows, to.id);
+		const changes = opts.reason !== undefined ? moveChanges(movingRows, to.id, opts.reason) : dropChanges(movingRows, to.id);
 		const moves = parts.flat().flatMap((p) => partMoves(p));
 		if (changes.length === 0 && moves.length === 0) return void toast(`Already at ${to.name}`);
 		const units = movingRows.reduce((n, r) => n + r.quantity, 0) + moves.reduce((n, m) => n + m.count, 0);
@@ -298,12 +342,120 @@ export function PlacesBoard() {
 			if (changes.length) await bulk.mutateAsync({ changes });
 			if (moves.length) await moveSupplies.run(moves, to.id);
 			const one = movingRows.length + movingSupplies.length === 1;
-			toast.success(`Moved ${one ? (movingRows[0]?.title ?? supplyTitle(movingSupplies[0].product)) : things(units)} to ${to.path}`);
+			toast.success(
+				`${view.kind === "unplaced" ? "Placed" : "Moved"} ${one ? (movingRows[0]?.title ?? supplyTitle(movingSupplies[0].product)) : things(units)} to ${to.path}`,
+			);
 			if (fromSelection) clear();
 		} catch {
 			// The mutation already showed a toast.
 		}
 	}
+
+	// A set's other members, by item: kept ones only.
+	const linkOf = useMemo(() => new Map((links?.items ?? []).map((i) => [i.id, i])), [links]);
+	const matesOf = useCallback((id: string) => setMates(links?.items ?? [], linkOf.get(id)), [links, linkOf]);
+	const entryById = useMemo(() => new Map([...entries, ...attached].map((e) => [e.id, e])), [entries, attached]);
+	const topName = (placeId: string) => {
+		const top = paths.find((p) => p.id === placeId)?.topId;
+		return paths.find((p) => p.id === top)?.name ?? "somewhere else";
+	};
+	/** Where a thing is: its own biggest holding, or its host's when it's attached. */
+	const whereIs = (id: string) => {
+		const entry = entryById.get(id);
+		if (!entry) return null;
+		const host = entry.attachedToId ? entryById.get(entry.attachedToId) : entry;
+		return host ? anchorOf(host.holdings) : null;
+	};
+
+	/** The durable members of the moving rows' sets that are somewhere else and would stay behind. */
+	function setMembersElsewhere(movingRows: Row[], toPlaceId: string) {
+		const moving = new Set(movingRows.map((r) => r.entry.id));
+		const seen = new Set<string>();
+		const out: { entry: BoardEntry; where: string }[] = [];
+		for (const row of movingRows)
+			for (const mate of matesOf(row.entry.id)) {
+				const entry = entries.find((e) => e.id === mate.id);
+				if (!entry || moving.has(entry.id) || seen.has(entry.id)) continue;
+				seen.add(entry.id);
+				const kept = entry.holdings.filter((h) => h.state !== HoldingState.Out);
+				const away = kept.some((h) => h.placeId !== toPlaceId) || (kept.length === 0 && entry.unsorted > 0);
+				if (!away) continue;
+				const at = anchorOf(kept);
+				out.push({ entry, where: at ? (paths.find((p) => p.id === at.placeId)?.path ?? "") : "Not placed" });
+			}
+		return out;
+	}
+
+	/** A row of its own for a set member moved along: everything of it that isn't out. */
+	const memberRow = (entry: BoardEntry): Row => {
+		const tile = entryTile(entry);
+		const holdings = entry.holdings.filter((h) => h.state !== HoldingState.Out);
+		return {
+			key: entry.id,
+			entry,
+			label: tile.label ?? tile.title,
+			title: tile.title,
+			section: sectionOf(entry).label,
+			holdings,
+			quantity: holdings.length ? holdings.reduce((n, h) => n + h.quantity, 0) : entry.unsorted,
+			spots: [],
+			haystack: "",
+		};
+	};
+
+	const [setPrompt, setSetPrompt] = useState<{
+		rows: Row[];
+		supplies: SupplyRow[];
+		to: PlacePath;
+		fromSelection: boolean;
+		reason: string | null;
+		members: { entry: BoardEntry; where: string }[];
+	} | null>(null);
+
+	/** What's attached to a host, as its row lists it, each with its way off. */
+	const partsOf = (host: BoardEntry): RowPart[] => [
+		...attached
+			.filter((a) => a.attachedToId === host.id)
+			.map((a) => ({
+				key: a.id,
+				name: entryTile(a).title,
+				detail: a.total > 1 ? `×${a.total}` : null,
+				removeLabel: "Detach",
+				onRemove: () => setLinkDialog({ kind: "detach", item: a, host }),
+			})),
+		...(links?.units ?? [])
+			.filter((u) => u.hostId === host.id)
+			.map((u) => {
+				const item = linkOf.get(u.itemId);
+				return {
+					key: u.id,
+					name: item ? entryTile(item).title : "A supply",
+					detail: u.openedAt ? `on since ${monthYear.format(u.openedAt)}` : null,
+					removeLabel: "Take off",
+					onRemove: () =>
+						takeOff.mutate(u.id, {
+							onSuccess: () => toast.success(`Took the ${item ? entryTile(item).title : "supply"} off`, { description: "It's used up." }),
+						}),
+				};
+			}),
+	];
+
+	/** A row's set: the others' names, and the first one that's in another place or out. */
+	const setOf = (row: Row): RowSet | null => {
+		const mates = matesOf(row.entry.id);
+		if (!mates.length) return null;
+		const tops = new Set(row.holdings.map((h) => paths.find((p) => p.id === h.placeId)?.topId));
+		const apart = row.holdings.length
+			? mates.flatMap((mate) => {
+					if (mate.nature !== "Durable") return [];
+					const at = whereIs(mate.id);
+					if (!at) return [];
+					if (at.state === HoldingState.Out) return [`${mateName(mate)} is out with ${at.outTo}`];
+					return tops.has(paths.find((p) => p.id === at.placeId)?.topId) ? [] : [`${mateName(mate)} is at ${topName(at.placeId)}`];
+				})
+			: [];
+		return { names: mates.map(mateName), apart: apart.length ? apart[0] + (apart.length > 1 ? ` · +${apart.length - 1} more apart` : "") : null };
+	};
 
 	const openEntry = entries.find((e) => e.id === openId) ?? null;
 	const sections = [
@@ -445,6 +597,9 @@ export function PlacesBoard() {
 											selected={selected.has(row.key)}
 											selecting={selected.size > 0}
 											dragCount={selected.has(row.key) ? chosen.length + chosenSupplies.length : 1}
+											parts={partsOf(row.entry)}
+											set={setOf(row)}
+											onAttachTo={() => setLinkDialog({ kind: "attachPick", items: [row.entry] })}
 											onToggle={(e) => toggle(row, e.shiftKey)}
 											onOpen={() => {
 												setOpenId(row.entry.id);
@@ -463,6 +618,7 @@ export function PlacesBoard() {
 									dragCount={chosen.length + chosenSupplies.length}
 									onToggle={toggleKey}
 									onToggleAll={toggleSupplies}
+									onPutOn={(row) => setLinkDialog({ kind: "putOnPick", product: row.product, variant: row.variant })}
 								/>
 							)}
 						</div>
@@ -476,9 +632,21 @@ export function PlacesBoard() {
 					paths={paths}
 					counts={counts}
 					onClear={clear}
-					onMoveTo={(to) => moveTo(chosen, chosenSupplies, to, true)}
+					onMoveTo={(to, reason) => moveTo(chosen, chosenSupplies, to, true, { reason })}
+					onAttach={() => setLinkDialog({ kind: "attachPick", items: chosen.map((r) => r.entry) })}
 				/>
 				<MoveSuppliesDialog pending={pending} paths={paths} onClose={() => setPending(null)} onMoved={clear} />
+				<LinkDialogs dialog={linkDialog} onDialog={setLinkDialog} entries={entries} links={links} paths={paths} />
+				<MoveSetDialog
+					pending={setPrompt}
+					busy={bulk.isPending}
+					onClose={() => setSetPrompt(null)}
+					onMove={(members) => {
+						const p = setPrompt!;
+						setSetPrompt(null);
+						void moveTo([...p.rows, ...members.map(memberRow)], p.supplies, p.to, p.fromSelection, { reason: p.reason ?? undefined, bySet: true });
+					}}
+				/>
 			</div>
 		</DragBoard>
 	);

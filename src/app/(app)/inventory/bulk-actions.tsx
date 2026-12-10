@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightLeft, LogOut, X } from "lucide-react";
+import { ArrowRightLeft, LogOut, Paperclip, X } from "lucide-react";
 
 import { PlaceIcon } from "@/lib/place-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -33,6 +33,7 @@ export function BulkBar({
 	counts,
 	onClear,
 	onMoveTo,
+	onAttach,
 }: {
 	view: View;
 	rows: Row[];
@@ -41,7 +42,10 @@ export function BulkBar({
 	paths: PlacePath[];
 	counts: Counts;
 	onClear: () => void;
-	onMoveTo: (to: PlacePath) => void;
+	/** The board moves them: it asks about a supply's units, and whether a set moves whole. */
+	onMoveTo: (to: PlacePath, reason: string | null) => void;
+	/** Attach what's selected to something: pick it. */
+	onAttach: () => void;
 }) {
 	const reduce = useReducedMotion();
 	const [dialog, setDialog] = useState<"move" | "checkOut" | null>(null);
@@ -69,6 +73,11 @@ export function BulkBar({
 							<span className="font-semibold tabular-nums">{rows.length + supplies.length}</span> selected
 							{units !== rows.length && <span className="text-muted-foreground tabular-nums"> · {units} units</span>}
 						</p>
+						{supplies.length === 0 && (
+							<Button type="button" variant="outline" size="sm" onClick={onAttach}>
+								<Paperclip /> <span className="max-sm:sr-only">Attach to…</span>
+							</Button>
+						)}
 						{view.kind === "place" && supplies.length === 0 && (
 							<Button type="button" variant="outline" size="sm" onClick={() => setDialog("checkOut")}>
 								<LogOut /> Check out
@@ -89,7 +98,7 @@ export function BulkBar({
 				paths={paths}
 				counts={counts}
 				onDone={onClear}
-				onMoveTo={supplies.length ? onMoveTo : undefined}
+				onMoveTo={onMoveTo}
 			/>
 			<CheckOutDialog open={dialog === "checkOut"} onOpenChange={(open) => setDialog(open ? "checkOut" : null)} rows={rows} units={units} onDone={onClear} />
 		</>
@@ -115,8 +124,8 @@ function MoveDialog({
 	paths: PlacePath[];
 	counts: Counts;
 	onDone: () => void;
-	/** With supplies selected, the board takes the move from here. */
-	onMoveTo?: (to: PlacePath) => void;
+	/** The board takes the move from here. */
+	onMoveTo?: (to: PlacePath, reason: string | null) => void;
 }) {
 	const here = view.kind === "place" ? view.placeId : null;
 	const [toPlaceId, setToPlaceId] = useState<string | null>(null);
@@ -130,7 +139,8 @@ function MoveDialog({
 		if (target && onMoveTo) {
 			onOpenChange(false);
 			setToPlaceId(null);
-			return onMoveTo(target);
+			setReason("");
+			return onMoveTo(target, reason.trim() || null);
 		}
 		if (!target || changes.length === 0) return;
 		try {

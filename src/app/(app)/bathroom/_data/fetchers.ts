@@ -66,7 +66,8 @@ async function variantStocks(userId: string) {
 		// The units still owned (Gone ones are history), grouped by variant, state and place.
 		prisma.itemUnit.groupBy({
 			by: ["variantId", "state", "placeId"],
-			where: { userId, state: { not: "Gone" } },
+			// One put on a device (a screen protector) is with the device, not in stock.
+			where: { userId, state: { not: "Gone" }, onItemId: null },
 			_count: { _all: true },
 		}),
 		// Where each variant was used up, for the places it has since run out at.

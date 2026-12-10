@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type { BulkTransitionInput, TransitionInput } from "@/lib/domains/places/holding-schemas";
-import type { getHistory } from "@/lib/domains/places/history";
+import type { getHistory, getItemHistory } from "@/lib/domains/places/history";
 import type { getBoard } from "@/lib/domains/places/holdings";
 import { boardKeys } from "@/lib/places-board-keys";
 
@@ -32,11 +32,13 @@ export const historyQueryOptions = (limit: number) =>
 		queryFn: () => api.get<History>("/api/places/history", { limit }),
 	});
 
+export type ItemHistory = Awaited<ReturnType<typeof getItemHistory>>;
+
 /** One item's log: its moves, and a supply's purchases and units started and used up. */
 export function useItemHistory(itemId: string | null) {
 	return useQuery({
 		queryKey: boardKeys.history(itemId ?? ""),
-		queryFn: () => api.get<HistoryEvent[]>(`/api/items/${itemId}/history`),
+		queryFn: () => api.get<ItemHistory>(`/api/items/${itemId}/history`),
 		enabled: !!itemId,
 	});
 }

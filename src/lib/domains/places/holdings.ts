@@ -2,8 +2,9 @@ import { ApiError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db.server";
 import { itemImagesInclude } from "@/lib/item-images";
 import { ItemNature, HoldingState, MovementKind, type ItemDomain } from "@/generated/prisma/enums";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Movement, Prisma } from "@/generated/prisma/client";
 
+import { anchorOf, sameAnchor, type Anchor } from "./anchor";
 import type { TransitionInput } from "./holding-schemas";
 
 /**
@@ -63,10 +64,13 @@ function sourceOf(item: BoardItem) {
  * How many units an item has in all. Sections that count copies (two pairs of
  * the same socks) say so; a document or a bathroom appliance is one thing.
  */
-function totalUnits(item: BoardItem): number {
-	const source = sourceOf(item);
+export function totalUnits(item: Sourced): number {
+	const source = item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container ?? item.document ?? item.bathroomProduct;
 	return source && "quantity" in source && typeof source.quantity === "number" ? source.quantity : 1;
 }
+
+/** Any item with its section records, however much of them was read. */
+type Sourced = Record<"clothing" | "electronic" | "gear" | "furniture" | "luggage" | "container" | "document" | "bathroomProduct", object | null>;
 
 /** Supplies (consumables and towels) count their units elsewhere, so they stay off the holdings board. */
 function tracksHoldings(item: BoardItem): boolean {
@@ -89,6 +93,8 @@ const SECTION: Record<ItemDomain, { key: keyof BoardItem; table: string } | null
  * The Inventory board: every place, and every durable item with where its units
  * are and how many aren't placed yet. Archived items are left off. Consumables
  * and towels are counted per unit, so the board reads them from Bathroom's stock.
+ * Attached items have no rows of their own: they come in `attached`, and show
+ * inside their host's row, at its place.
  */
 export async function getBoard(userId: string) {
 	const [places, items] = await Promise.all([
@@ -96,19 +102,18 @@ export async function getBoard(userId: string) {
 		prisma.item.findMany({ where: { userId }, include: itemInclude }),
 	]);
 
-	const entries = items
+	const shown = items
 		.filter((item) => {
 			const source = sourceOf(item);
-			// A part (a desktop, a cable tray) shows and moves with the piece it's part of.
-			return source && !source.archivedAt && tracksHoldings(item) && !item.furniture?.forId;
+			return source && !source.archivedAt && tracksHoldings(item);
 		})
 		.map((item) => {
 			const total = totalUnits(item);
 			const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
-			return { ...item, total, unsorted: Math.max(0, total - placed) };
+			return { ...item, total, unsorted: item.attachedToId ? 0 : Math.max(0, total - placed) };
 		});
 
-	return { places, entries };
+	return { places, entries: shown.filter((e) => !e.attachedToId), attached: shown.filter((e) => e.attachedToId) };
 }
 
 /**
@@ -120,8 +125,10 @@ export async function getBoard(userId: string) {
  */
 export async function getItemPlaces(userId: string): Promise<Record<string, string>> {
 	const items = await prisma.item.findMany({
-		where: { userId, holdings: { some: {} } },
+		where: { userId, OR: [{ holdings: { some: {} } }, { attachedToId: { not: null } }] },
 		select: {
+			id: true,
+			attachedToId: true,
 			clothingId: true,
 			electronicId: true,
 			gearId: true,
@@ -141,6 +148,14 @@ export async function getItemPlaces(userId: string): Promise<Record<string, stri
 		},
 	});
 
+	// Where each item is, by its registry id; an attached one is where its host is.
+	const byItem = new Map<string, string>();
+	for (const item of items) {
+		const total = (item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container)?.quantity ?? 1;
+		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
+		const kept = new Set(item.holdings.filter((h) => h.state !== HoldingState.Out).map((h) => h.placeId));
+		if (placed >= total && kept.size === 1) byItem.set(item.id, [...kept][0]);
+	}
 	const places: Record<string, string> = {};
 	for (const item of items) {
 		const id =
@@ -152,10 +167,8 @@ export async function getItemPlaces(userId: string): Promise<Record<string, stri
 			item.containerId ??
 			item.documentId ??
 			item.bathroomProductId;
-		const total = (item.clothing ?? item.electronic ?? item.gear ?? item.furniture ?? item.luggage ?? item.container)?.quantity ?? 1;
-		const placed = item.holdings.reduce((sum, h) => sum + h.quantity, 0);
-		const kept = new Set(item.holdings.filter((h) => h.state !== HoldingState.Out).map((h) => h.placeId));
-		if (id && placed >= total && kept.size === 1) places[id] = [...kept][0];
+		const place = byItem.get(item.attachedToId ?? item.id);
+		if (id && place) places[id] = place;
 	}
 	return places;
 }
@@ -164,10 +177,11 @@ async function requireItem(tx: Tx | typeof prisma, userId: string, itemId: strin
 	const item = await tx.item.findUnique({ where: { id: itemId }, include: itemInclude });
 	if (item?.userId !== userId) throw new ApiError(404, "Item not found");
 	if (!tracksHoldings(item)) throw new ApiError(400, "Supplies move on the Stock and Laundry tabs");
+	if (item.attachedToId) throw new ApiError(400, "It's attached to something: move that, or detach it first");
 	return item;
 }
 
-async function requirePlaceName(tx: Tx, userId: string, placeId: string) {
+export async function requirePlaceName(tx: Tx, userId: string, placeId: string) {
 	const place = await tx.place.findUnique({ where: { id: placeId }, select: { userId: true, name: true } });
 	if (place?.userId !== userId) throw new ApiError(404, "Place not found");
 	return place.name;
@@ -193,7 +207,7 @@ async function takeUnits(tx: Tx, item: BoardItem, holdingId: string | null, quan
 }
 
 /** Add units to a place in a state, joining a holding that already matches. */
-async function putUnits(tx: Tx, itemId: string, placeId: string, state: HoldingState, quantity: number, out?: { outTo: string; dueAt: Date | null }) {
+export async function putUnits(tx: Tx, itemId: string, placeId: string, state: HoldingState, quantity: number, out?: { outTo: string; dueAt: Date | null }) {
 	const match = await tx.holding.findFirst({ where: { itemId, placeId, state, outTo: out?.outTo ?? null } });
 	if (match) await tx.holding.update({ where: { id: match.id }, data: { quantity: { increment: quantity }, dueAt: out ? out.dueAt : undefined } });
 	else await tx.holding.create({ data: { itemId, placeId, state, quantity, outTo: out?.outTo ?? null, dueAt: out?.dueAt ?? null } });
@@ -211,37 +225,45 @@ async function adjustTotal(tx: Tx, item: BoardItem, delta: number) {
 }
 
 /**
- * An assembled piece takes its parts along: when the desk moves, its desktop and
- * cable tray go to the same place, each logged with the reason "With its …".
+ * A host takes what's attached to it along: when its change moved where its
+ * attached things are (its anchor), each gets a row of its own, linked to the
+ * host's, so the log shows one line ("with Desktop, Cable Tray") and each item's
+ * history shows its part.
  */
-async function moveParts(tx: Tx, userId: string, item: BoardItem, toPlaceId: string) {
-	const parts = item.furniture?.accessories ?? [];
-	if (!parts.length) return;
-	const toLabel = await requirePlaceName(tx, userId, toPlaceId);
-	const reason = `With its ${(item.furniture?.line || item.furniture?.name || "piece").toLowerCase()}`;
-	for (const part of parts) {
-		const partId = part.item?.id;
-		if (!partId) continue;
-		const holdings = await tx.holding.findMany({ where: { itemId: partId } });
-		const quantity = holdings.reduce((n, h) => n + h.quantity, 0);
-		if (!quantity || holdings.every((h) => h.placeId === toPlaceId && h.state === HoldingState.Stored)) continue;
-		const from = holdings[0];
-		const fromPlace = await tx.place.findUnique({ where: { id: from.placeId }, select: { name: true } });
-		await tx.holding.deleteMany({ where: { itemId: partId } });
-		await tx.holding.create({ data: { itemId: partId, placeId: toPlaceId, state: HoldingState.Stored, quantity } });
+async function carryAttached(tx: Tx, userId: string, item: BoardItem, before: Anchor | null, logged: Movement) {
+	const attached = await tx.item.findMany({
+		where: { attachedToId: item.id },
+		select: {
+			id: true,
+			clothing: true,
+			electronic: true,
+			gear: true,
+			furniture: true,
+			luggage: true,
+			container: true,
+			document: true,
+			bathroomProduct: true,
+		},
+	});
+	if (!attached.length) return;
+	const after = anchorOf(await tx.holding.findMany({ where: { itemId: item.id } }));
+	if (sameAnchor(before, after)) return;
+	for (const part of attached) {
 		await tx.movement.create({
 			data: {
-				kind: MovementKind.Move,
-				itemId: partId,
+				kind: logged.kind,
+				itemId: part.id,
 				userId,
-				quantity,
-				reason,
-				fromPlaceId: from.placeId,
-				fromLabel: fromPlace?.name,
-				fromState: from.state,
-				toPlaceId,
-				toLabel,
-				toState: HoldingState.Stored,
+				quantity: totalUnits(part),
+				reason: logged.reason,
+				fromPlaceId: logged.fromPlaceId,
+				fromLabel: logged.fromLabel,
+				fromState: logged.fromState,
+				toPlaceId: logged.toPlaceId,
+				toLabel: logged.toLabel,
+				toState: logged.toState,
+				withId: logged.id,
+				hostId: item.id,
 			},
 		});
 	}
@@ -273,6 +295,8 @@ export async function bulkTransition(userId: string, changes: TransitionInput[])
 export async function applyTransition(tx: Tx, userId: string, input: TransitionInput) {
 	const item = await requireItem(tx, userId, input.itemId);
 	const log = { itemId: item.id, userId, quantity: input.quantity, reason: input.reason || null };
+	const before = anchorOf(item.holdings);
+	let logged: Movement;
 
 	switch (input.action) {
 		case "move": {
@@ -281,7 +305,7 @@ export async function applyTransition(tx: Tx, userId: string, input: TransitionI
 			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
 			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
 			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
-			await tx.movement.create({
+			logged = await tx.movement.create({
 				data: {
 					...log,
 					kind: from.placeId === null ? MovementKind.Initial : MovementKind.Move,
@@ -302,7 +326,7 @@ export async function applyTransition(tx: Tx, userId: string, input: TransitionI
 			const home = from.placeId ?? item.holdings[0]?.placeId;
 			if (!home) throw new ApiError(400, "Place it first, so it has somewhere to come back to");
 			await putUnits(tx, item.id, home, HoldingState.Out, input.quantity, { outTo: input.outTo, dueAt: input.dueAt ?? null });
-			await tx.movement.create({
+			logged = await tx.movement.create({
 				data: {
 					...log,
 					kind: MovementKind.CheckOut,
@@ -321,7 +345,7 @@ export async function applyTransition(tx: Tx, userId: string, input: TransitionI
 			await takeUnits(tx, item, holding.id, input.quantity);
 			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
 			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
-			await tx.movement.create({
+			logged = await tx.movement.create({
 				data: {
 					...log,
 					kind: MovementKind.CheckIn,
@@ -339,7 +363,7 @@ export async function applyTransition(tx: Tx, userId: string, input: TransitionI
 			const from = await takeUnits(tx, item, input.holdingId, input.quantity);
 			// Gone from the count: what's on hand drops with it.
 			await adjustTotal(tx, item, -input.quantity);
-			await tx.movement.create({
+			logged = await tx.movement.create({
 				data: {
 					...log,
 					kind: input.action === "usedUp" ? MovementKind.UsedUp : MovementKind.Missing,
@@ -354,10 +378,10 @@ export async function applyTransition(tx: Tx, userId: string, input: TransitionI
 			const toLabel = await requirePlaceName(tx, userId, input.toPlaceId);
 			await putUnits(tx, item.id, input.toPlaceId, HoldingState.Stored, input.quantity);
 			await adjustTotal(tx, item, input.quantity);
-			await tx.movement.create({ data: { ...log, kind: MovementKind.Found, toPlaceId: input.toPlaceId, toLabel, toState: HoldingState.Stored } });
+			logged = await tx.movement.create({ data: { ...log, kind: MovementKind.Found, toPlaceId: input.toPlaceId, toLabel, toState: HoldingState.Stored } });
 			break;
 		}
 	}
 
-	if (input.action === "move" || input.action === "checkIn") await moveParts(tx, userId, item, input.toPlaceId);
+	await carryAttached(tx, userId, item, before, logged);
 }

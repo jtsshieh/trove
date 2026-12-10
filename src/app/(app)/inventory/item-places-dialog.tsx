@@ -297,9 +297,10 @@ const REASON_HINT: Record<TransitionAction, string> = {
 
 /** The item's log, newest first: "Moved 2 from Home to Dorm · Moving in". */
 function History({ itemId }: { itemId: string }) {
-	const { data: events } = useItemHistory(itemId);
+	const { data } = useItemHistory(itemId);
 	const unit = useVolumeUnit();
-	if (!events?.length) return null;
+	if (!data?.events.length) return null;
+	const { events, items } = data;
 	return (
 		<section aria-labelledby="item-history" className="flex flex-col gap-2 border-t pt-4">
 			<h3 id="item-history" className="text-label">
@@ -307,7 +308,7 @@ function History({ itemId }: { itemId: string }) {
 			</h3>
 			<ol className="flex flex-col gap-1.5" data-testid="item-history">
 				{events.map((event) => {
-					const { what, note } = eventText(event, unit);
+					const { what, note } = eventText(event, unit, items, itemId);
 					return (
 						<li key={`${event.kind}:${event.id}`} className="text-meta flex justify-between gap-3">
 							<span className="min-w-0">

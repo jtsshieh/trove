@@ -62,7 +62,7 @@ export async function checkOutEssentialProvisionUnit(userId: string, provisionId
 	return prisma.$transaction(async (tx) => {
 		const unit =
 			(await tx.itemUnit.findFirst({ where: { userId, variantId, state: "InStock" }, orderBy: { id: "asc" } })) ??
-			(await tx.itemUnit.findFirst({ where: { userId, variantId, state: "Open" }, orderBy: { id: "asc" } }));
+			(await tx.itemUnit.findFirst({ where: { userId, variantId, state: "Open", onItemId: null }, orderBy: { id: "asc" } }));
 		if (!unit) throw new ApiError(409, "Nothing in stock to check out");
 		await tx.itemUnit.update({
 			where: { id: unit.id },

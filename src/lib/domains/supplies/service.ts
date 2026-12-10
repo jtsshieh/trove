@@ -237,7 +237,7 @@ export async function checkInUnit(userId: string, id: string) {
 /** The oldest units of a variant at a place (null: no place) in one state, first opened first. */
 function unitsAt(tx: Prisma.TransactionClient, userId: string, variantId: string, placeId: string | null, state: "InStock" | "Open") {
 	return tx.itemUnit.findMany({
-		where: { userId, variantId, state, placeId },
+		where: { userId, variantId, state, placeId, onItemId: null },
 		orderBy: [{ openedAt: "asc" }, { id: "asc" }],
 	});
 }
@@ -349,7 +349,7 @@ export async function refillUnit(userId: string, variantId: string, input: Refil
 	const variant = await requireOpenable(userId, variantId);
 	const from = input.fromPlaceId === undefined ? input.placeId : input.fromPlaceId;
 	return prisma.$transaction(async (tx) => {
-		const bottle = await tx.itemUnit.count({ where: { userId, variantId: variant.id, state: "Open", placeId: input.placeId } });
+		const bottle = await tx.itemUnit.count({ where: { userId, variantId: variant.id, state: "Open", placeId: input.placeId, onItemId: null } });
 		if (!bottle) throw new ApiError(409, "Nothing in use there to refill");
 		const refills = await tx.itemUnit.findMany({
 			where: { userId, state: "InStock", variant: { itemId: variant.itemId, isRefill: true }, placeId: from },
@@ -374,7 +374,7 @@ export async function useOne(userId: string, variantId: string, input: UseOneInp
 	return prisma.$transaction(async (tx) => {
 		const units = await tx.itemUnit.findMany({
 			// An undefined placeId or state leaves it out of the filter.
-			where: { userId, variantId: variant.id, state: input.state ?? { not: "Gone" }, placeId: input.placeId },
+			where: { userId, variantId: variant.id, state: input.state ?? { not: "Gone" }, placeId: input.placeId, onItemId: null },
 			orderBy: { id: "asc" },
 			select: { id: true, state: true },
 		});
@@ -430,6 +430,8 @@ export async function moveUnits(userId: string, variantId: string, input: MoveUn
 				placeId: input.fromPlaceId,
 				state: input.states ? { in: input.states.filter((s) => s !== "Gone") } : { not: "Gone" },
 				tripId: null,
+				// One on a device goes with the device, not with the stock.
+				onItemId: null,
 			},
 			orderBy: { id: "asc" },
 			select: { id: true, state: true },

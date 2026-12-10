@@ -344,7 +344,7 @@ export function MoveSetDialog({
 	busy,
 }: {
 	pending: { to: PlacePath; members: { entry: BoardEntry; where: string }[] } | null;
-	onMove: (members: BoardEntry[]) => void;
+	onMove: (members: BoardEntry[]) => Promise<void>;
 	onClose: () => void;
 	busy: boolean;
 }) {
@@ -395,8 +395,8 @@ export function MoveSetDialog({
 					<Button
 						type="button"
 						loading={busy}
-						onClick={() => {
-							onMove(members.filter((m) => !unticked.has(m.entry.id)).map((m) => m.entry));
+						onClick={async () => {
+							await onMove(members.filter((m) => !unticked.has(m.entry.id)).map((m) => m.entry));
 							setUnticked(new Set());
 						}}
 					>

@@ -641,10 +641,10 @@ export function PlacesBoard() {
 					pending={setPrompt}
 					busy={bulk.isPending}
 					onClose={() => setSetPrompt(null)}
-					onMove={(members) => {
+					onMove={async (members) => {
 						const p = setPrompt!;
+						await moveTo([...p.rows, ...members.map(memberRow)], p.supplies, p.to, p.fromSelection, { reason: p.reason, bySet: true });
 						setSetPrompt(null);
-						void moveTo([...p.rows, ...members.map(memberRow)], p.supplies, p.to, p.fromSelection, { reason: p.reason, bySet: true });
 					}}
 				/>
 			</div>

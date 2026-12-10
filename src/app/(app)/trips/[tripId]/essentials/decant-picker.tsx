@@ -42,29 +42,59 @@ export interface BoardBottle {
 export function DecantPicker({
 	tripId,
 	provisionId,
-	productName,
-	form,
-	productMl,
-	current,
-	out,
-	bottles,
-	taken,
-}: {
+	...props
+}: Omit<DecantPopoverProps, "id" | "pending" | "onSave"> & {
 	tripId: string;
 	provisionId: string;
+}) {
+	const router = useRouter();
+	const queryClient = useQueryClient();
+	const save = useMutation({
+		mutationFn: ({ containerId, fillMl }: DecantChoice) => setDecant(provisionId, { containerId, fillMl }),
+		onSuccess: (_, { containerId, name }) => {
+			toast.success(containerId ? `Decanted into ${name ?? "the bottle"}` : "No longer decanted");
+			void queryClient.invalidateQueries({ queryKey: essentialsBoardKeys.board(tripId) });
+			// The compliance panel is server-rendered: re-judge the bags.
+			router.refresh();
+		},
+		onError: (error) => toast.error(error instanceof ApiError ? error.message : "Something went wrong"),
+	});
+	return <DecantPopover {...props} id={provisionId} pending={save.isPending} onSave={async (choice) => void (await save.mutateAsync(choice))} />;
+}
+
+/** A bottle chosen (or none, `containerId` null) and how much goes in it. */
+export interface DecantChoice {
+	containerId: string | null;
+	fillMl: number | null;
+	/** The bottle's name, for the caller's toast. */
+	name: string | null;
+}
+
+export interface DecantPopoverProps {
+	/** Unique on the page, for the fill field's label. */
+	id: string;
 	productName: string;
 	form: BathroomForm | null;
 	/** The product's own size, the most there is to decant. */
 	productMl: number | null;
 	current: { containerId: string; fillMl: number | null } | null;
 	/** Its bottle is checked out with the trip, so it can't change now. */
-	out: boolean;
+	out?: boolean;
 	bottles: BoardBottle[];
-	/** Copies of each bottle already holding something else on this trip. */
+	/** Copies of each bottle already holding something else (on this trip, or in this template). */
 	taken: Map<string, number>;
-}) {
-	const router = useRouter();
-	const queryClient = useQueryClient();
+	/** Under the title: where the bottle goes. */
+	hint?: string;
+	pending: boolean;
+	/** Saves the choice; a rejection keeps the popover open for a retry. */
+	onSave: (choice: DecantChoice) => Promise<void>;
+}
+
+/**
+ * The bottle chooser on its own, for a trip's tile or a template's item: the
+ * caller saves the choice (a trip's provision, or the template being edited).
+ */
+export function DecantPopover({ id, productName, form, productMl, current, out = false, bottles, taken, hint, pending, onSave }: DecantPopoverProps) {
 	const [open, setOpen] = React.useState(false);
 	const [bottleId, setBottleId] = React.useState<string | null>(current?.containerId ?? null);
 	const [fill, setFill] = React.useState<string>(current?.fillMl != null ? String(Math.round(current.fillMl)) : "");
@@ -74,17 +104,18 @@ export function DecantPicker({
 	const fillMl = fill.trim() === "" ? null : Number(fill);
 	const overfill = chosen?.capacityMl != null && fillMl != null && fillMl > chosen.capacityMl;
 
-	const save = useMutation({
-		mutationFn: (containerId: string | null) => setDecant(provisionId, { containerId, fillMl: containerId && fillMl && fillMl > 0 ? fillMl : null }),
-		onSuccess: (_, containerId) => {
-			toast.success(containerId ? `Decanted into ${chosen ? generatePackingGearName(chosen) : "the bottle"}` : "No longer decanted");
+	async function save(containerId: string | null) {
+		try {
+			await onSave({
+				containerId,
+				fillMl: containerId && fillMl && fillMl > 0 ? fillMl : null,
+				name: containerId && chosen ? generatePackingGearName(chosen) : null,
+			});
 			setOpen(false);
-			void queryClient.invalidateQueries({ queryKey: essentialsBoardKeys.board(tripId) });
-			// The compliance panel is server-rendered: re-judge the bags.
-			router.refresh();
-		},
-		onError: (error) => toast.error(error instanceof ApiError ? error.message : "Something went wrong"),
-	});
+		} catch {
+			// The caller showed why; keep the popover open.
+		}
+	}
 
 	function choose(bottle: BoardBottle) {
 		setBottleId(bottle.id);
@@ -120,7 +151,7 @@ export function DecantPicker({
 			<PopoverContent align="end" className="w-80 gap-3 p-3" data-testid="decant-picker">
 				<div className="flex flex-col gap-0.5">
 					<h3 className="text-heading">Decant into…</h3>
-					<p className="text-meta text-muted-foreground">{productName} stays home; the bottle goes on the trip.</p>
+					<p className="text-meta text-muted-foreground">{hint ?? `${productName} stays home; the bottle goes on the trip.`}</p>
 				</div>
 				{fitting.length === 0 ? (
 					<p className="text-meta text-muted-foreground">
@@ -164,9 +195,9 @@ export function DecantPicker({
 				)}
 				{chosen && (
 					<div className="flex flex-col gap-1.5">
-						<Label htmlFor={`fill-${provisionId}`}>Fill (mL)</Label>
+						<Label htmlFor={`fill-${id}`}>Fill (mL)</Label>
 						<Input
-							id={`fill-${provisionId}`}
+							id={`fill-${id}`}
 							type="number"
 							inputMode="decimal"
 							min={1}
@@ -184,13 +215,13 @@ export function DecantPicker({
 				)}
 				<div className="flex items-center justify-between gap-2">
 					{current ? (
-						<Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate(null)}>
+						<Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => save(null)}>
 							Don&apos;t decant
 						</Button>
 					) : (
 						<span />
 					)}
-					<Button type="button" variant="brand" size="sm" loading={save.isPending} disabled={!chosen} onClick={() => save.mutate(chosen!.id)}>
+					<Button type="button" variant="brand" size="sm" loading={pending} disabled={!chosen} onClick={() => save(chosen!.id)}>
 						Decant
 					</Button>
 				</div>

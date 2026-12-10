@@ -38,6 +38,16 @@ const text = (value: string | null | undefined) => (value === undefined ? undefi
 /** The brand, line and color columns, written the same way on create and edit. */
 const brandData = (input: EditContainerInput) => ({ brandName: text(input.brand), line: text(input.line), color: text(input.color) });
 
+/**
+ * A bottle's size and kind: kept for a Bottle, cleared for anything else (a
+ * pouch has no capacity). Undefined leaves the columns alone on an edit that
+ * doesn't touch them.
+ */
+function bottleData(input: EditContainerInput, type: ContainerType | undefined) {
+	if (type !== undefined && type !== ContainerType.Bottle) return { capacityMl: null, style: null, holds: null };
+	return { capacityMl: input.capacityMl, style: input.style, holds: input.holds };
+}
+
 export async function createContainer(userId: string, input: CreateContainerInput) {
 	const { name, type, quantity, images } = input;
 	const order = await nextContainerOrder(userId);
@@ -46,6 +56,7 @@ export async function createContainer(userId: string, input: CreateContainerInpu
 			name,
 			...brandData(input),
 			type,
+			...bottleData(input, type),
 			quantity: quantity ?? 1,
 			images: imagesCreate(images),
 			...itemArchiveData(input),
@@ -61,7 +72,15 @@ export async function editContainer(userId: string, id: string, input: EditConta
 	const { name, type, quantity, images } = input;
 	return prisma.container.update({
 		where: { id: container.id },
-		data: { name, ...brandData(input), type, quantity, images: images && imagesReplace(images), ...itemArchiveData(input, container) },
+		data: {
+			name,
+			...brandData(input),
+			type,
+			...bottleData(input, type ?? container.type),
+			quantity,
+			images: images && imagesReplace(images),
+			...itemArchiveData(input, container),
+		},
 		include: itemImagesInclude,
 	});
 }

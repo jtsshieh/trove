@@ -1,8 +1,15 @@
-import { ContainerType } from "@/generated/prisma/enums";
+import { BottleHolds, BottleStyle, ContainerType } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 import { itemArchiveFields } from "@/lib/domains/places/schemas";
 import { itemImagesSchema } from "@/lib/item-images";
+
+/** A travel bottle's size and kind; only kept when the container is a Bottle. */
+const bottleFields = {
+	capacityMl: z.number().positive().max(10_000).nullish(),
+	style: z.nativeEnum(BottleStyle).nullish(),
+	holds: z.nativeEnum(BottleHolds).nullish(),
+};
 
 export const createContainerSchema = z.object({
 	name: z.string(),
@@ -10,7 +17,8 @@ export const createContainerSchema = z.object({
 	brand: z.string().nullish(),
 	line: z.string().nullish(),
 	color: z.string().nullish(),
-	type: z.enum([ContainerType.Clothes, ContainerType.Essentials]),
+	type: z.nativeEnum(ContainerType),
+	...bottleFields,
 	quantity: z.number().int().min(1).max(999).optional(),
 	images: itemImagesSchema.optional(),
 	...itemArchiveFields,
@@ -22,7 +30,8 @@ export const editContainerSchema = z.object({
 	brand: z.string().nullish(),
 	line: z.string().nullish(),
 	color: z.string().nullish(),
-	type: z.enum([ContainerType.Clothes, ContainerType.Essentials]).optional(),
+	type: z.nativeEnum(ContainerType).optional(),
+	...bottleFields,
 	quantity: z.number().int().min(1).max(999).optional(),
 	images: itemImagesSchema.optional(),
 	...itemArchiveFields,

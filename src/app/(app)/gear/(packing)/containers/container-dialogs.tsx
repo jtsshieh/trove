@@ -1,6 +1,6 @@
 "use client";
 
-import { ContainerType } from "@/generated/prisma/enums";
+import { BottleHolds, BottleStyle, ContainerType } from "@/generated/prisma/enums";
 import { Plus, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 
@@ -30,6 +30,9 @@ export function CreateContainerDialog() {
 			line: null as string | null,
 			color: null as string | null,
 			type: null as ContainerType | null,
+			capacityMl: null as number | null,
+			style: null as BottleStyle | null,
+			holds: null as BottleHolds | null,
 			quantity: 1 as number | undefined,
 			images: [] as ItemImageInput[],
 		},
@@ -100,6 +103,9 @@ export function EditContainerDialog({
 		line: container?.line ?? null,
 		color: container?.color ?? null,
 		type: (container?.type ?? null) as ContainerType | null,
+		capacityMl: container?.capacityMl ?? null,
+		style: container?.style ?? null,
+		holds: container?.holds ?? null,
 		quantity: (container?.quantity ?? 1) as number | undefined,
 		images: (container?.images.map(({ key, label }) => ({ key, label })) ?? []) as ItemImageInput[],
 		archived: !!container?.archivedAt,
@@ -213,6 +219,7 @@ function ContainerFields({ form, disabled, editing }: { form: AppForm<any>; disa
 					</FormItem>
 				)}
 			/>
+			{form.watch("type") === ContainerType.Bottle && <BottleFields form={form} disabled={disabled} />}
 			<FormField
 				control={form.control}
 				name="quantity"
@@ -241,6 +248,100 @@ function ContainerFields({ form, disabled, editing }: { form: AppForm<any>; disa
 					render={({ field }) => <ArchivedCheckbox checked={!!field.value} onCheckedChange={field.onChange} disabled={disabled} />}
 				/>
 			)}
+		</div>
+	);
+}
+
+const STYLE_LABELS: Record<BottleStyle, string> = {
+	[BottleStyle.Squeeze]: "Squeeze",
+	[BottleStyle.Spray]: "Spray",
+	[BottleStyle.CreamJar]: "Cream jar",
+	[BottleStyle.Pump]: "Pump",
+};
+
+const HOLDS_LABELS: Record<BottleHolds, string> = {
+	[BottleHolds.Liquid]: "Liquids",
+	[BottleHolds.Gel]: "Gels and liquids",
+	[BottleHolds.Cream]: "Creams, gels and liquids",
+};
+
+/** A travel bottle's size and kind, which decide what can be decanted into it on a trip. */
+function BottleFields({ form, disabled }: { form: AppForm<any>; disabled: boolean }) {
+	return (
+		<div className="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="bottle-fields">
+			<FormField
+				control={form.control}
+				name="capacityMl"
+				render={({ field }) => (
+					<FormItem className="flex flex-col">
+						<FormLabel>Capacity (mL)</FormLabel>
+						<FormControl>
+							<Input
+								type="number"
+								inputMode="decimal"
+								min={1}
+								step="any"
+								placeholder="e.g. 89"
+								disabled={disabled}
+								{...field}
+								value={field.value ?? ""}
+								onChange={(event) => field.onChange(event.target.value === "" ? null : Math.max(0, +event.target.value))}
+							/>
+						</FormControl>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+			<FormField
+				control={form.control}
+				name="style"
+				render={({ field }) => (
+					<FormItem className="flex flex-col">
+						<FormLabel>Style</FormLabel>
+						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
+							<FormControl>
+								<SelectTrigger className="w-full" aria-label="Style">
+									<SelectValue placeholder="How it dispenses">{(value: BottleStyle | null) => (value ? STYLE_LABELS[value] : "How it dispenses")}</SelectValue>
+								</SelectTrigger>
+							</FormControl>
+							<SelectContent>
+								{Object.values(BottleStyle).map((style) => (
+									<SelectItem value={style} key={style}>
+										{STYLE_LABELS[style]}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+			<FormField
+				control={form.control}
+				name="holds"
+				render={({ field }) => (
+					<FormItem className="flex flex-col">
+						<FormLabel>Holds</FormLabel>
+						<Select value={field.value ?? null} onValueChange={field.onChange} disabled={disabled}>
+							<FormControl>
+								<SelectTrigger className="w-full" aria-label="Holds">
+									<SelectValue placeholder="The thickest it takes">
+										{(value: BottleHolds | null) => (value ? HOLDS_LABELS[value] : "The thickest it takes")}
+									</SelectValue>
+								</SelectTrigger>
+							</FormControl>
+							<SelectContent>
+								{Object.values(BottleHolds).map((holds) => (
+									<SelectItem value={holds} key={holds}>
+										{HOLDS_LABELS[holds]}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
 		</div>
 	);
 }

@@ -43,6 +43,22 @@ export function luggageTileContent(luggage: Luggage & WithImages): TileContent {
 	return packingTileContent(luggage, null, <LuggageIcon />);
 }
 
+const BOTTLE_STYLE_WORDS: Record<NonNullable<Container["style"]>, string> = {
+	Squeeze: "squeeze bottle",
+	Spray: "spray bottle",
+	CreamJar: "cream jar",
+	Pump: "pump bottle",
+};
+
+/** A travel bottle in a few words: "89 mL squeeze bottle". */
+export function bottleDescription({ capacityMl, style }: Pick<Container, "capacityMl" | "style">): string {
+	const kind = style ? BOTTLE_STYLE_WORDS[style] : "bottle";
+	return capacityMl ? `${Math.round(capacityMl)} mL ${kind}` : kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+const containerFallback = (container: Container) =>
+	container.type === "Clothes" ? "For clothes" : container.type === "Bottle" ? bottleDescription(container) : "For essentials";
+
 export function containerTileContent(container: Container & WithImages): TileContent {
-	return packingTileContent(container, container.type === "Clothes" ? "For clothes" : "For essentials", <Package />);
+	return packingTileContent(container, containerFallback(container), <Package />);
 }

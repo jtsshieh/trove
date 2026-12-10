@@ -79,7 +79,7 @@ test("gear — marked used up, it shows on Stock with its order kept, and Buy ad
 	await expect(line).toContainText("1 in use · 4 spare");
 });
 
-test("gear — Use one in its dialog moves its counts, it sits on the board, and History shows it bought and used up", async ({ page }) => {
+test("gear — its dialog edits its sizes and links to the Board, where Start one and Finished move its counts; History shows it", async ({ page }) => {
 	const spray = await post<{ id: string }>(page, "/api/gear", {
 		name: "Seam Sealer Spray",
 		kind: "Consumable",
@@ -94,38 +94,38 @@ test("gear — Use one in its dialog moves its counts, it sits on the board, and
 
 	await page.goto(`/gear/care?item=${spray.id}`);
 	const dialog = page.getByRole("dialog");
-	await expect(dialog.getByTestId("supply-stock")).toHaveCount(0);
+	await expect(dialog.getByTestId("supply-sizes")).toHaveCount(0);
 	await dialog.getByRole("checkbox", { name: /Used up and restocked/ }).click();
 
-	// Its stock, per size: both cans spare at Home.
-	const stock = dialog.getByTestId("supply-stock");
-	const places = stock.getByTestId("size-places");
-	await expect(places).toHaveText("Home 2 spare");
-	const useOne = stock.getByRole("button", { name: "Use one" });
-	// None in use: one goes into use.
-	await useOne.click();
-	await expect(places).toHaveText("Home 1 in use · 1 spare");
-	// The one in use is finished, and the last spare takes its place.
-	await useOne.click();
-	await expect(places).toHaveText("Home 1 in use");
-	await stock.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/step3b/gear-stock-panel.png" });
-	await dialog.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/step3b/gear-dialog.png" });
+	// Its dialog is metadata only: its sizes, and a link to where its stock is kept.
+	const sizes = dialog.getByTestId("supply-sizes");
+	await expect(sizes.getByRole("heading", { name: "Sizes" })).toBeVisible();
+	await expect(dialog.getByRole("button", { name: /Use one|^Buy/ })).toHaveCount(0);
+	await expect(dialog.getByText(/spare|in use/)).toHaveCount(0);
 
 	// A size can be named and counted per pack, and an unbought one added and deleted.
-	await stock.getByRole("textbox", { name: "Size name" }).fill("Single can");
-	await stock.getByRole("button", { name: "Add another size" }).click();
-	await expect(stock.getByTestId("supply-size")).toHaveCount(2);
-	await expect(stock.getByTestId("supply-size").first().getByRole("textbox", { name: "Size name" })).toHaveValue("Single can");
-	await stock
+	await sizes.getByRole("textbox", { name: "Size name" }).fill("Single can");
+	await sizes.getByRole("button", { name: "Add another size" }).click();
+	await expect(sizes.getByTestId("supply-size")).toHaveCount(2);
+	await expect(sizes.getByTestId("supply-size").first().getByRole("textbox", { name: "Size name" })).toHaveValue("Single can");
+	await sizes
 		.getByRole("button", { name: /^Delete / })
 		.last()
 		.click();
-	await expect(stock.getByTestId("supply-size")).toHaveCount(1);
-	await page.keyboard.press("Escape");
+	await expect(sizes.getByTestId("supply-size")).toHaveCount(1);
+	await dialog.screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/step3c/gear-dialog.png" });
 
-	// The board lists it under Home, with its supplies.
-	await page.goto(`/inventory?place=${home.id}`);
-	await expect(page.getByTestId("supply-row").filter({ hasText: "Seam Sealer Spray" })).toContainText("1 in use");
+	// Its stock is on the Board, at Home, where the link goes.
+	await sizes.getByRole("link", { name: "Inventory › Board" }).click();
+	await expect(page).toHaveURL(new RegExp(`/inventory\\?place=${home.id}`));
+	const row = page.getByTestId("supply-row").filter({ hasText: "Seam Sealer Spray" });
+	await expect(row).toContainText("None in use · 2 stored");
+	// None in use: one goes into use.
+	await row.getByRole("button", { name: "Start one" }).click();
+	await expect(row).toContainText("1 in use · 1 stored");
+	// The one in use is finished, and the last stored one takes its place.
+	await row.getByRole("button", { name: "Finished" }).click();
+	await expect(row).toContainText("1 in use · none stored");
 
 	// History: bought from REI, one started, one used up.
 	await page.goto("/inventory/history");

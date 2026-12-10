@@ -94,7 +94,7 @@ async function runScan(imageBytes: Uint8Array, ext: string, instructions: string
 		for await (const message of sdk.query({
 			prompt: `Read the image at ${file}. ${instructions}`,
 			options: {
-				model: process.env.AI_MODEL,
+				model: process.env.AI_MODEL || "claude-opus-5-5",
 				maxTurns: 4,
 				allowedTools: ["Read"],
 				permissionMode: "bypassPermissions",

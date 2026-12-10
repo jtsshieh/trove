@@ -32,6 +32,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 			essentialProvisions: { where: { kind: "Bathroom" }, include: variantInclude },
 			containerProvisions: {
 				include: {
+					container: { select: { name: true, brandName: true, line: true } },
 					essentialProvisions: {
 						where: { kind: "Bathroom" },
 						include: variantInclude,
@@ -56,8 +57,11 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 
 	return evaluateTripCarryOn(
 		bags.map((bag) => {
-			const provisions = [...bag.essentialProvisions, ...bag.containerProvisions.flatMap((cp) => cp.essentialProvisions)];
-			const items: ComplianceItem[] = provisions.flatMap(({ id, variant: v, decantContainer: bottle }) => {
+			const provisions = [
+				...bag.essentialProvisions.map((p) => ({ ...p, container: null })),
+				...bag.containerProvisions.flatMap((cp) => cp.essentialProvisions.map((p) => ({ ...p, container: generatePackingGearName(cp.container) }))),
+			];
+			const items: ComplianceItem[] = provisions.flatMap(({ id, variant: v, decantContainer: bottle, container }) => {
 				const product = v?.item.bathroomProduct;
 				if (!v || !product) return [];
 				return [
@@ -69,6 +73,7 @@ export const getCarryOnCompliance = cache(async (tripId: string) => {
 						form: product.form,
 						capacityMl: v.capacityMl,
 						bottle: bottle ? { name: generatePackingGearName(bottle), capacityMl: bottle.capacityMl } : null,
+						container,
 					},
 				];
 			});

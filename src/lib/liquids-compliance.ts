@@ -69,6 +69,8 @@ export interface ComplianceItem {
 	capacityMl: number | null;
 	/** The travel bottle it's decanted into, which is what goes through security. */
 	bottle?: { name: string; capacityMl: number | null } | null;
+	/** The container it's packed in inside the bag (a toiletry bag); null when it's loose in the bag. */
+	container?: string | null;
 }
 
 export type ItemStatus =
@@ -87,6 +89,32 @@ export interface ItemResult {
 	decantedInto: string | null;
 	/** For a liquid over the limit: a free bottle it could be decanted into to pass. */
 	fix: { bottleId: string; bottleName: string; capacityMl: number } | null;
+	/** The container it's packed in inside the bag; null when loose. */
+	container: string | null;
+}
+
+/** The liquids in one container of a bag (or loose in it, `name` null), and what they add up to. */
+export interface LiquidGroup {
+	name: string | null;
+	items: ItemResult[];
+	/** Σ of what each counts as (its bottle when decanted); unknown sizes add nothing. */
+	totalMl: number;
+}
+
+/**
+ * A bag's liquids by the container they're packed in, loose ones last: what the
+ * summary lists, each container with its total. Exempt things aren't liquids.
+ */
+export function liquidGroups(items: readonly ItemResult[]): LiquidGroup[] {
+	const groups = new Map<string | null, LiquidGroup>();
+	for (const item of items) {
+		if (item.status === "exempt") continue;
+		const group = groups.get(item.container) ?? { name: item.container, items: [], totalMl: 0 };
+		group.items.push(item);
+		group.totalMl += item.capacityMl ?? 0;
+		groups.set(item.container, group);
+	}
+	return [...groups.values()].sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name)));
 }
 
 export interface BagComplianceResult {
@@ -127,7 +155,7 @@ export function evaluateBag(items: ComplianceItem[], bottles: readonly DecantBot
 				fix = { bottleId: bottle.id, bottleName: bottle.name, capacityMl: bottle.capacityMl! };
 			}
 		}
-		return { id: i.id, name: i.name, status, capacityMl: countedCapacity(i), decantedInto: i.bottle?.name ?? null, fix };
+		return { id: i.id, name: i.name, status, capacityMl: countedCapacity(i), decantedInto: i.bottle?.name ?? null, fix, container: i.container ?? null };
 	});
 
 	const overLimitItems = results.filter((r) => r.status === "overContainerLimit");

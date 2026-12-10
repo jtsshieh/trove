@@ -8,6 +8,7 @@ import {
 	evaluateBag,
 	evaluateTripCarryOn,
 	isLiquidForm,
+	liquidGroups,
 	pickDecantBottle,
 } from "./liquids-compliance";
 
@@ -128,5 +129,19 @@ describe("liquids-compliance", () => {
 	it("no fix is offered when no bottle is free", () => {
 		const r = evaluateBag([item({ capacityMl: 250 })], [bottle({ free: 0 })]);
 		expect(r.items[0].fix).toBeNull();
+	});
+
+	it("groups a bag's liquids by container, totaling what each counts as", () => {
+		const r = evaluateBag([
+			item({ id: "a", name: "Wash", capacityMl: 250, container: "Toiletry bag", bottle: { name: "Bottle", capacityMl: 89 } }),
+			item({ id: "b", name: "Gel", capacityMl: 60, container: "Toiletry bag" }),
+			item({ id: "c", name: "Spray", capacityMl: 150 }),
+			item({ id: "d", name: "Brush", nature: "Durable", form: null, container: "Toiletry bag" }),
+		]);
+		const groups = liquidGroups(r.items);
+		expect(groups.map((g) => [g.name, g.totalMl, g.items.map((i) => i.id)])).toEqual([
+			["Toiletry bag", 149, ["a", "b"]],
+			[null, 150, ["c"]],
+		]);
 	});
 });

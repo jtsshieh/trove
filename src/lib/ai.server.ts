@@ -81,6 +81,33 @@ Respond with ONLY a JSON object: {"name": string}.`;
 	return runScan(imageBytes, ext, instructions);
 }
 
+/**
+ * Which kind of photo this is: a receipt, or one thing to add, and which app
+ * keeps that thing. Its name is a fallback for apps without a scanner of their own.
+ */
+export async function routePhoto(imageBytes: Uint8Array, ext: string): Promise<Record<string, unknown> | null> {
+	const instructions = `Decide what this photo is for a home inventory app.
+If it is a store receipt, an order confirmation or an invoice (a list of things bought with prices), "kind" is "receipt".
+Otherwise it shows one thing to add, "kind" is "product", and "app" is where it's kept:
+"closet" for clothing, shoes and accessories you wear; "electronics" for devices, chargers, cables, power banks, smart home products and their cases; "bathroom" for toiletries, cosmetics, towels and bathroom tools; "gear" for outdoor, sports and travel gear and tools; "home" for furniture, decor, kitchen and household things; "luggage" for suitcases, backpacks and duffels; "containers" for packing cubes, pouches and toiletry bags; "documents" for passports, IDs, cards and papers.
+"name" is a short name for the thing (brand + what it is, e.g. "Patagonia Down Sweater"). For a document give only its kind (e.g. "Passport"), never anything printed on it.
+Respond with ONLY a JSON object: {"kind": "receipt"|"product", "app"?: string, "name"?: string}.`;
+	return runScan(imageBytes, ext, instructions);
+}
+
+/**
+ * The items bought on a receipt. Only the store, order number, date and lines are
+ * read; the caller passes the result through sanitizeReceipt before keeping any of it.
+ */
+export async function scanReceipt(imageBytes: Uint8Array, ext: string): Promise<Record<string, unknown> | null> {
+	const instructions = `Read this store receipt, order confirmation or invoice.
+Return ONLY: the store or retailer name ("store", e.g. "Target", "REI", "Amazon"), the order or receipt number if printed ("orderNumber"), the purchase date as yyyy-mm-dd ("date"), and each item bought ("lines").
+For each line: "name" — the product as printed, expanded from abbreviations when obvious; "quantity" — a whole number, 1 if not shown; "unitPrice" — the price paid for ONE unit as a number in the receipt's currency; "listPrice" — the price before a discount when one is shown, else omit; "app" — where it would be kept: "closet" (clothing), "electronics", "bathroom" (toiletries, towels), "gear" (outdoor, sports, travel gear), or "home" (furniture, household).
+NEVER include: any address (store, shipping or billing), phone numbers, email addresses, card or account numbers (even masked or last 4 digits), payment method, the name of the customer, cardholder, recipient or cashier, member numbers, or loyalty IDs. Leave out subtotal, tax, total, discounts, fees, payment and change lines; they are not items.
+Respond with ONLY a JSON object: {"store"?: string, "orderNumber"?: string, "date"?: string, "lines": [{"name": string, "quantity"?: number, "unitPrice"?: number, "listPrice"?: number, "app"?: string}]}.`;
+	return runScan(imageBytes, ext, instructions);
+}
+
 async function runScan(imageBytes: Uint8Array, ext: string, instructions: string): Promise<Record<string, unknown> | null> {
 	let dir: string | undefined;
 	try {

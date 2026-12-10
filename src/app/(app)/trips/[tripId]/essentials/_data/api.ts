@@ -7,6 +7,7 @@ import type {
 	ImportEssentialGroupInput,
 	MoveEssentialProvisionInput,
 	RenameTripEssentialGroupInput,
+	SetDecantInput,
 } from "./schemas";
 
 /** The board read payload. Type-only import — erased, so no server code leaks here. */
@@ -42,3 +43,5 @@ export const renameTripEssentialGroup = (id: string, input: RenameTripEssentialG
 	api.patch<MutationResult>(`/api/trip-essential-groups/${id}`, input);
 
 export const deleteTripEssentialGroup = (id: string) => api.del<MutationResult>(`/api/trip-essential-groups/${id}`);
+
+export const setDecant = (provisionId: string, input: SetDecantInput) => api.put<MutationResult>(`/api/essential-provisions/${provisionId}/decant`, input);

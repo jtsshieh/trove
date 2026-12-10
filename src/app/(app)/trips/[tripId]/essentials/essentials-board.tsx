@@ -33,6 +33,8 @@ import {
 	useRenameTripEssentialGroup,
 } from "./_data/mutations";
 import { essentialsBoardKeys } from "./_data/queries";
+import { DecantPicker, type BoardBottle } from "./decant-picker";
+import { canDecant } from "@/lib/liquids-compliance";
 
 /** A provision with its polymorphic item resolved (bathroom variant / electronic / document). */
 type Provision = EssentialProvision & PolymorphicItemRow;
@@ -68,12 +70,12 @@ const APP_LABELS: Record<EssentialKind, string> = {
 	[EssentialKind.Gear]: "Gear",
 };
 
-/** Group identical provisions (same resolved item) into stacks, ordered by dayOrder. */
+/** Group identical provisions (same resolved item, in the same bottle) into stacks, ordered by dayOrder. */
 function toStacks(provisions: Provision[]): Stack[] {
 	const byItem = new Map<string, Provision[]>();
 	for (const p of provisions) {
 		const { kind, itemId } = resolveEssentialItem(p);
-		const key = `${kind}:${itemId}`;
+		const key = `${kind}:${itemId}:${p.decantContainerId ?? ""}`;
 		const list = byItem.get(key) ?? [];
 		list.push(p);
 		byItem.set(key, list);
@@ -115,13 +117,22 @@ export function EssentialsBoard({
 	provisions,
 	subGroups,
 	catalog,
+	bottles,
 }: {
 	tripId: string;
 	provisions: Provision[];
 	subGroups: TripEssentialGroup[];
 	catalog: EssentialCatalog;
+	bottles: BoardBottle[];
 }) {
 	const queryClient = useQueryClient();
+
+	// How many copies of each bottle already hold something on this trip.
+	const decants = React.useMemo(() => {
+		const taken = new Map<string, number>();
+		for (const p of provisions) if (p.decantContainerId) taken.set(p.decantContainerId, (taken.get(p.decantContainerId) ?? 0) + 1);
+		return { bottles, taken };
+	}, [bottles, provisions]);
 	const invalidateBoard = React.useCallback(
 		() =>
 			queryClient.invalidateQueries({
@@ -294,26 +305,31 @@ export function EssentialsBoard({
 	);
 
 	return (
-		<DragBoard {...props}>
-			<DragAnnouncer />
-			<div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start 2xl:grid-cols-4">
-				{APP_ORDER.map((kind) => (
-					<AppLane
-						key={kind}
-						tripId={tripId}
-						kind={kind}
-						catalog={catalogFor(catalog, kind)}
-						accept={acceptByApp.get(kind)!}
-						acceptSubgroup={acceptForSubgroup}
-						free={stacksFor(appZone(kind))}
-						subGroups={subGroupsByApp.get(kind) ?? []}
-						stacksFor={(groupId) => stacksFor(subgroupZone(groupId))}
-					/>
-				))}
-			</div>
-		</DragBoard>
+		<DecantContext.Provider value={decants}>
+			<DragBoard {...props}>
+				<DragAnnouncer />
+				<div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start 2xl:grid-cols-4">
+					{APP_ORDER.map((kind) => (
+						<AppLane
+							key={kind}
+							tripId={tripId}
+							kind={kind}
+							catalog={catalogFor(catalog, kind)}
+							accept={acceptByApp.get(kind)!}
+							acceptSubgroup={acceptForSubgroup}
+							free={stacksFor(appZone(kind))}
+							subGroups={subGroupsByApp.get(kind) ?? []}
+							stacksFor={(groupId) => stacksFor(subgroupZone(groupId))}
+						/>
+					))}
+				</div>
+			</DragBoard>
+		</DecantContext.Provider>
 	);
 }
+
+/** The user's travel bottles and how many of each are taken on this trip, for each tile's decant picker. */
+const DecantContext = React.createContext<{ bottles: BoardBottle[]; taken: Map<string, number> }>({ bottles: [], taken: new Map() });
 
 function AppLane({
 	tripId,
@@ -431,6 +447,16 @@ function StackTile({
 	const isPending = createProvisions.isPending || deleteProvision.isPending;
 	const { rep, count } = stack;
 	const item = resolveEssentialItem(rep);
+	const decants = React.useContext(DecantContext);
+	const product = rep.variant?.item.bathroomProduct;
+	const decantable = !!rep.variant && !!product && !!rep.variant.item.nature && canDecant(rep.variant.item.nature, product.form);
+	// Its own bottle doesn't count as taken by something else.
+	const taken = React.useMemo(() => {
+		if (!rep.decantContainerId) return decants.taken;
+		const map = new Map(decants.taken);
+		map.set(rep.decantContainerId, (map.get(rep.decantContainerId) ?? 1) - 1);
+		return map;
+	}, [decants.taken, rep.decantContainerId]);
 
 	async function addOne() {
 		try {
@@ -471,6 +497,19 @@ function StackTile({
 					}
 					actions={
 						<span className="bg-card/90 recessed flex items-center rounded-full shadow-sm backdrop-blur-sm">
+							{decantable && (
+								<DecantPicker
+									tripId={tripId}
+									provisionId={rep.id}
+									productName={item.title}
+									form={product.form ?? null}
+									productMl={rep.variant?.capacityMl ?? null}
+									current={rep.decantContainerId ? { containerId: rep.decantContainerId, fillMl: rep.fillMl } : null}
+									out={!!rep.decantOutAt}
+									bottles={decants.bottles}
+									taken={taken}
+								/>
+							)}
 							<Button
 								type="button"
 								variant="ghost"

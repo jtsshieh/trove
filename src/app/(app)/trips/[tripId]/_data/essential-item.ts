@@ -7,7 +7,7 @@ import type { VolumeUnitKey } from "@/lib/units";
 import type { ReactNode } from "react";
 
 import type { TileContent } from "@/components/tile";
-import type { EssentialKind } from "@/generated/prisma/enums";
+import type { BathroomForm, EssentialKind, ItemNature } from "@/generated/prisma/enums";
 import { brandLogoSrc } from "@/lib/brand-logos";
 import { generateGearName } from "@/lib/gear-tile";
 import { decantPhrase } from "@/lib/packing-gear-tile";
@@ -53,8 +53,10 @@ export interface PolymorphicItemRow {
 		weightG?: number | null;
 		count?: number | null;
 		item: {
+			nature?: ItemNature;
 			bathroomProduct: {
 				name: string;
+				form?: BathroomForm | null;
 				sizeUnit?: VolumeUnitKey | null;
 				line?: string | null;
 				scent?: string | null;

@@ -43,14 +43,29 @@ export const getEssentialItemCatalog = cache(async () => {
 
 /**
  * The full board read in one shot: the trip's essentials board (provisions +
- * sub-groups), the item catalog (for the add picker), and the user's premade
- * essential-group templates (the import picker). Every board mutation invalidates this
+ * sub-groups), the item catalog (for the add picker), the user's premade
+ * essential-group templates (the import picker) and travel bottles (the decant picker). Every board mutation invalidates this
  * single query, so all three refresh together. Null when the trip isn't found / owned.
  */
 export const getEssentialsBoardData = cache(async (tripId: string) => {
-	const [board, catalog, groups] = await Promise.all([getTripEssentialsBoard(tripId), getEssentialItemCatalog(), getAllEssentialGroups()]);
+	const [board, catalog, groups, bottles] = await Promise.all([
+		getTripEssentialsBoard(tripId),
+		getEssentialItemCatalog(),
+		getAllEssentialGroups(),
+		getTravelBottles(),
+	]);
 	if (!board) return null;
-	return { board, catalog, groups };
+	return { board, catalog, groups, bottles };
+});
+
+/** The user's travel bottles a toiletry can be decanted into (Gear › Containers, type Bottle). */
+export const getTravelBottles = cache(async () => {
+	const user = await getCurrentUserSafe();
+	return prisma.container.findMany({
+		where: { userId: user.id, type: "Bottle", archivedAt: null },
+		orderBy: [{ capacityMl: "asc" }, { order: "asc" }],
+		select: { id: true, name: true, line: true, brandName: true, capacityMl: true, style: true, holds: true, quantity: true },
+	});
 });
 
 export type EssentialsBoardData = NonNullable<Awaited<ReturnType<typeof getEssentialsBoardData>>>;

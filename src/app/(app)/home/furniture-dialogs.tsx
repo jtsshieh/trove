@@ -11,6 +11,7 @@ import { FurnitureKind } from "@/generated/prisma/enums";
 import { ItemOrders, type OrderDraft } from "@/components/orders-field";
 import { PhotosField } from "@/components/photos-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormField, FormItem, FormLabel, FormMessage, useAppForm, type AppForm } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ import { generateFurnitureName } from "@/lib/furniture-tile";
 import type { ItemImageInput } from "@/lib/item-images";
 
 import type { FurnitureWithOrders } from "./_data/api";
-import { useCreateFurniture, useDeleteFurniture, useEditFurniture } from "./_data/mutations";
+import { useCreateFurniture, useDeleteFurniture, useEditFurniture, useSetLaundered } from "./_data/mutations";
 import { furnitureQueryOptions } from "./_data/queries";
 import { createFurnitureSchema, editFurnitureSchema } from "./_data/schemas";
 import { HOME_TABS, KIND_META, tabHref, tabOfKind } from "./kinds";
@@ -196,7 +197,14 @@ export function EditFurnitureDialog({
 							<span className="text-eyebrow text-brand-ink">Edit item</span>
 							<DialogTitle>{furniture ? generateFurnitureName(furniture) : "Edit item"}</DialogTitle>
 						</DialogHeader>
-						<FurnitureBody form={form} brandNames={brandNames} disabled={isPending} selfId={furniture?.id} />
+						<FurnitureBody
+							form={form}
+							brandNames={brandNames}
+							disabled={isPending}
+							selfId={furniture?.id}
+							laundered={furniture?.item?.nature === "Launderable"}
+						/>
+						{furniture?.item && <LaunderedField itemId={furniture.item.id} laundered={furniture.item.nature === "Launderable"} />}
 						{!!furniture?.accessories.length && (
 							<section aria-labelledby="furniture-parts" className="flex flex-col gap-2">
 								<h3 id="furniture-parts" className="text-label">
@@ -226,17 +234,42 @@ export function EditFurnitureDialog({
 }
 
 /** The dialog body: a large photo on one side and the item's fields on the other. */
-function FurnitureBody({ form, brandNames, disabled, selfId }: { form: AppForm<any>; brandNames: string[]; disabled: boolean; selfId?: string }) {
+function FurnitureBody({
+	form,
+	brandNames,
+	disabled,
+	selfId,
+	laundered,
+}: {
+	form: AppForm<any>;
+	brandNames: string[];
+	disabled: boolean;
+	selfId?: string;
+	laundered?: boolean;
+}) {
 	return (
 		<div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 			<PhotosField form={form} disabled={disabled} />
-			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} selfId={selfId} />
+			<FurnitureFields form={form} brandNames={brandNames} disabled={disabled} selfId={selfId} laundered={laundered} />
 		</div>
 	);
 }
 
 /** The item's fields: what it is, its brand and line, size, when it came, and the orders it came from. */
-function FurnitureFields({ form, brandNames, disabled, selfId }: { form: AppForm<any>; brandNames: string[]; disabled: boolean; selfId?: string }) {
+function FurnitureFields({
+	form,
+	brandNames,
+	disabled,
+	selfId,
+	laundered,
+}: {
+	form: AppForm<any>;
+	brandNames: string[];
+	disabled: boolean;
+	selfId?: string;
+	/** Laundry counts its pieces, so it has no Qty of its own. */
+	laundered?: boolean;
+}) {
 	const brandListId = useId();
 	return (
 		<div className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
@@ -337,25 +370,27 @@ function FurnitureFields({ form, brandNames, disabled, selfId }: { form: AppForm
 						</FormItem>
 					)}
 				/>
-				<FormField
-					control={form.control}
-					name="quantity"
-					render={({ field }) => (
-						<FormItem className="flex w-16 shrink-0 flex-col">
-							<FormLabel>Qty</FormLabel>
-							<Input
-								type="number"
-								min={1}
-								disabled={disabled}
-								placeholder="1"
-								{...field}
-								value={field.value ?? ""}
-								onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
-							/>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				{!laundered && (
+					<FormField
+						control={form.control}
+						name="quantity"
+						render={({ field }) => (
+							<FormItem className="flex w-16 shrink-0 flex-col">
+								<FormLabel>Qty</FormLabel>
+								<Input
+									type="number"
+									min={1}
+									disabled={disabled}
+									placeholder="1"
+									{...field}
+									value={field.value ?? ""}
+									onChange={(event) => field.onChange(event.target.value === "" ? undefined : Math.max(1, Math.trunc(+event.target.value)))}
+								/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				)}
 			</div>
 			<FormField
 				control={form.control}
@@ -494,5 +529,33 @@ function GoesWithField({ form, disabled, selfId }: { form: AppForm<any>; disable
 				</FormItem>
 			)}
 		/>
+	);
+}
+
+/**
+ * Sheets, pillowcases, a duvet cover: things that go through the wash. Laundry
+ * then tracks each piece as clean, in use or dirty, where the Board kept them as
+ * one count. Saves straight away, since it moves the pieces, not a field.
+ */
+function LaunderedField({ itemId, laundered }: { itemId: string; laundered: boolean }) {
+	const setLaundered = useSetLaundered();
+	const id = useId();
+	const on = setLaundered.isPending ? !!setLaundered.variables?.laundered : laundered;
+	return (
+		<div className="bg-accent/60 text-label flex items-start gap-2.5 rounded-[10px] px-3 py-2">
+			<Checkbox
+				id={id}
+				checked={on}
+				disabled={setLaundered.isPending}
+				onCheckedChange={(checked) => setLaundered.mutate({ itemId, laundered: !!checked })}
+				className="mt-0.5"
+			/>
+			<label htmlFor={id} className="flex cursor-pointer flex-col">
+				Goes through the wash
+				<span className="text-meta text-muted-foreground">
+					{on ? "On Laundry: each piece is clean, in use or dirty." : "Like sheets or a duvet cover. Laundry tracks each piece as clean, in use or dirty."}
+				</span>
+			</label>
+		</div>
 	);
 }

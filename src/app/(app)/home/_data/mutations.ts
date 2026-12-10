@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { bathroomKeys } from "@/app/(app)/bathroom/_data/queries";
 import { ApiError } from "@/lib/api/errors";
+import { boardKeys } from "@/lib/places-board-keys";
 
 import * as api from "./api";
 import { furnitureKeys } from "./queries";
@@ -39,6 +41,22 @@ export function useDeleteFurniture() {
 	return useMutation({
 		mutationFn: (id: string) => api.deleteFurniture(id),
 		onSuccess: invalidate,
+		onError: onMutationError,
+	});
+}
+
+/**
+ * Puts an item through the wash, or back to just kept: its pieces move between
+ * the Board's holdings and Laundry's clean / in use / dirty, so both refresh.
+ */
+export function useSetLaundered() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ itemId, laundered }: { itemId: string; laundered: boolean }) => api.setItemNature(itemId, laundered ? "Launderable" : "Durable"),
+		onSuccess: () => {
+			for (const queryKey of [furnitureKeys.furniture, bathroomKeys.products, boardKeys.board, boardKeys.logs])
+				void queryClient.invalidateQueries({ queryKey });
+		},
 		onError: onMutationError,
 	});
 }

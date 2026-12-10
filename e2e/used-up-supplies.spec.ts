@@ -138,6 +138,6 @@ test("gear — its dialog edits its sizes and links to the Board, where Start on
 	await page.getByTestId("history-line").first().screenshot({ path: "/private/tmp/claude-501/s/391477865020/scratchpad/step3b/history-line.png" });
 
 	// The item's own log has the same, after its moves from before it was a supply.
-	const events = await get<{ kind: string }[]>(page, `/api/items/${entry.id}/history`);
+	const { events } = await get<{ events: { kind: string }[] }>(page, `/api/items/${entry.id}/history`);
 	expect(events.map((e) => e.kind)).toEqual(expect.arrayContaining(["bought", "opened", "usedUp", "movement"]));
 });

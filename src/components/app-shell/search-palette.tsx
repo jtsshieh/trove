@@ -114,6 +114,16 @@ function Palette({ close, capture }: { close: () => void; capture: () => void })
 		? (orders ?? []).filter((o) => matches(hay([o.retailer, o.orderNumber ?? "", ...o.lines.map(lineName)]), terms)).slice(0, OTHER_LIMIT)
 		: [];
 	const loading = !board;
+	// The highlight starts on the first result each time the results change, so Enter
+	// opens the best match even when the list arrived after the typing.
+	const first =
+		found[0]?.key ??
+		(places[0] && `place:${places[0].id}`) ??
+		(tripHits[0] && `trip:${tripHits[0].id}`) ??
+		(orderHits[0] && `order:${orderHits[0].key}`) ??
+		(terms.length ? "" : "capture");
+	const [picked, setPicked] = useState<{ first: string; value: string } | null>(null);
+	const selected = picked?.first === first ? picked.value : first;
 
 	const go = (href: Route) => {
 		close();
@@ -121,7 +131,7 @@ function Palette({ close, capture }: { close: () => void; capture: () => void })
 	};
 
 	return (
-		<Command shouldFilter={false} label="Search everything">
+		<Command shouldFilter={false} label="Search everything" value={selected} onValueChange={(value) => setPicked({ first, value })}>
 			<CommandInput value={query} onValueChange={setQuery} placeholder="Find an item, place, trip or order…" aria-label="Search everything" />
 			<CommandList className="max-h-[min(28rem,65svh)]" data-testid="search-palette">
 				{terms.length > 0 && <CommandEmpty>{loading ? "Looking…" : `Nothing matches “${needle.trim()}”.`}</CommandEmpty>}

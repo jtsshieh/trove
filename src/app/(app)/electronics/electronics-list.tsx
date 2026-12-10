@@ -13,7 +13,7 @@ import { acceptSameZone } from "@/lib/dnd/accept";
 import { rankForNeighbors, sortByRank } from "@/lib/dnd/lexorank";
 import { useDragBoard, type SortableDrop } from "@/lib/dnd/use-drag-board";
 import { encodeZone, type Zone } from "@/lib/dnd/zone";
-import { electronicTileContent } from "@/lib/electronic-tile";
+import { electronicTileContent, fitNames } from "@/lib/electronic-tile";
 import { linkName, linksQueryOptions, setMates } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { useLinkedItem } from "@/lib/use-linked-item";
@@ -223,17 +223,14 @@ function ElectronicCard({
 	// What it goes with, from its item's set: a case names the devices it fits
 	// ("iPad Pro 13-inch (M4) Wi-Fi"); a device names its parts ("2× Red Plus").
 	const { data: itemLinks } = useQuery(linksQueryOptions);
-	const mates = setMates(
-		itemLinks?.items ?? [],
-		itemLinks?.items.find((i) => i.id === electronic.item?.id),
-	).flatMap((m) => (m.electronic ? [m.electronic] : []));
-	const links = setMates(
-		itemLinks?.items ?? [],
-		itemLinks?.items.find((i) => i.id === electronic.item?.id),
-	).map((m) => linkName(m).label);
+	const self = itemLinks?.items.find((i) => i.id === electronic.item?.id);
+	const host = self?.attachedToId ? itemLinks?.items.find((i) => i.id === self.attachedToId) : null;
+	const mateItems = setMates(itemLinks?.items ?? [], self);
+	const mates = mateItems.flatMap((m) => (m.electronic ? [m.electronic] : []));
+	const links = mateItems.map((m) => linkName(m).label);
 	const content = electronicTileContent(
 		electronic,
-		mates.filter((m) => m.kind === ElectronicKind.Device).map((d) => [d.line, d.name].filter(Boolean).join(" ")),
+		fitNames([host, ...mateItems]),
 		mates.filter((m) => m.kind === ElectronicKind.Part).map((p) => `${p.quantity > 1 ? `${p.quantity}× ` : ""}${p.line || p.name}`),
 	);
 

@@ -52,6 +52,7 @@ export function PlaceRow({
 	dragCount,
 	parts = [],
 	set,
+	fits = [],
 	onAttachTo,
 }: {
 	row: Row;
@@ -65,10 +66,12 @@ export function PlaceRow({
 	dragCount: number;
 	parts?: RowPart[];
 	set?: RowSet | null;
+	/** The devices a case or accessory goes with, for its "Fits …" line. */
+	fits?: readonly string[];
 	/** Pick a host to attach this to. */
 	onAttachTo?: () => void;
 }) {
-	const tile = entryTile(row.entry);
+	const tile = entryTile(row.entry, fits);
 	const onRow = (event: MouseEvent) => (selecting ? onToggle(event) : onOpen());
 	const [open, setOpen] = useState(false);
 

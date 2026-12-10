@@ -212,6 +212,20 @@ test("put on — a supply goes on a thing, the next one replaces it, and Take of
 	expect(await onPhone()).toHaveLength(0);
 });
 
+test("set — a case's row on the Board says which device it fits", async ({ page }) => {
+	const phone = await addElectronic(page, "Pixel Phone", "Device", "Home");
+	const phoneCase = await addElectronic(page, "Clear Case", "Case", "Home");
+	const cable = await addElectronic(page, "Braided Cable", "Cable", "Home");
+	await post(page, `/api/items/${phoneCase}/set`, { withItemId: phone });
+	await post(page, `/api/items/${cable}/set`, { withItemId: phone });
+
+	await page.goto(`/inventory?place=${placeId(await board(page), "Home")}`);
+	await expect(row(page, phoneCase)).toContainText("Fits Pixel Phone");
+	// Only protection and accessories say what they fit.
+	await expect(row(page, cable)).not.toContainText("Fits");
+	await expect(row(page, phone)).not.toContainText("Fits");
+});
+
 test("set — a member wears a chip, says when another is apart, and a move asks to bring the set", async ({ page }) => {
 	// Seeded: the iPad and the Phone Charger are a set, both at Home. Take the charger to the Dorm.
 	const b = await board(page);

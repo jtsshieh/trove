@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { getApp } from "@/lib/apps";
 import { rankAfter, rankForNeighbors } from "@/lib/dnd/lexorank";
 import { isItemData, isZoneData } from "@/lib/dnd/zone";
+import { fitNames } from "@/lib/electronic-tile";
 import type { Place } from "@/generated/prisma/client";
 import { HoldingState } from "@/generated/prisma/enums";
 import { anchorOf } from "@/lib/domains/places/anchor";
@@ -440,6 +441,12 @@ export function PlacesBoard() {
 			}),
 	];
 
+	/** The devices a row goes with (its set, and what it's attached to), for a case or accessory's "Fits …" line. */
+	const fitsOf = (entry: BoardEntry) => {
+		const self = linkOf.get(entry.id);
+		return fitNames([self?.attachedToId ? linkOf.get(self.attachedToId) : null, ...matesOf(entry.id)]);
+	};
+
 	/** A row's set: the others' names, and the first one that's in another place or out. */
 	const setOf = (row: Row): RowSet | null => {
 		const mates = matesOf(row.entry.id);
@@ -599,6 +606,7 @@ export function PlacesBoard() {
 											dragCount={selected.has(row.key) ? chosen.length + chosenSupplies.length : 1}
 											parts={partsOf(row.entry)}
 											set={setOf(row)}
+											fits={fitsOf(row.entry)}
 											onAttachTo={() => setLinkDialog({ kind: "attachPick", items: [row.entry] })}
 											onToggle={(e) => toggle(row, e.shiftKey)}
 											onOpen={() => {

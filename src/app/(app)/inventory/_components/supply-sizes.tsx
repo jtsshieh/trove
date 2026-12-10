@@ -1,23 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Plus, Trash } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
+import { Plus, Trash } from "lucide-react";
 import { useState } from "react";
 
 import { NumberField } from "@/components/number-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UNPLACED } from "@/lib/domains/supplies/schemas";
-import { LINKED_ITEM_PARAM } from "@/lib/use-linked-item";
 
-import type { BathroomVariantWithStock, SupplyProduct } from "@/app/(app)/bathroom/_data/api";
+import type { BathroomVariantWithStock } from "@/app/(app)/bathroom/_data/api";
 import { useAddItemVariant, useDeleteUnusedVariant, useEditBathroomVariant } from "@/app/(app)/bathroom/_data/mutations";
 import { suppliesQueryOptions } from "@/app/(app)/bathroom/_data/queries";
 
 import { supplyTitle } from "../board-model";
+import { StockLink } from "./stock-link";
 
 /**
  * A supply's sizes in its own app's edit dialog (a screen protector, an air
@@ -30,7 +27,6 @@ export function SupplySizes({ itemId, disabled = false }: { itemId: string; disa
 	const product = data?.find((p) => p.itemId === itemId);
 	if (!product || product.nature === "Durable") return null;
 	const name = supplyTitle(product);
-	const stock = stockLink(product);
 
 	return (
 		<section aria-labelledby="supply-sizes" className="flex flex-col gap-2" data-testid="supply-sizes">
@@ -38,10 +34,7 @@ export function SupplySizes({ itemId, disabled = false }: { itemId: string; disa
 				<h3 id="supply-sizes" className="text-label font-medium">
 					Sizes
 				</h3>
-				<Link href={stock.href} className="text-meta text-brand-ink ml-auto inline-flex items-center gap-0.5 font-medium hover:underline">
-					{stock.label}
-					<ArrowUpRight className="size-3" />
-				</Link>
+				<StockLink product={product} className="ml-auto" />
 			</div>
 			<div className="flex flex-col gap-2">
 				{product.variants.map((variant) => (
@@ -62,17 +55,6 @@ export function SupplySizes({ itemId, disabled = false }: { itemId: string; disa
 			</div>
 		</section>
 	);
-}
-
-/**
- * Where a supply's stock is managed: towels and linens on Laundry; a used-up one
- * on the Board, ringed at the first place it's kept (as Find links it), else Stock.
- */
-function stockLink(product: SupplyProduct): { href: Route; label: string } {
-	if (product.nature === "Launderable") return { href: "/inventory/laundry", label: "Inventory › Laundry" };
-	const place = product.variants.flatMap((v) => Object.entries(v.stock.byPlace)).find(([id, s]) => id !== UNPLACED && s.open + s.inStock > 0)?.[0];
-	if (!place) return { href: "/inventory/stock", label: "Inventory › Stock" };
-	return { href: `/inventory?${new URLSearchParams({ place, [LINKED_ITEM_PARAM]: product.id })}` as Route, label: "Inventory › Board" };
 }
 
 /** One size: its name and pack count, saved as they're left. One never bought can be deleted. */

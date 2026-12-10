@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
 import { AppSwitcher } from "./app-switcher";
 import { HeaderSlotsContext } from "./header-slots";
+import { SearchPalette } from "./search-palette";
 
 export interface AppSection {
 	name: string;
@@ -103,6 +104,7 @@ export function AppShell({
 							<span ref={setMetaEl} className="text-muted-foreground text-meta hidden min-w-0 truncate empty:hidden sm:inline" />
 						</div>
 						<span className="flex-1" />
+						<SearchPalette />
 						{trailing}
 						<AccountMenu username={username} />
 					</div>
